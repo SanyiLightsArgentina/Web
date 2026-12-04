@@ -113,7 +113,14 @@ set role authenticated;
 select count(*) as before from public.site_events \gset
 select public.test_check(public.get_price_list(:'active', 'admin') is not null, 'an admin can open a link');
 select public.track_site_event('page_view', 'site', null, null, null, null, 'admin', null, 'home', 'direct');
-select public.test_check((select count(*) from public.site_events) = :before, 'admin sessions must not record events');
+select public.test_check((select count(*) from public.site_events where session_id = 'admin' and kind = 'page_view') = 0, 'an admin browsing the site without a client link records nothing');
+select public.track_site_event('price_item_view', 'price_list', null, (select min(id) from public.price_list_items), null, null, 'admin', :'active');
+select public.test_check((select count(*) from public.site_events) = :before + 2
+  and (select bool_and(from_panel) from public.site_events where session_id = 'admin'), 'an admin''s open and taps on a client link count for the link, marked as panel activity');
+select public.test_check((select (report -> 'totals' ->> 'visitors')::int = (select count(distinct session_id) from public.site_events where not from_panel)
+    and (report -> 'totals' ->> 'price_list_views')::int = (select count(*) from public.site_events where kind = 'price_list_view')
+    and (report -> 'totals' ->> 'price_item_views')::int = (select count(*) from public.site_events where kind = 'price_item_view')
+  from (select public.site_metrics(30) as report) r), 'site metrics leave panel activity out of visitors but keep it in the price-list numbers');
 
 -- A new upload renumbers every item; views keep their labels.
 select public.replace_price_list('[{"sector":"Iluminación","family":"Beam","name":"Beam 260","model":"","price":120,"price_per":"pack","pack_type":"Flight case","pack_qty":2,"pack_area":1.5}]'::jsonb, current_date, array['Iluminación']);
@@ -213,10 +220,10 @@ update public.price_list_links set label = 'Cambiado';
 delete from public.price_list_links;
 select public.test_check((select count(*) from public.price_list_links where label = 'Cliente de Juan') = 1, 'a seller cannot edit or delete links directly');
 
-select count(*) as before from public.site_events \gset
 select public.test_check(public.get_price_list(:'seller_token', 'juan') is not null, 'a seller can open their link');
-select public.test_check((select count(*) from public.site_events) = :before, 'seller sessions must not record events');
 reset role;
+select public.test_check((select count(*) from public.site_events where session_id = 'juan') = 1
+  and (select bool_and(from_panel) from public.site_events where session_id = 'juan'), 'a seller opening their own link counts for it, marked as panel activity');
 
 -- A client opens the seller's link.
 select min(id) as item_now from public.price_list_items \gset
@@ -233,7 +240,7 @@ declare
   report jsonb := public.price_list_link_metrics(30);
 begin
   assert jsonb_array_length(report) = 1, 'a seller only gets numbers for their own links';
-  assert (report -> 0 ->> 'opens')::int = 1 and (report -> 0 ->> 'item_views')::int = 1, 'the seller sees their client''s visit';
+  assert (report -> 0 ->> 'opens')::int = 2 and (report -> 0 ->> 'item_views')::int = 1, 'the seller sees their client''s visit and their own';
 end $$;
 select public.set_price_list_link_revoked(:'seller_link', true);
 select public.test_check(public.get_price_list(:'seller_token', 'juan') is null, 'a seller can switch off their own link');
@@ -252,7 +259,7 @@ reset role;
 
 select set_config('request.jwt.claims', :'admin', false);
 set role authenticated;
-select public.test_check(jsonb_array_length(public.site_metrics(30) -> 'links') = 2, 'the admin report keeps every link');
+select public.test_check(jsonb_array_length(public.site_metrics(30) -> 'links') = 3, 'the admin report keeps every link, including the one only the admin opened');
 select public.set_price_list_link_revoked(:'seller_link', false);
 select public.test_check(public.get_price_list(:'seller_token', 'admin') is not null, 'an admin can switch a seller link back on');
 reset role;

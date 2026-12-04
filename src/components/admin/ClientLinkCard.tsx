@@ -26,6 +26,7 @@ export function ClientLinkCard({ link, label }: { link: LinkMetrics; label: stri
   const steps = [
     { label: 'Visitas', value: link.opens },
     { label: 'Personas', value: link.visitors },
+    { label: 'Productos', value: link.item_views },
     { label: 'A la web', value: link.product_views },
     { label: 'WhatsApp', value: link.whatsapp_clicks },
   ]
@@ -44,11 +45,11 @@ export function ClientLinkCard({ link, label }: { link: LinkMetrics; label: stri
             <p className="text-xs text-muted-foreground">Última visita {ago(link.last_seen)}</p>
           </div>
         </div>
-        <dl className="grid grid-cols-4 gap-2 text-center">
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(3.5rem,1fr))] gap-1.5 text-center">
           {steps.map((step) => (
-            <div key={step.label} className="rounded-lg bg-muted/60 px-1 py-2">
+            <div key={step.label} className="min-w-0 rounded-lg bg-muted/60 px-0.5 py-2">
               <dd className="text-lg font-bold tabular-nums">{number.format(step.value)}</dd>
-              <dt className="text-[11px] text-muted-foreground">{step.label}</dt>
+              <dt className="text-[11px] leading-tight text-muted-foreground">{step.label}</dt>
             </div>
           ))}
         </dl>

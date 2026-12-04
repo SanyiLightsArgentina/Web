@@ -89,23 +89,30 @@ export function MetricsTab() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {metrics.isFetching ? (
-            'Actualizando…'
-          ) : (
-            <>
-              Últimos {days} días
-              {since && (
-                <>
-                  {' · '}
-                  <b className="font-semibold text-foreground">
-                    medimos desde el {formatDay(since, 'date')}
-                  </b>
-                </>
-              )}
-            </>
-          )}
-        </p>
+        <div>
+          <p className="text-sm text-muted-foreground">
+            {metrics.isFetching ? (
+              'Actualizando…'
+            ) : (
+              <>
+                Últimos {days} días
+                {since && (
+                  <>
+                    {' · '}
+                    <b className="font-semibold text-foreground">
+                      medimos desde el {formatDay(since, 'date')}
+                    </b>
+                  </>
+                )}
+              </>
+            )}
+          </p>
+          <p className="mt-1 max-w-prose text-xs text-muted-foreground">
+            No cuenta lo que hacen el admin y los vendedores con la sesión iniciada. Excepción: en
+            Listas de precios sí cuenta lo que tocan desde un link de cliente, para que se vea
+            cuando prueban un link.
+          </p>
+        </div>
         <div
           className="inline-flex rounded-lg border bg-background p-1 shadow-sm"
           role="group"

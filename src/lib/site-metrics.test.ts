@@ -270,12 +270,8 @@ describe('createSupabaseSiteMetrics', () => {
     })
   })
 
-  it('drops events from opted-out and automated browsers', async () => {
+  it('drops events from automated browsers', async () => {
     const { client, rpc } = fakeClient()
-    const optedOut = createMemoryTrackingSession()
-    optedOut.setTrackingOptOut(true)
-
-    await createSupabaseSiteMetrics(client, optedOut).track({ kind: 'whatsapp_click' })
     await createSupabaseSiteMetrics(client, createMemoryTrackingSession({ visitorId: null })).track(
       { kind: 'whatsapp_click' },
     )

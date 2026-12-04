@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import type { AdminAuthStore, PanelUser } from '@/lib/auth'
 import type { PriceListLink } from '@/lib/price-list'
-import { isTrackingOptedOut, setTrackingOptOut } from '@/lib/site-metrics'
 import { defaultSettings } from '@/lib/site-settings'
 import { testBackend } from '@/test/backend'
 import AdminRoute from './Admin'
@@ -34,7 +33,6 @@ function renderAdmin(auth: AdminAuthStore, parts: Parameters<typeof testBackend>
 
 describe('AdminRoute', () => {
   it('renders the login form when signed out and opens the workspace after sign-in', async () => {
-    setTrackingOptOut(false)
     const admin: PanelUser = { id: 'u1', username: 'sanyi', role: 'admin' }
     const authenticate = vi.fn(async () => admin)
     const auth: AdminAuthStore = {
@@ -56,11 +54,9 @@ describe('AdminRoute', () => {
       expect(authenticate).toHaveBeenCalledWith('sanyi', 'secret')
     })
     await screen.findByRole('heading', { level: 1 })
-    expect(isTrackingOptedOut()).toBe(true)
   })
 
   it('shows a seller only their links and what their clients saw', async () => {
-    setTrackingOptOut(false)
     const seller: PanelUser = { id: 'u2', username: 'juan', role: 'seller' }
     const link: PriceListLink = {
       id: 'l1',
@@ -104,8 +100,10 @@ describe('AdminRoute', () => {
     )
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Mis links' })).toBeTruthy()
-    expect(screen.queryByText('Productos')).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'Productos' })).toBeNull()
     expect(await screen.findByText(/Vence en 3 días · 4 visitas/)).toBeTruthy()
+    const products = (await screen.findByText('Productos')).closest('div')
+    expect(products?.textContent).toBe('9Productos')
     expect(screen.queryByRole('button', { name: 'Nunca' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Borrar link/ })).toBeNull()
 
@@ -116,6 +114,5 @@ describe('AdminRoute', () => {
     fireEvent.click(screen.getByRole('button', { name: /Crear/ }))
     await waitFor(() => expect(createLink).toHaveBeenCalledWith('Sonido Gómez', 15))
     await waitFor(() => expect(screen.getByLabelText('Nombre del cliente')).toHaveValue(''))
-    expect(isTrackingOptedOut()).toBe(true)
   })
 })
