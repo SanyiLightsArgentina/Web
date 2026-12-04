@@ -236,6 +236,8 @@ alter table public.site_events add column if not exists page text;
 alter table public.site_events add column if not exists channel text;
 -- Uploads renumber price items, so the item's name and model are kept on the event itself.
 alter table public.site_events add column if not exists item_label text;
+-- Admin and seller activity on a client link: it counts for that link, never in the site metrics.
+alter table public.site_events add column if not exists from_panel boolean not null default false;
 alter table public.site_events drop constraint if exists site_events_kind_check;
 alter table public.site_events add constraint site_events_kind_check
   check (kind in ('page_view', 'product_view', 'search', 'price_list_view', 'price_item_view', 'whatsapp_click', 'quote_add'));
@@ -279,10 +281,12 @@ declare
   v_link uuid := public.price_list_link_id(p_token);
 begin
   if v_link is null then return null; end if;
-  -- Admin and seller sessions, bots and automated browsers are never counted; the site
-  -- sends no session from a browser it does not count.
-  if p_session is not null and coalesce(auth.jwt()->'app_metadata'->>'role', '') not in ('admin', 'seller') and not public.is_automated_request() and (select count(*) from public.site_events where created_at > now() - interval '1 hour') < 5000 then
-    insert into public.site_events (kind, source, link_id, session_id) values ('price_list_view', 'price_list', v_link, nullif(left(p_session, 64), ''));
+  -- Bots and automated browsers are never counted; the site sends no session from a browser
+  -- it does not count. Admin and seller opens count for the link and are marked from_panel.
+  if p_session is not null and not public.is_automated_request() and (select count(*) from public.site_events where created_at > now() - interval '1 hour') < 5000 then
+    insert into public.site_events (kind, source, link_id, session_id, from_panel)
+    values ('price_list_view', 'price_list', v_link, nullif(left(p_session, 64), ''),
+      coalesce(auth.jwt()->'app_metadata'->>'role', '') in ('admin', 'seller'));
   end if;
   return jsonb_build_object(
     'updated_on', (select updated_on from public.price_list_settings where id = 1),
@@ -312,8 +316,10 @@ create or replace function public.track_site_event(
 declare
   v_query text := nullif(lower(btrim(left(p_query, 80))), '');
   v_link uuid := public.price_list_link_id(p_token);
+  v_panel boolean := coalesce(auth.jwt()->'app_metadata'->>'role', '') in ('admin', 'seller');
 begin
-  if coalesce(auth.jwt()->'app_metadata'->>'role', '') in ('admin', 'seller') then return; end if;
+  -- Admins and sellers only record what they do through a client link.
+  if v_panel and v_link is null then return; end if;
   if public.is_automated_request() then return; end if;
   if p_kind is null or p_kind not in ('page_view', 'product_view', 'price_item_view', 'search', 'whatsapp_click', 'quote_add') then return; end if;
   if p_kind = 'page_view' and (p_page is null or p_page not in ('home', 'catalog', 'product', 'about', 'videos', 'support', 'price_list', 'other')) then return; end if;
@@ -324,7 +330,7 @@ begin
   if p_kind = 'price_item_view' and not exists (select 1 from public.price_list_items where id = p_item_id) then return; end if;
   if p_kind = 'search' and (v_query is null or length(v_query) < 2) then return; end if;
   if (select count(*) from public.site_events where created_at > now() - interval '1 hour') >= 5000 then return; end if;
-  insert into public.site_events (kind, source, product_id, item_id, item_label, query, results, link_id, session_id, page, channel)
+  insert into public.site_events (kind, source, product_id, item_id, item_label, query, results, link_id, session_id, page, channel, from_panel)
   values (
     p_kind, p_source,
     case when p_kind in ('product_view', 'quote_add') then p_product_id end,
@@ -335,7 +341,8 @@ begin
     v_link,
     left(p_session, 64),
     case when p_kind = 'page_view' then p_page end,
-    case when p_kind = 'page_view' and p_channel in ('direct', 'google', 'search', 'instagram', 'facebook', 'whatsapp', 'youtube', 'price_list', 'other') then p_channel end
+    case when p_kind = 'page_view' and p_channel in ('direct', 'google', 'search', 'instagram', 'facebook', 'whatsapp', 'youtube', 'price_list', 'other') then p_channel end,
+    v_panel
   );
 end;
 $$;
@@ -412,18 +419,19 @@ begin
   if auth.uid() is null or coalesce(auth.jwt()->'app_metadata'->>'role', '') <> 'admin' then
     raise exception 'Admin session required' using errcode = '42501';
   end if;
+  -- Admin and seller activity (from_panel) only shows in the price-list numbers.
   return jsonb_build_object(
     'totals', (
       select jsonb_build_object(
-        'product_views', count(*) filter (where kind = 'product_view'),
-        'price_item_views', count(*) filter (where kind = 'price_item_view'),
-        'searches', count(*) filter (where kind = 'search'),
+        'product_views', count(*) filter (where kind = 'product_view' and not from_panel),
+        'price_item_views', count(*) filter (where kind = 'price_item_view' and not from_panel),
+        'searches', count(*) filter (where kind = 'search' and not from_panel),
         'price_list_views', count(*) filter (where kind = 'price_list_view'),
-        'whatsapp_clicks', count(*) filter (where kind = 'whatsapp_click'),
-        'quote_adds', count(*) filter (where kind = 'quote_add'),
-        'page_views', count(*) filter (where kind = 'page_view'),
-        'visits', count(*) filter (where kind = 'page_view' and channel is not null),
-        'visitors', count(distinct session_id)
+        'whatsapp_clicks', count(*) filter (where kind = 'whatsapp_click' and not from_panel),
+        'quote_adds', count(*) filter (where kind = 'quote_add' and not from_panel),
+        'page_views', count(*) filter (where kind = 'page_view' and not from_panel),
+        'visits', count(*) filter (where kind = 'page_view' and channel is not null and not from_panel),
+        'visitors', count(distinct session_id) filter (where not from_panel)
       ) from public.site_events where created_at >= v_since
     ),
     'daily', coalesce((
@@ -432,7 +440,7 @@ begin
         select (created_at at time zone 'America/Argentina/Buenos_Aires')::date as day,
           count(*) filter (where kind = 'page_view') as views,
           count(distinct session_id) as visitors
-        from public.site_events where created_at >= v_since group by 1
+        from public.site_events where created_at >= v_since and not from_panel group by 1
       ) d
     ), '[]'::jsonb),
     -- The first day anything was recorded, whatever the period: the panel greys out the days before it.
@@ -444,7 +452,7 @@ begin
       from (
         select product_id, count(*) filter (where kind = 'product_view') as views, count(*) filter (where kind = 'quote_add') as adds
         from public.site_events
-        where created_at >= v_since and kind in ('product_view', 'quote_add') and product_id is not null
+        where created_at >= v_since and not from_panel and kind in ('product_view', 'quote_add') and product_id is not null
         group by product_id order by views desc, adds desc limit 15
       ) e join public.products p on p.id = e.product_id
     ), '[]'::jsonb),
@@ -452,7 +460,7 @@ begin
       select jsonb_agg(jsonb_build_object('page', page, 'views', n) order by n desc)
       from (
         select page, count(*) as n from public.site_events
-        where created_at >= v_since and kind = 'page_view' and page is not null
+        where created_at >= v_since and not from_panel and kind = 'page_view' and page is not null
         group by page
       ) pg
     ), '[]'::jsonb),
@@ -460,7 +468,7 @@ begin
       select jsonb_agg(jsonb_build_object('channel', channel, 'visits', n) order by n desc)
       from (
         select channel, count(*) as n from public.site_events
-        where created_at >= v_since and kind = 'page_view' and channel is not null
+        where created_at >= v_since and not from_panel and kind = 'page_view' and channel is not null
         group by channel
       ) ch
     ), '[]'::jsonb),
@@ -469,7 +477,7 @@ begin
       from (
         select p.category_id, count(*) as views
         from public.site_events e join public.products p on p.id = e.product_id
-        where e.created_at >= v_since and e.kind = 'product_view' and p.category_id is not null
+        where e.created_at >= v_since and not e.from_panel and e.kind = 'product_view' and p.category_id is not null
         group by p.category_id order by views desc limit 10
       ) e join public.categories c on c.id = e.category_id
     ), '[]'::jsonb),
@@ -486,7 +494,7 @@ begin
       select jsonb_agg(jsonb_build_object('query', query, 'count', n, 'results', results) order by n desc)
       from (
         select query, count(*) as n, min(results) as results
-        from public.site_events where created_at >= v_since and kind = 'search'
+        from public.site_events where created_at >= v_since and not from_panel and kind = 'search'
         group by query order by n desc limit 15
       ) s
     ), '[]'::jsonb),
@@ -494,7 +502,7 @@ begin
       select jsonb_agg(jsonb_build_object('query', query, 'count', n) order by n desc)
       from (
         select query, count(*) as n
-        from public.site_events where created_at >= v_since and kind = 'search' and results = 0
+        from public.site_events where created_at >= v_since and not from_panel and kind = 'search' and results = 0
         group by query order by n desc limit 15
       ) s
     ), '[]'::jsonb),

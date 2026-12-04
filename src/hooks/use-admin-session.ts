@@ -4,7 +4,6 @@ import { useBackend } from '@/hooks/use-backend'
 import { toast } from '@/hooks/use-toast'
 import type { PanelUser } from '@/lib/auth'
 import { clearPanelQueries } from '@/lib/queries'
-import { setTrackingOptOut } from '@/lib/site-metrics'
 
 export type AdminSessionStatus = 'loading' | 'signed-out' | 'signed-in'
 
@@ -35,10 +34,6 @@ export function useAdminSession(): AdminSession {
       // A direct account switch never renders signed-out: evict on id change too.
       if (previousId !== null && previousId !== admin?.id) {
         clearPanelQueries(queryClient)
-      }
-      if (admin) {
-        // Visits from an admin's or seller's browser are not customer traffic.
-        setTrackingOptOut(true)
       }
       setUser(admin)
       setStatus(admin ? 'signed-in' : 'signed-out')

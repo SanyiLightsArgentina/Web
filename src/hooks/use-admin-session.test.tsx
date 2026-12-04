@@ -6,7 +6,6 @@ import { BackendProvider } from '@/hooks/use-backend'
 import { useToast } from '@/hooks/use-toast'
 import type { AdminAuthStore, PanelUser } from '@/lib/auth'
 import { queryKeys } from '@/lib/queries'
-import { isTrackingOptedOut, setTrackingOptOut } from '@/lib/site-metrics'
 import { testBackend } from '@/test/backend'
 import { useAdminSession } from './use-admin-session'
 
@@ -117,15 +116,6 @@ describe('useAdminSession', () => {
     client.setQueryData(queryKeys.sellers, ['own'])
     act(() => emit(seller))
     expect(client.getQueryData(queryKeys.sellers)).toEqual(['own'])
-  })
-
-  it('opts out of site tracking when a user is signed in', async () => {
-    setTrackingOptOut(false)
-    const { auth } = fakeAuth(admin)
-    const { result } = harness(auth)
-
-    await waitFor(() => expect(result.current.status).toBe('signed-in'))
-    expect(isTrackingOptedOut()).toBe(true)
   })
 
   it('keeps the session and toasts when logout fails', async () => {

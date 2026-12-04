@@ -188,14 +188,12 @@ export interface SiteMetricsStore {
 export interface TrackingSession {
   /** The visitor id to send with events: '' when storage is unavailable, null when not counted. */
   countedVisitorId(): string | null
-  setTrackingOptOut(optOut: boolean): void
   rememberedPriceLink(): string | null
   rememberPriceLink(token: string): void
   startsVisit(): boolean
 }
 
 const VISITOR_KEY = 'sanyi_visitor'
-const OPT_OUT_KEY = 'sanyi_no_track'
 const PRICE_LINK_KEY = 'sanyi_price_link'
 const VISIT_KEY = 'sanyi_visit'
 
@@ -217,18 +215,6 @@ export function visitorId(): string {
     }
     return id
   }, '')
-}
-
-/** Admins browsing their own site should not count as visitors. */
-function setOptOut(optOut: boolean): void {
-  safely(
-    () => (optOut ? localStorage.setItem(OPT_OUT_KEY, '1') : localStorage.removeItem(OPT_OUT_KEY)),
-    undefined,
-  )
-}
-
-export function isTrackingOptedOut(): boolean {
-  return safely(() => localStorage.getItem(OPT_OUT_KEY) === '1', false)
 }
 
 /** User agents of crawlers and headless or test browsers; mirrors is_automated_request in SQL. */
@@ -265,14 +251,17 @@ function isAutomatedBrowser(): boolean {
   )
 }
 
+/**
+ * Panel users are not filtered here. While signed in, the database keeps only what they do
+ * through a client link, marked as panel activity: it counts for that link, not in the site metrics.
+ */
 function isCounted(): boolean {
-  return !isTrackingOptedOut() && !isAutomatedBrowser()
+  return !isAutomatedBrowser()
 }
 
 /** The production TrackingSession: this browser's localStorage, sessionStorage and navigator. */
 export const browserTrackingSession: TrackingSession = {
   countedVisitorId: () => (isCounted() ? visitorId() : null),
-  setTrackingOptOut: setOptOut,
   rememberedPriceLink: () => safely(() => sessionStorage.getItem(PRICE_LINK_KEY), null),
   rememberPriceLink: (token) =>
     safely(() => sessionStorage.setItem(PRICE_LINK_KEY, token), undefined),
@@ -305,13 +294,9 @@ export function startsVisit(): boolean {
   return browserTrackingSession.startsVisit()
 }
 
-export function setTrackingOptOut(optOut: boolean): void {
-  browserTrackingSession.setTrackingOptOut(optOut)
-}
-
 /**
  * A TrackingSession with no browser globals, for tests. `visitorId: null` models an
- * automated browser; opt-out can be toggled through setTrackingOptOut.
+ * automated browser.
  */
 export function createMemoryTrackingSession({
   visitorId: id = 'test-visitor',
@@ -324,12 +309,8 @@ export function createMemoryTrackingSession({
 } = {}): TrackingSession {
   let link = priceLink
   let first = firstPage
-  let optedOut = false
   return {
-    countedVisitorId: () => (optedOut ? null : id),
-    setTrackingOptOut: (next) => {
-      optedOut = next
-    },
+    countedVisitorId: () => id,
     rememberedPriceLink: () => link,
     rememberPriceLink: (token) => {
       link = token
