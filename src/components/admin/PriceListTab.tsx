@@ -414,7 +414,7 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
         </div>
         {sectors.length > 1 && (
           <div
-            className="flex gap-1.5 overflow-x-auto pb-1 [mask-image:linear-gradient(to_right,black,black_calc(100%-1.5rem),transparent)] [-webkit-mask-image:linear-gradient(to_right,black,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0 sm:[mask-image:none] sm:[-webkit-mask-image:none]"
+            className="flex gap-1.5 overflow-x-auto pb-1 pr-6 [mask-image:linear-gradient(to_right,black,black_calc(100%-1.5rem),transparent)] [-webkit-mask-image:linear-gradient(to_right,black,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0 sm:pr-0 sm:[mask-image:none] sm:[-webkit-mask-image:none]"
             role="group"
             aria-label="Sector"
           >
@@ -457,11 +457,9 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
               <thead>
                 <tr className="border-y bg-muted/40 text-left text-xs font-medium text-muted-foreground">
                   <th className="py-2 pl-4 pr-3 font-medium sm:pl-6">Equipo</th>
-                  <th className="hidden px-3 py-2 font-medium md:table-cell md:w-28">Familia</th>
-                  <th className="hidden px-3 py-2 font-medium lg:table-cell lg:w-36 xl:hidden 2xl:table-cell 2xl:w-40">
-                    Embalaje
-                  </th>
-                  <th className="w-[7.5rem] py-2 pl-3 pr-4 text-right font-medium sm:pr-6 md:w-28">
+                  <th className="hidden px-3 py-2 font-medium md:table-cell md:w-24">Familia</th>
+                  <th className="hidden px-3 py-2 font-medium lg:table-cell lg:w-28">Embalaje</th>
+                  <th className="w-[7.5rem] py-2 pl-3 pr-4 text-right font-medium sm:pr-6 md:w-32">
                     Precio
                   </th>
                 </tr>
@@ -508,12 +506,12 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
                     <td className="hidden px-3 py-2 text-muted-foreground md:table-cell">
                       {item.family}
                     </td>
-                    <td className="hidden px-3 py-2 text-muted-foreground lg:table-cell xl:hidden 2xl:table-cell">
+                    <td className="hidden px-3 py-2 text-muted-foreground lg:table-cell">
                       {formatPack(item) || '—'}
                     </td>
                     <td className="py-2 pl-3 pr-4 text-right sm:pr-6">
                       <p
-                        className={`whitespace-nowrap font-semibold tabular-nums ${item.price === null ? 'text-muted-foreground' : ''}`}
+                        className={`font-semibold tabular-nums ${item.price === null ? 'text-muted-foreground' : ''}`}
                       >
                         {formatPrice(item.price) ?? 'Consultar'}
                       </p>
@@ -871,7 +869,7 @@ function ItemEditor({
             </p>
           )}
 
-          <DialogFooter className="flex-row items-center gap-2 border-t bg-muted/40 px-6 py-4 sm:justify-between">
+          <DialogFooter className="flex-col gap-2 border-t bg-muted/40 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:space-x-0 sm:px-6">
             {existing !== undefined ? (
               confirmDelete ? (
                 <div className="flex items-center gap-2">
@@ -908,14 +906,22 @@ function ItemEditor({
                   Eliminar
                 </Button>
               )
-            ) : (
-              <span />
-            )}
-            <div className="ml-auto flex gap-2">
-              <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+            ) : null}
+            <div className="flex gap-2 sm:ml-auto">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1 sm:flex-none"
+                disabled={busy}
+                onClick={onClose}
+              >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={busy || price === undefined || areaInvalid}>
+              <Button
+                type="submit"
+                className="flex-1 sm:flex-none"
+                disabled={busy || price === undefined || areaInvalid}
+              >
                 {admin.isSaving ? 'Guardando…' : 'Guardar'}
               </Button>
             </div>

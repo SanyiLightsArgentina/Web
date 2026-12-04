@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, LogOut, Menu } from 'lucide-react'
 import { adminSections } from './admin-sections'
@@ -19,9 +19,24 @@ export function AdminNavigation({ activeValue, onSelect, onLogout }: AdminNaviga
   const activeSection =
     adminSections.find((section) => section.value === activeValue) ?? adminSections[0]
 
+  useEffect(() => {
+    if (!menuOpen) {
+      return
+    }
+    const query = window.matchMedia('(min-width: 1024px)')
+    const close = () => {
+      if (query.matches) {
+        setMenuOpen(false)
+      }
+    }
+    close()
+    query.addEventListener('change', close)
+    return () => query.removeEventListener('change', close)
+  }, [menuOpen])
+
   return (
-    <aside className="min-w-0 border-b bg-white lg:border-b-0 lg:border-r lg:sticky lg:top-0 lg:h-svh lg:flex lg:flex-col">
-      <div className="sticky top-0 z-30 border-b border-border/70 bg-white/95 backdrop-blur lg:hidden">
+    <aside className="sticky top-0 z-30 min-w-0 border-b bg-white lg:border-b-0 lg:border-r lg:h-svh lg:flex lg:flex-col">
+      <div className="border-b border-border/70 bg-white/95 backdrop-blur lg:hidden">
         <div className="flex h-16 items-center gap-2 px-4">
           <Link to="/" className="flex min-w-0 items-center gap-2.5">
             <img src={logo} alt="Sanyi Lights" className="h-9 w-12 shrink-0 object-contain" />
