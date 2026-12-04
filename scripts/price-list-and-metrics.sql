@@ -4,6 +4,11 @@
 -- directly: /lista/<token> calls get_price_list, which returns prices only for
 -- an active link. Site metrics are written through track_site_event (validated,
 -- capped) and read by admins through site_metrics.
+--
+-- Sellers (app_metadata.role = 'seller') only see the links they created. They
+-- create and switch them off through create_price_list_link and
+-- set_price_list_link_revoked, and read their own numbers through
+-- price_list_link_metrics. Every other table stays admin-only.
 begin;
 
 -- Price list ---------------------------------------------------------------
@@ -86,6 +91,75 @@ drop policy if exists "Admin price links" on public.price_list_links;
 create policy "Admin price links" on public.price_list_links for all to authenticated
 using (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'))
 with check (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+-- A link stops working at expires_at (null: never; links made before expiry existed).
+alter table public.price_list_links add column if not exists expires_at timestamptz;
+-- Who made the link: null for admins, the seller's account and username otherwise.
+alter table public.price_list_links add column if not exists created_by uuid;
+alter table public.price_list_links add column if not exists seller text;
+create index if not exists price_list_links_created_by on public.price_list_links (created_by);
+drop policy if exists "Seller own links" on public.price_list_links;
+create policy "Seller own links" on public.price_list_links for select to authenticated
+using (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'seller' and created_by = (select auth.uid())));
+
+-- The only way to create a link. Admins may pass null days for a link that never expires.
+-- Sellers get at most 30 links a day, so a stolen session cannot flood the table.
+create or replace function public.create_price_list_link(p_label text, p_days integer default 7)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_role text := coalesce(auth.jwt()->'app_metadata'->>'role', '');
+  v_label text := btrim(coalesce(p_label, ''));
+  v_link public.price_list_links;
+begin
+  if auth.uid() is null or v_role not in ('admin', 'seller') then
+    raise exception 'Panel session required' using errcode = '42501';
+  end if;
+  if length(v_label) not between 1 and 120 then
+    raise exception 'Invalid label' using errcode = '22023';
+  end if;
+  if (p_days is null and v_role <> 'admin') or p_days not between 1 and 90 then
+    raise exception 'Invalid duration' using errcode = '22023';
+  end if;
+  if v_role = 'seller' and (
+    select count(*) from public.price_list_links where created_by = auth.uid() and created_at > now() - interval '1 day'
+  ) >= 30 then
+    raise exception 'Daily link limit reached' using errcode = '54000';
+  end if;
+  insert into public.price_list_links (label, expires_at, created_by, seller)
+  values (
+    v_label,
+    case when p_days is not null then now() + make_interval(days => p_days) end,
+    case when v_role = 'seller' then auth.uid() end,
+    case when v_role = 'seller' then coalesce(nullif(auth.jwt()->'app_metadata'->>'username', ''), 'vendedor') end
+  )
+  returning * into v_link;
+  return jsonb_build_object(
+    'id', v_link.id, 'token', v_link.token, 'label', v_link.label, 'created_at', v_link.created_at,
+    'revoked_at', v_link.revoked_at, 'expires_at', v_link.expires_at, 'seller', v_link.seller
+  );
+end;
+$$;
+revoke all on function public.create_price_list_link(text, integer) from public;
+grant execute on function public.create_price_list_link(text, integer) to authenticated;
+
+-- Switches a link off or back on: admins any link, sellers only their own.
+create or replace function public.set_price_list_link_revoked(p_id uuid, p_revoked boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_role text := coalesce(auth.jwt()->'app_metadata'->>'role', '');
+begin
+  if auth.uid() is null or v_role not in ('admin', 'seller') then
+    raise exception 'Panel session required' using errcode = '42501';
+  end if;
+  update public.price_list_links
+  set revoked_at = case when p_revoked then coalesce(revoked_at, now()) end
+  where id = p_id and (v_role = 'admin' or created_by = auth.uid());
+  if not found then
+    raise exception 'Link not found' using errcode = 'P0002';
+  end if;
+end;
+$$;
+revoke all on function public.set_price_list_link_revoked(uuid, boolean) from public;
+grant execute on function public.set_price_list_link_revoked(uuid, boolean) to authenticated;
 
 -- Events -------------------------------------------------------------------
 create table if not exists public.site_events (
@@ -123,11 +197,12 @@ drop policy if exists "Admin events" on public.site_events;
 create policy "Admin events" on public.site_events for all to authenticated
 using (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
 
--- Resolves an active link; null for unknown or revoked tokens.
+-- Resolves an active link; null for unknown, revoked or expired tokens.
 create or replace function public.price_list_link_id(p_token text)
 returns uuid language sql stable security definer set search_path = '' as $$
   select id from public.price_list_links
   where p_token is not null and length(p_token) <= 64 and token = p_token and revoked_at is null
+    and (expires_at is null or expires_at > now())
 $$;
 revoke all on function public.price_list_link_id(text) from public, anon, authenticated;
 
@@ -138,8 +213,8 @@ declare
   v_link uuid := public.price_list_link_id(p_token);
 begin
   if v_link is null then return null; end if;
-  -- Admin sessions are never counted.
-  if not coalesce(auth.jwt()->'app_metadata'->>'role', '') = 'admin' and (select count(*) from public.site_events where created_at > now() - interval '1 hour') < 5000 then
+  -- Admin and seller sessions are never counted.
+  if coalesce(auth.jwt()->'app_metadata'->>'role', '') not in ('admin', 'seller') and (select count(*) from public.site_events where created_at > now() - interval '1 hour') < 5000 then
     insert into public.site_events (kind, source, link_id, session_id) values ('price_list_view', 'price_list', v_link, left(p_session, 64));
   end if;
   return jsonb_build_object(
@@ -170,7 +245,7 @@ declare
   v_query text := nullif(lower(btrim(left(p_query, 80))), '');
   v_link uuid := public.price_list_link_id(p_token);
 begin
-  if coalesce(auth.jwt()->'app_metadata'->>'role', '') = 'admin' then return; end if;
+  if coalesce(auth.jwt()->'app_metadata'->>'role', '') in ('admin', 'seller') then return; end if;
   if p_kind is null or p_kind not in ('page_view', 'product_view', 'price_item_view', 'search', 'whatsapp_click', 'quote_add') then return; end if;
   if p_kind = 'page_view' and (p_page is null or p_page not in ('home', 'catalog', 'product', 'about', 'videos', 'support', 'price_list', 'other')) then return; end if;
   if p_source is null or p_source not in ('site', 'price_list') then return; end if;
@@ -197,6 +272,67 @@ end;
 $$;
 revoke all on function public.track_site_event(text, text, bigint, bigint, text, integer, text, text, text, text) from public;
 grant execute on function public.track_site_event(text, text, bigint, bigint, text, integer, text, text, text, text) to anon, authenticated;
+
+-- Per-link numbers: every link for admins, only their own for sellers.
+create or replace function public.price_list_link_metrics(p_days integer default 30)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_role text := coalesce(auth.jwt()->'app_metadata'->>'role', '');
+  v_since timestamptz := now() - make_interval(days => greatest(1, least(coalesce(p_days, 30), 365)));
+  v_report jsonb;
+begin
+  if auth.uid() is null or v_role not in ('admin', 'seller') then
+    raise exception 'Panel session required' using errcode = '42501';
+  end if;
+  select coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'link_id', l.link_id, 'opens', l.opens, 'visitors', l.visitors, 'item_views', l.item_views,
+      'product_views', l.product_views, 'whatsapp_clicks', l.clicks, 'last_seen', l.last_seen,
+      'top_items', coalesce((
+        select jsonb_agg(jsonb_build_object('label', label, 'source', source, 'views', views) order by views desc)
+        from (
+          select label, source, sum(views)::integer as views from (
+            select e.item_label as label, 'lista' as source, count(*) as views
+            from public.site_events e
+            where e.created_at >= v_since and e.link_id = l.link_id and e.kind = 'price_item_view' and e.item_label is not null
+            group by e.item_label
+            union all
+            select p.model as label, 'web' as source, count(*) as views
+            from public.site_events e join public.products p on p.id = e.product_id
+            where e.created_at >= v_since and e.link_id = l.link_id and e.kind = 'product_view' and e.product_id is not null
+            group by p.model
+          ) viewed group by label, source order by views desc limit 8
+        ) ti
+      ), '[]'::jsonb),
+      'searches', coalesce((
+        select jsonb_agg(jsonb_build_object('query', query, 'count', n) order by n desc)
+        from (
+          select query, count(*) as n
+          from public.site_events
+          where created_at >= v_since and link_id = l.link_id and kind = 'search' and query is not null
+          group by query order by n desc limit 8
+        ) ls
+      ), '[]'::jsonb)
+    ) order by l.opens desc)
+    from (
+      select link_id,
+        count(*) filter (where kind = 'price_list_view') as opens,
+        count(distinct session_id) as visitors,
+        count(*) filter (where kind = 'price_item_view') as item_views,
+        count(*) filter (where kind = 'product_view') as product_views,
+        count(*) filter (where kind = 'whatsapp_click') as clicks,
+        max(created_at) as last_seen
+      from public.site_events
+      where created_at >= v_since and link_id is not null
+        and (v_role = 'admin' or link_id in (select id from public.price_list_links where created_by = auth.uid()))
+      group by link_id
+    ) l
+  ), '[]'::jsonb) into v_report;
+  return v_report;
+end;
+$$;
+revoke all on function public.price_list_link_metrics(integer) from public;
+grant execute on function public.price_list_link_metrics(integer) to authenticated;
 
 -- Admin report, aggregated in the database so the panel never downloads raw events.
 create or replace function public.site_metrics(p_days integer default 30)
@@ -289,47 +425,7 @@ begin
         group by query order by n desc limit 15
       ) s
     ), '[]'::jsonb),
-    'links', coalesce((
-      select jsonb_agg(jsonb_build_object(
-        'link_id', l.link_id, 'opens', l.opens, 'visitors', l.visitors, 'item_views', l.item_views,
-        'product_views', l.product_views, 'whatsapp_clicks', l.clicks, 'last_seen', l.last_seen,
-        'top_items', coalesce((
-          select jsonb_agg(jsonb_build_object('label', label, 'source', source, 'views', views) order by views desc)
-          from (
-            select label, source, sum(views)::integer as views from (
-              select e.item_label as label, 'lista' as source, count(*) as views
-              from public.site_events e
-              where e.created_at >= v_since and e.link_id = l.link_id and e.kind = 'price_item_view' and e.item_label is not null
-              group by e.item_label
-              union all
-              select p.model as label, 'web' as source, count(*) as views
-              from public.site_events e join public.products p on p.id = e.product_id
-              where e.created_at >= v_since and e.link_id = l.link_id and e.kind = 'product_view' and e.product_id is not null
-              group by p.model
-            ) viewed group by label, source order by views desc limit 8
-          ) ti
-        ), '[]'::jsonb),
-        'searches', coalesce((
-          select jsonb_agg(jsonb_build_object('query', query, 'count', n) order by n desc)
-          from (
-            select query, count(*) as n
-            from public.site_events
-            where created_at >= v_since and link_id = l.link_id and kind = 'search' and query is not null
-            group by query order by n desc limit 8
-          ) ls
-        ), '[]'::jsonb)
-      ) order by l.opens desc)
-      from (
-        select link_id,
-          count(*) filter (where kind = 'price_list_view') as opens,
-          count(distinct session_id) as visitors,
-          count(*) filter (where kind = 'price_item_view') as item_views,
-          count(*) filter (where kind = 'product_view') as product_views,
-          count(*) filter (where kind = 'whatsapp_click') as clicks,
-          max(created_at) as last_seen
-        from public.site_events where created_at >= v_since and link_id is not null group by link_id
-      ) l
-    ), '[]'::jsonb)
+    'links', public.price_list_link_metrics(p_days)
   );
 end;
 $$;

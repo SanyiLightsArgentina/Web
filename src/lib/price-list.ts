@@ -41,6 +41,48 @@ export interface PriceListLink {
   label: string
   created_at: string
   revoked_at: string | null
+  /** When the link stops working; null for links that never expire. */
+  expires_at: string | null
+  /** The seller who made it; null when an admin did. */
+  seller: string | null
+}
+
+/** How long a new link lasts, in days. Only admins may also choose a link that never expires. */
+export const LINK_DURATIONS = [7, 15, 30] as const
+export const DEFAULT_LINK_DAYS = 7
+
+export type LinkStatus = 'active' | 'expired' | 'revoked'
+
+export function linkStatus(
+  link: Pick<PriceListLink, 'revoked_at' | 'expires_at'>,
+  now: number = Date.now(),
+): LinkStatus {
+  if (link.revoked_at) {
+    return 'revoked'
+  }
+  return link.expires_at && new Date(link.expires_at).getTime() <= now ? 'expired' : 'active'
+}
+
+const DAY_MS = 86_400_000
+const pad = (value: number) => String(value).padStart(2, '0')
+const startOfDay = (date: Date) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+
+/** "Vence hoy", "Vence en 3 días", "Venció el 12/05", or null for a link that never expires. */
+export function describeExpiry(expiresAt: string | null, now: number = Date.now()): string | null {
+  if (!expiresAt) {
+    return null
+  }
+  const end = new Date(expiresAt)
+  if (end.getTime() <= now) {
+    return `Venció el ${pad(end.getDate())}/${pad(end.getMonth() + 1)}`
+  }
+  // Calendar days, so a 7-day link reads "Vence en 7 días" until midnight.
+  const days = Math.round((startOfDay(end) - startOfDay(new Date(now))) / DAY_MS)
+  if (days === 0) {
+    return 'Vence hoy'
+  }
+  return days === 1 ? 'Vence mañana' : `Vence en ${days} días`
 }
 
 export interface PriceListSector {
@@ -383,8 +425,10 @@ export interface PriceListStore {
     updatedOn: string,
     sectors: Array<string>,
   ): Promise<number>
+  /** Every link for admins; only their own for sellers (row-level security decides). */
   loadLinks(): Promise<Array<PriceListLink>>
-  createLink(label: string): Promise<PriceListLink>
+  /** `days` null makes a link that never expires (admins only). */
+  createLink(label: string, days: number | null): Promise<PriceListLink>
   setLinkRevoked(id: string, revoked: boolean): Promise<void>
   deleteLink(id: string): Promise<void>
   loadItemImages(): Promise<Array<string>>
@@ -395,6 +439,7 @@ function fail(message: string): never {
 }
 
 const ITEM_COLUMNS = 'id, sector, family, name, model, price, unit, pack, is_new, image'
+const LINK_COLUMNS = 'id, token, label, created_at, revoked_at, expires_at, seller'
 
 function parsePriceListItem(raw: unknown): PriceListItem | null {
   if (!raw || typeof raw !== 'object') {
@@ -420,6 +465,32 @@ function parsePriceListItem(raw: unknown): PriceListItem | null {
     pack: str('pack'),
     is_new: Boolean(Object.getOwnPropertyDescriptor(raw, 'is_new')?.value),
     image: str('image'),
+  }
+}
+
+function parsePriceListLink(raw: unknown): PriceListLink | null {
+  if (!raw || typeof raw !== 'object') {
+    return null
+  }
+  const text = (key: string): string | null => {
+    const value: unknown = Object.getOwnPropertyDescriptor(raw, key)?.value
+    return typeof value === 'string' ? value : null
+  }
+  const id = text('id')
+  const token = text('token')
+  const label = text('label')
+  const created_at = text('created_at')
+  if (!id || !token || label === null || !created_at) {
+    return null
+  }
+  return {
+    id,
+    token,
+    label,
+    created_at,
+    revoked_at: text('revoked_at'),
+    expires_at: text('expires_at'),
+    seller: text('seller'),
   }
 }
 
@@ -522,7 +593,7 @@ export function createSupabasePriceListStore(client: SupabaseClient) {
     async loadLinks() {
       const { data, error } = await client
         .from('price_list_links')
-        .select('id, token, label, created_at, revoked_at')
+        .select(LINK_COLUMNS)
         .order('created_at', { ascending: false })
       if (error) {
         fail('No se pudieron cargar los enlaces')
@@ -530,23 +601,24 @@ export function createSupabasePriceListStore(client: SupabaseClient) {
       return data ?? []
     },
 
-    async createLink(label) {
-      const { data, error } = await client
-        .from('price_list_links')
-        .insert({ label: label.trim() })
-        .select('id, token, label, created_at, revoked_at')
-        .single()
-      if (error || !data) {
-        fail('No se pudo crear el enlace')
+    async createLink(label, days) {
+      const response = await client.rpc('create_price_list_link', {
+        p_label: label.trim(),
+        p_days: days,
+      })
+      if (response.error?.code === '54000') {
+        fail('Llegaste al límite de links por hoy. Probá mañana o pedíselo a un administrador.')
       }
-      return data
+      const raw: unknown = response.data
+      const link = response.error ? null : parsePriceListLink(raw)
+      return link ?? fail('No se pudo crear el enlace')
     },
 
     async setLinkRevoked(id, revoked) {
-      const { error } = await client
-        .from('price_list_links')
-        .update({ revoked_at: revoked ? new Date().toISOString() : null })
-        .eq('id', id)
+      const { error } = await client.rpc('set_price_list_link_revoked', {
+        p_id: id,
+        p_revoked: revoked,
+      })
       if (error) {
         fail('No se pudo actualizar el enlace')
       }

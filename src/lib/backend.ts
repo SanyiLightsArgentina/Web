@@ -13,6 +13,8 @@ import { createSupabasePriceListStore } from './price-list'
 import type { PriceListStore } from './price-list'
 import { createSupabaseSiteMetrics } from './site-metrics'
 import type { SiteMetricsStore } from './site-metrics'
+import { createSupabaseSellerAccounts } from './sellers'
+import type { SellerAccountsStore } from './sellers'
 import { supabase } from './supabase'
 import type { SiteSectionUpdate } from './site-settings'
 
@@ -29,6 +31,7 @@ export interface Backend {
   media: MediaPublication
   priceList: PriceListStore
   metrics: SiteMetricsStore
+  sellers: SellerAccountsStore
 }
 
 export function createSupabaseBackend(client: SupabaseClient, storageOrigin: string): Backend {
@@ -53,6 +56,7 @@ export function createSupabaseBackend(client: SupabaseClient, storageOrigin: str
     ),
     priceList,
     metrics: createSupabaseSiteMetrics(client),
+    sellers: createSupabaseSellerAccounts(client),
   }
 }
 

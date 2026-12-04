@@ -1,11 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent, FormEvent, ReactNode } from 'react'
-import { WhatsAppIcon } from '@/components/ui/whatsapp-icon'
 import {
   ArrowRight,
-  Copy,
   Download,
-  ExternalLink,
   ImagePlus,
   Package,
   Plus,
@@ -17,18 +14,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import {
   Dialog,
   DialogContent,
@@ -39,9 +25,8 @@ import {
 } from '@/components/ui/dialog'
 import { useBackend } from '@/hooks/use-backend'
 import { usePriceListAdmin } from '@/hooks/use-price-list'
-import { useSiteMetrics } from '@/hooks/use-track'
+import { PriceListLinks } from '@/components/admin/PriceListLinks'
 import { useToast } from '@/hooks/use-toast'
-import { whatsappUrl } from '@/lib/contact'
 import {
   PRICE_LIST_LIMITS,
   comparePriceLists,
@@ -50,9 +35,7 @@ import {
   parsePrice,
   parsePriceListCsv,
   priceListToCsv,
-  priceListUrl,
   searchPriceList,
-  shareMessage,
 } from '@/lib/price-list'
 import type { CsvImport, PriceListDiff, PriceListDraft, PriceListItem } from '@/lib/price-list'
 
@@ -74,8 +57,6 @@ function isTyping(target: EventTarget | null) {
   const tag = 'tagName' in target && typeof target.tagName === 'string' ? target.tagName : ''
   return editable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)
 }
-
-const urlOf = (token: string) => priceListUrl(window.location.origin, token)
 
 export function PriceListTab() {
   const admin = usePriceListAdmin()
@@ -234,7 +215,7 @@ export function PriceListTab() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
         <ItemsCard admin={admin} items={items} />
         <div className="xl:sticky xl:top-6">
-          <LinksCard admin={admin} />
+          <PriceListLinks role="admin" />
         </div>
       </div>
     </div>
@@ -895,200 +876,5 @@ function EditorField({
       {label}
       {children}
     </Label>
-  )
-}
-
-// Links -----------------------------------------------------------------------
-
-function LinksCard({ admin }: { admin: Admin }) {
-  const { toast } = useToast()
-  const [label, setLabel] = useState('')
-  const [removing, setRemoving] = useState<{ id: string; label: string } | null>(null)
-  const metrics = useSiteMetrics(30)
-  const usage = new Map((metrics.data?.links ?? []).map((link) => [link.link_id, link]))
-  const links = admin.links.data ?? []
-
-  const copy = async (token: string) => {
-    try {
-      await navigator.clipboard.writeText(urlOf(token))
-      toast({ title: 'Link copiado' })
-    } catch {
-      toast({ title: 'Copiá el link', description: urlOf(token) })
-    }
-  }
-  const create = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!label.trim()) {
-      return
-    }
-    const result = await admin.createLink(label)
-    if (!result.ok) {
-      return
-    }
-    setLabel('')
-    await copy(result.value.token)
-  }
-
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-lg">Links para clientes</CardTitle>
-        <p className="text-xs text-muted-foreground">
-          El nombre es solo para vos: el link no lo muestra.
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <form onSubmit={create} className="flex gap-2">
-          <Label htmlFor="link-label" className="sr-only">
-            Nombre del cliente
-          </Label>
-          <Input
-            id="link-label"
-            value={label}
-            maxLength={PRICE_LIST_LIMITS.linkLabel}
-            onChange={(event) => setLabel(event.target.value)}
-            placeholder="Nombre del cliente"
-          />
-          <Button type="submit" disabled={!label.trim() || admin.isSaving} className="shrink-0">
-            <Plus className="mr-1.5 h-4 w-4" />
-            Crear
-          </Button>
-        </form>
-        {admin.links.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            No se pudieron cargar los links.
-          </p>
-        )}
-        {admin.links.isSuccess && !links.length && (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            Creá un link por cliente y mandáselo por WhatsApp.
-          </p>
-        )}
-        {links.length > 0 && (
-          <ul className="-mx-2 space-y-1">
-            {links.map((link) => {
-              const active = !link.revoked_at
-              const seen = usage.get(link.id)
-              return (
-                <li
-                  key={link.id}
-                  className="group flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-muted/50"
-                >
-                  <span
-                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary ${active ? '' : 'opacity-50'}`}
-                    aria-hidden="true"
-                  >
-                    {link.label.trim().charAt(0).toUpperCase()}
-                  </span>
-                  <div className={`min-w-0 flex-1 ${active ? '' : 'opacity-60'}`}>
-                    <p className="truncate text-sm font-medium">{link.label}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {!active
-                        ? 'Desactivado'
-                        : seen
-                          ? `${seen.opens} ${seen.opens === 1 ? 'visita' : 'visitas'} · ${seen.product_views} a la web`
-                          : 'Sin visitas'}
-                    </p>
-                  </div>
-                  {active && (
-                    <div className="flex">
-                      <Button type="button" variant="ghost" size="icon" className="h-8 w-8" asChild>
-                        <a
-                          href={whatsappUrl('', shareMessage(urlOf(link.token)))}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Enviar a ${link.label} por WhatsApp`}
-                          title="Enviar por WhatsApp"
-                        >
-                          <WhatsAppIcon className="h-4 w-4 text-[#25D366]" />
-                        </a>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        aria-label={`Copiar link de ${link.label}`}
-                        title="Copiar link"
-                        onClick={() => {
-                          void copy(link.token)
-                        }}
-                      >
-                        <Copy className="h-4 w-4" />
-                      </Button>
-                      <Button type="button" variant="ghost" size="icon" className="h-8 w-8" asChild>
-                        <a
-                          href={priceListUrl('', link.token)}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label={`Ver la lista de ${link.label}`}
-                          title="Ver"
-                        >
-                          <ExternalLink className="h-4 w-4" />
-                        </a>
-                      </Button>
-                    </div>
-                  )}
-                  {!active && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      disabled={admin.isSaving}
-                      aria-label={`Borrar link de ${link.label}`}
-                      title="Borrar"
-                      onClick={() => setRemoving({ id: link.id, label: link.label })}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  )}
-                  <Switch
-                    checked={active}
-                    disabled={admin.isSaving}
-                    aria-label={`Link de ${link.label} activo`}
-                    className="scale-90 data-[state=unchecked]:bg-muted-foreground/30"
-                    onCheckedChange={(checked) => {
-                      void admin.setLinkRevoked(link.id, !checked)
-                    }}
-                  />
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        <AlertDialog
-          open={removing !== null}
-          onOpenChange={(open) => {
-            if (!open) {
-              setRemoving(null)
-            }
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>¿Borrar el link de {removing?.label}?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Deja de aparecer acá y en Métricas por cliente. Las visitas siguen contando en el
-                total de la web.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <AlertDialogAction
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => {
-                  if (removing) {
-                    void admin.deleteLink(removing.id)
-                  }
-                }}
-              >
-                Borrar
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </CardContent>
-    </Card>
   )
 }

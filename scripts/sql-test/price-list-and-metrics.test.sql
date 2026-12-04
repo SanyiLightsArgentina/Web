@@ -3,6 +3,8 @@
 \set ON_ERROR_STOP 1
 \o /dev/null
 \set admin '{"sub":"00000000-0000-4000-8000-000000000001","app_metadata":{"role":"admin"}}'
+\set seller '{"sub":"00000000-0000-4000-8000-000000000002","app_metadata":{"role":"seller","username":"juan"}}'
+\set other_seller '{"sub":"00000000-0000-4000-8000-000000000003","app_metadata":{"role":"seller","username":"ana"}}'
 
 -- Setup, as the database owner. test_check raises, so ON_ERROR_STOP fails the run.
 create function public.test_check(ok boolean, message text) returns void language plpgsql as $$
@@ -16,8 +18,13 @@ insert into public.price_list_items (sort, sector, family, name, model, price) v
   (2, 'Iluminación', 'Beam', 'Beam 260', 'B2', 200);
 insert into public.price_list_links (label) values ('Cliente activo'), ('Cliente apagado');
 update public.price_list_links set revoked_at = now() where label = 'Cliente apagado';
+insert into public.price_list_links (label, expires_at) values ('Cliente vencido', now() - interval '1 hour');
 select token as active from public.price_list_links where label = 'Cliente activo' \gset
 select token as revoked from public.price_list_links where label = 'Cliente apagado' \gset
+select token as expired from public.price_list_links where label = 'Cliente vencido' \gset
+select id as admin_link from public.price_list_links where label = 'Cliente activo' \gset
+-- psql does not expand :vars inside $$ blocks; those read the id from a setting.
+select set_config('test.admin_link', :'admin_link', false);
 select id as item1 from public.price_list_items where model = '' \gset
 
 -- A visitor ------------------------------------------------------------------
@@ -42,6 +49,12 @@ end $$;
 select public.test_check((public.get_price_list(:'active', 'v1') -> 'items') is not null, 'an active link must return the list');
 select public.test_check(public.get_price_list(:'revoked', 'v1') is null, 'a revoked link must return null');
 select public.test_check(public.get_price_list('unknown-token', 'v1') is null, 'an unknown token must return null');
+select public.test_check(public.get_price_list(:'expired', 'v1') is null, 'an expired link must return null');
+do $$ begin
+  perform public.create_price_list_link('Intruso', 7);
+  raise exception 'anon created a link';
+exception when insufficient_privilege then null;
+end $$;
 
 select public.track_site_event('page_view', 'site', null, null, null, null, 'v1', null, 'home', 'google');
 select public.track_site_event('page_view', 'site', null, null, null, null, 'v1', null, 'evil', 'direct');
@@ -80,6 +93,105 @@ begin
   assert (select count(*) from jsonb_array_elements(report -> 'top_price_items')) = 2, 'items sharing a name but not a model stay apart';
   assert report -> 'top_price_items' @> '[{"label":"Beam 260"},{"label":"Beam 260 · B2"}]', 'item views survive an upload that renumbers items';
 end $$;
+reset role;
+
+-- An admin creates links with or without an end date.
+select set_config('request.jwt.claims', :'admin', false);
+set role authenticated;
+select public.test_check((public.create_price_list_link('Sin fin', null) ->> 'expires_at') is null, 'an admin can make a link that never expires');
+select public.test_check((public.create_price_list_link('Por defecto') ->> 'expires_at')::timestamptz between now() + interval '6 days 23 hours' and now() + interval '7 days 1 hour', 'links last 7 days by default');
+reset role;
+
+-- A seller ---------------------------------------------------------------------
+select set_config('request.jwt.claims', :'seller', false);
+set role authenticated;
+
+select public.create_price_list_link('  Cliente de Juan  ', 15) as seller_link_json \gset
+select (:'seller_link_json'::jsonb ->> 'token') as seller_token, (:'seller_link_json'::jsonb ->> 'id') as seller_link \gset
+select set_config('test.seller_link', :'seller_link', false);
+select public.test_check(:'seller_link_json'::jsonb ->> 'label' = 'Cliente de Juan', 'the label is trimmed');
+select public.test_check(:'seller_link_json'::jsonb ->> 'seller' = 'juan', 'the link records the seller');
+select public.test_check((:'seller_link_json'::jsonb ->> 'expires_at')::timestamptz > now() + interval '14 days', 'a seller picks the duration');
+
+do $$ begin
+  perform public.create_price_list_link('Para siempre', null);
+  raise exception 'a seller made a link that never expires';
+exception when invalid_parameter_value then null;
+end $$;
+do $$ begin
+  perform public.create_price_list_link('Un año', 365);
+  raise exception 'a seller made a link longer than 90 days';
+exception when invalid_parameter_value then null;
+end $$;
+do $$ begin
+  insert into public.price_list_links (label) values ('Directo');
+  raise exception 'a seller inserted a link directly';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  perform public.site_metrics(30);
+  raise exception 'a seller read the site report';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  perform public.replace_price_list('[]'::jsonb, current_date, array[]::text[]);
+  raise exception 'a seller replaced the price list';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  perform public.set_price_list_link_revoked(current_setting('test.admin_link')::uuid, true);
+  raise exception 'a seller switched off an admin link';
+exception when no_data_found then null;
+end $$;
+
+select public.test_check((select count(*) from public.price_list_items) = 0, 'a seller cannot read prices directly');
+select public.test_check((select count(*) from public.price_list_links) = 1, 'a seller only sees their own links');
+update public.price_list_links set label = 'Cambiado';
+delete from public.price_list_links;
+select public.test_check((select count(*) from public.price_list_links where label = 'Cliente de Juan') = 1, 'a seller cannot edit or delete links directly');
+
+select count(*) as before from public.site_events \gset
+select public.test_check(public.get_price_list(:'seller_token', 'juan') is not null, 'a seller can open their link');
+select public.test_check((select count(*) from public.site_events) = :before, 'seller sessions must not record events');
+reset role;
+
+-- A client opens the seller's link.
+select min(id) as item_now from public.price_list_items \gset
+select set_config('request.jwt.claims', '', false);
+set role anon;
+select public.get_price_list(:'seller_token', 'c1') is not null;
+select public.track_site_event('price_item_view', 'price_list', null, :item_now, null, null, 'c1', :'seller_token');
+reset role;
+
+select set_config('request.jwt.claims', :'seller', false);
+set role authenticated;
+do $$
+declare
+  report jsonb := public.price_list_link_metrics(30);
+begin
+  assert jsonb_array_length(report) = 1, 'a seller only gets numbers for their own links';
+  assert (report -> 0 ->> 'opens')::int = 1 and (report -> 0 ->> 'item_views')::int = 1, 'the seller sees their client''s visit';
+end $$;
+select public.set_price_list_link_revoked(:'seller_link', true);
+select public.test_check(public.get_price_list(:'seller_token', 'juan') is null, 'a seller can switch off their own link');
+reset role;
+
+select set_config('request.jwt.claims', :'other_seller', false);
+set role authenticated;
+select public.test_check((select count(*) from public.price_list_links) = 0, 'another seller sees none of them');
+select public.test_check(jsonb_array_length(public.price_list_link_metrics(30)) = 0, 'another seller gets no numbers');
+do $$ begin
+  perform public.set_price_list_link_revoked(current_setting('test.seller_link')::uuid, false);
+  raise exception 'another seller switched a link back on';
+exception when no_data_found then null;
+end $$;
+reset role;
+
+select set_config('request.jwt.claims', :'admin', false);
+set role authenticated;
+select public.test_check(jsonb_array_length(public.site_metrics(30) -> 'links') = 2, 'the admin report keeps every link');
+select public.set_price_list_link_revoked(:'seller_link', false);
+select public.test_check(public.get_price_list(:'seller_token', 'admin') is not null, 'an admin can switch a seller link back on');
 reset role;
 
 \echo 'price-list-and-metrics: all checks passed'

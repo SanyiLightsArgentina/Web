@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useBackend } from '@/hooks/use-backend'
-import type { AdminUser } from '@/lib/auth'
+import type { PanelUser } from '@/lib/auth'
 
 export type AdminSessionStatus = 'loading' | 'signed-out' | 'signed-in'
 
 export interface AdminSession {
   status: AdminSessionStatus
-  user: AdminUser | null
+  user: PanelUser | null
   isLoggingIn: boolean
   login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
@@ -19,7 +19,7 @@ export interface AdminSession {
 export function useAdminSession(): AdminSession {
   const auth = useBackend().auth
   const [status, setStatus] = useState<AdminSessionStatus>('loading')
-  const [user, setUser] = useState<AdminUser | null>(null)
+  const [user, setUser] = useState<PanelUser | null>(null)
   const [isLoggingIn, setIsLoggingIn] = useState(false)
 
   useEffect(() => {

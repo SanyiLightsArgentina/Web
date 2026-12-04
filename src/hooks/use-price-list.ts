@@ -25,7 +25,7 @@ export function usePriceListLinks() {
 /** Everything the admin Price list tab reads and writes. */
 export function usePriceListAdmin() {
   const { priceList: store, media } = useBackend()
-  const { run, tryRun, isSaving } = useAdminWrite()
+  const { run, isSaving } = useAdminWrite()
   const items = useQuery({ queryKey: queryKeys.priceListItems, queryFn: () => store.loadItems() })
   const settings = useQuery({
     queryKey: queryKeys.priceListSettings,
@@ -61,8 +61,18 @@ export function usePriceListAdmin() {
           drafts.flatMap((draft) => (draft.image ? [draft.image] : [])),
         )
     },
-    createLink: (label: string) =>
-      tryRun('price-link', 'Enlace creado', () => store.createLink(label)),
+    ...usePriceListLinkActions(),
+  }
+}
+
+/** Link writes shared by the admin Price list tab and the seller page. */
+export function usePriceListLinkActions() {
+  const store = useBackend().priceList
+  const { tryRun, isSaving } = useAdminWrite()
+  return {
+    isSaving,
+    createLink: (label: string, days: number | null) =>
+      tryRun('price-link', 'Enlace creado', () => store.createLink(label, days)),
     setLinkRevoked: (id: string, revoked: boolean) =>
       tryRun('price-link', revoked ? 'Enlace desactivado' : 'Enlace reactivado', () =>
         store.setLinkRevoked(id, revoked),

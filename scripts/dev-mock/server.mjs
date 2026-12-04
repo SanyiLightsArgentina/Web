@@ -1,7 +1,9 @@
 // Local stand-in for Supabase, so the admin and the price list can be seen without
 // touching production. `npm run dev:mock` starts it and Vite in mock mode (.env.mock).
 //
-// - Login: any username and password signs in as an admin (fake session).
+// - Login: any username and password signs in as an admin (fake session); a username
+//   that starts with "vendedor", or one created in Vendedores, signs in as a seller, who
+//   only sees the "vendedor" links. Seller accounts (Vendedores) also live in memory.
 // - Price list, links, metrics, tracking and price-list photo uploads live in memory.
 // - Everything else (catalog, site settings, existing photos) is read from the real
 //   project with the anon key, so a write there is rejected by RLS and production
@@ -62,13 +64,77 @@ const settings = {
   updated_on: new Date().toLocaleDateString('en-CA'),
   sectors: [...new Set(items.map((item) => item.sector))],
 }
-let links = SAMPLE_LINKS.map(({ label, days, revoked }) => ({
+const SELLER_ID = '00000000-0000-4000-8000-000000000002'
+let links = SAMPLE_LINKS.map(({ label, days, lasts, revoked, seller }) => ({
   id: crypto.randomUUID(),
   token: crypto.randomBytes(12).toString('base64url'),
   label,
   created_at: new Date(Date.now() - days * DAY).toISOString(),
   revoked_at: revoked ? new Date(Date.now() - DAY).toISOString() : null,
+  expires_at: lasts === null ? null : new Date(Date.now() + (lasts - days) * DAY).toISOString(),
+  seller,
+  created_by: seller ? SELLER_ID : null,
 }))
+// Seller accounts behind Vendedores (supabase/functions/panel-users in production).
+const sellers = [
+  {
+    id: SELLER_ID,
+    username: 'vendedor',
+    created_at: new Date(Date.now() - 30 * DAY).toISOString(),
+    last_sign_in_at: new Date(Date.now() - DAY).toISOString(),
+    disabled: false,
+  },
+]
+const mockPassword = () => crypto.randomBytes(12).toString('base64url')
+
+function panelUsers(body) {
+  const username = String(body.username ?? '')
+    .trim()
+    .toLowerCase()
+  const seller = sellers.find((entry) => entry.username === username)
+  if (body.action === 'list') {
+    return [200, sellers]
+  }
+  if (!/^[a-z0-9_-]{2,40}$/.test(username)) {
+    return [
+      400,
+      { error: 'El usuario debe tener de 2 a 40 letras minúsculas, números, "-" o "_".' },
+    ]
+  }
+  if (body.action === 'create') {
+    if (seller) {
+      return [409, { error: 'Ya existe una cuenta con ese usuario.' }]
+    }
+    const created = {
+      id: crypto.randomUUID(),
+      username,
+      created_at: new Date().toISOString(),
+      last_sign_in_at: null,
+      disabled: false,
+    }
+    sellers.push(created)
+    return [200, { seller: created, password: mockPassword() }]
+  }
+  if (!seller) {
+    return [404, { error: 'No existe un vendedor con ese usuario.' }]
+  }
+  if (body.action === 'reset') {
+    return [200, { password: mockPassword() }]
+  }
+  if (body.action === 'disable' || body.action === 'enable') {
+    seller.disabled = body.action === 'disable'
+    return [200, { ok: true }]
+  }
+  return [400, { error: 'Acción desconocida.' }]
+}
+
+// Who is signed in: set by the login request, read by every link and metrics call.
+let user = { role: 'admin', username: 'demo' }
+const isActive = (link) =>
+  !link.revoked_at && (!link.expires_at || new Date(link.expires_at) > new Date())
+const visibleLinks = () =>
+  user.role === 'admin' ? links : links.filter((link) => link.created_by === SELLER_ID)
+const linkRow = ({ created_by, ...row }) => row
 const uploads = new Map()
 const events = []
 
@@ -144,7 +210,15 @@ function metrics(days = 30) {
       { query: 'consola ma3', count: 6 },
       { query: 'truss cuadrado', count: 3 },
     ],
-    links: links.map((link, index) => ({
+    links: linkMetrics(),
+  }
+}
+
+// Sample numbers per link; a seller only gets their own links.
+function linkMetrics() {
+  const visible = new Set(visibleLinks().map((link) => link.id))
+  return links
+    .map((link, index) => ({
       link_id: link.id,
       opens: [18, 13, 6, 2][index] ?? 1,
       visitors: [7, 5, 2, 1][index] ?? 1,
@@ -158,18 +232,18 @@ function metrics(days = 30) {
         views: 12 - rank * 3,
       })),
       searches: [{ query: 'beam 260', count: 5 }],
-    })),
-  }
+    }))
+    .filter((row) => visible.has(row.link_id))
 }
 
-// Auth: a fake admin session. supabase-js only stores and replays it.
+// Auth: a fake admin or seller session. supabase-js only stores and replays it.
 function session() {
-  const user = {
-    id: '00000000-0000-4000-8000-000000000001',
+  const authUser = {
+    id: user.role === 'seller' ? SELLER_ID : '00000000-0000-4000-8000-000000000001',
     aud: 'authenticated',
     role: 'authenticated',
-    email: 'demo@panel.sanyilights.invalid',
-    app_metadata: { role: 'admin', username: 'demo' },
+    email: `${user.username}@panel.sanyilights.invalid`,
+    app_metadata: { role: user.role, username: user.username },
     user_metadata: {},
     created_at: new Date().toISOString(),
   }
@@ -177,9 +251,9 @@ function session() {
   const accessToken = [
     encodeBase64Url({ alg: 'HS256', typ: 'JWT' }),
     encodeBase64Url({
-      sub: user.id,
+      sub: authUser.id,
       role: 'authenticated',
-      app_metadata: user.app_metadata,
+      app_metadata: authUser.app_metadata,
       exp: expiresAt,
     }),
     'mock',
@@ -190,7 +264,7 @@ function session() {
     expires_in: 24 * 3600,
     expires_at: expiresAt,
     refresh_token: 'mock-refresh',
-    user,
+    user: authUser,
   }
 }
 
@@ -235,6 +309,18 @@ async function handle(req, res, url) {
   const method = req.method ?? 'GET'
 
   if (path === '/auth/v1/token' && method === 'POST') {
+    const { email } = await readJson(req)
+    if (email) {
+      const username = String(email).split('@')[0]
+      const seller = sellers.find((entry) => entry.username === username)
+      if (seller?.disabled) {
+        return send(res, 400, { error: 'invalid_grant', error_description: 'User is banned' })
+      }
+      user = {
+        role: seller || username.startsWith('vendedor') ? 'seller' : 'admin',
+        username,
+      }
+    }
     return send(res, 200, session())
   }
   if (path === '/auth/v1/user') {
@@ -244,9 +330,16 @@ async function handle(req, res, url) {
     return send(res, 204)
   }
 
+  if (path === '/functions/v1/panel-users' && method === 'POST') {
+    if (user.role !== 'admin') {
+      return send(res, 403, { error: 'Admin session required' })
+    }
+    const [status, body] = panelUsers(await readJson(req))
+    return send(res, status, body)
+  }
   if (path === '/rest/v1/rpc/get_price_list' && method === 'POST') {
     const body = await readJson(req)
-    const link = links.find((entry) => entry.token === body.p_token && !entry.revoked_at)
+    const link = links.find((entry) => entry.token === body.p_token && isActive(entry))
     if (!link) {
       return send(res, 200, null)
     }
@@ -275,7 +368,41 @@ async function handle(req, res, url) {
     return send(res, 200, null)
   }
   if (path === '/rest/v1/rpc/site_metrics' && method === 'POST') {
+    if (user.role !== 'admin') {
+      return send(res, 403, { code: '42501', message: 'Admin session required' })
+    }
     return send(res, 200, metrics((await readJson(req)).p_days))
+  }
+  if (path === '/rest/v1/rpc/price_list_link_metrics' && method === 'POST') {
+    return send(res, 200, linkMetrics())
+  }
+  if (path === '/rest/v1/rpc/create_price_list_link' && method === 'POST') {
+    const body = await readJson(req)
+    const days = user.role === 'seller' ? (body.p_days ?? 7) : body.p_days
+    const link = {
+      id: crypto.randomUUID(),
+      token: crypto.randomBytes(12).toString('base64url'),
+      label: String(body.p_label ?? '').trim(),
+      created_at: new Date().toISOString(),
+      revoked_at: null,
+      expires_at: days === null ? null : new Date(Date.now() + days * DAY).toISOString(),
+      seller: user.role === 'seller' ? user.username : null,
+      created_by: user.role === 'seller' ? SELLER_ID : null,
+    }
+    links.unshift(link)
+    return send(res, 200, linkRow(link))
+  }
+  if (path === '/rest/v1/rpc/set_price_list_link_revoked' && method === 'POST') {
+    const { p_id, p_revoked } = await readJson(req)
+    if (!visibleLinks().some((link) => link.id === p_id)) {
+      return send(res, 404, { code: 'P0002', message: 'Link not found' })
+    }
+    links = links.map((link) =>
+      link.id === p_id
+        ? { ...link, revoked_at: p_revoked ? new Date().toISOString() : null }
+        : link,
+    )
+    return send(res, 200, null)
   }
 
   if (path === '/rest/v1/price_list_items') {
@@ -312,32 +439,14 @@ async function handle(req, res, url) {
       return send(
         res,
         200,
-        [...links].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+        [...visibleLinks()].sort((a, b) => b.created_at.localeCompare(a.created_at)).map(linkRow),
       )
     }
-    if (method === 'POST') {
-      const row = [await readJson(req)].flat()[0]
-      const link = {
-        id: crypto.randomUUID(),
-        token: crypto.randomBytes(12).toString('base64url'),
-        label: String(row?.label ?? '').trim(),
-        created_at: new Date().toISOString(),
-        revoked_at: null,
-      }
-      links.unshift(link)
-      return send(res, 201, link)
-    }
-    if (method === 'PATCH') {
-      const { revoked_at } = await readJson(req)
-      links = links.map((link) =>
-        link.id === idFilter(url) ? { ...link, revoked_at: revoked_at ?? null } : link,
-      )
-      return send(res, 204)
-    }
-    if (method === 'DELETE') {
+    if (method === 'DELETE' && user.role === 'admin') {
       links = links.filter((link) => link.id !== idFilter(url))
       return send(res, 204)
     }
+    return send(res, 403, { code: '42501', message: 'Admin session required' })
   }
 
   const upload = path.match(/^\/storage\/v1\/object\/product-images\/(price-list\/.+)$/)
@@ -417,7 +526,8 @@ server.listen(PORT, '127.0.0.1', () => {
     `Supabase mock on ${ORIGIN} · ${items.length} sample items · reads ${UPSTREAM || '(no upstream)'}`,
   )
   console.log('Admin: http://localhost:8080/admin (any username and password)')
-  console.log(`Price list: http://localhost:8080/lista/${links[0].token}`)
+  console.log('Seller: the same page, with a username that starts with "vendedor"')
+  console.log(`Price list: http://localhost:8080/lista/${links.find(isActive).token}`)
   if (process.argv.includes('--vite')) {
     // Exported shell variables beat .env files in Vite: pin the app to the mock.
     const env = {

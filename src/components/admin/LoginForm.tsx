@@ -65,13 +65,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onAuthenticate, loading = 
             </div>
           </div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary mb-3">
-            Administración
+            Panel Sanyi
           </p>
           <h1 id="login-title" className="text-3xl font-bold tracking-tight text-foreground mb-3">
             Bienvenido de nuevo
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground mb-8">
-            Ingresá para gestionar el catálogo y el contenido de tu sitio.
+            Ingresá para gestionar el sitio o, si sos vendedor, tus links de la lista de precios.
           </p>
           <form onSubmit={handleSubmit} aria-busy={loading} className="space-y-5">
             <div className="space-y-2">
@@ -89,7 +89,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onAuthenticate, loading = 
                   type="text"
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
-                  placeholder="Usuario de administrador"
+                  placeholder="Tu usuario"
                   autoComplete="username"
                   autoCapitalize="none"
                   spellCheck={false}

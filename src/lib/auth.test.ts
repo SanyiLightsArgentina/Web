@@ -1,20 +1,28 @@
 import { describe, expect, it, vi } from 'bun:test'
-import { createSupabaseAdminAuth, getAdminUser } from './auth'
+import { createSupabaseAdminAuth, getPanelUser } from './auth'
 
-describe('getAdminUser', () => {
-  it('rejects anonymous and non-admin users', () => {
-    expect(getAdminUser(null)).toBeNull()
-    expect(getAdminUser({ id: 'u2', app_metadata: { role: 'editor' } })).toBeNull()
-    expect(getAdminUser({ id: 'u3', app_metadata: {} })).toBeNull()
+describe('getPanelUser', () => {
+  it('accepts sellers, with their own role', () => {
+    expect(getPanelUser({ id: 'u5', app_metadata: { role: 'seller', username: 'juan' } })).toEqual({
+      id: 'u5',
+      username: 'juan',
+      role: 'seller',
+    })
+  })
+
+  it('rejects anonymous users and unknown roles', () => {
+    expect(getPanelUser(null)).toBeNull()
+    expect(getPanelUser({ id: 'u2', app_metadata: { role: 'editor' } })).toBeNull()
+    expect(getPanelUser({ id: 'u3', app_metadata: {} })).toBeNull()
   })
 
   it('reads the role and username from app_metadata', () => {
-    expect(getAdminUser({ id: 'u1', app_metadata: { role: 'admin' } })).toEqual({
+    expect(getPanelUser({ id: 'u1', app_metadata: { role: 'admin' } })).toEqual({
       id: 'u1',
       username: 'admin',
       role: 'admin',
     })
-    expect(getAdminUser({ id: 'u1', app_metadata: { role: 'admin', username: 'sanyi' } })).toEqual({
+    expect(getPanelUser({ id: 'u1', app_metadata: { role: 'admin', username: 'sanyi' } })).toEqual({
       id: 'u1',
       username: 'sanyi',
       role: 'admin',
@@ -27,7 +35,7 @@ describe('getAdminUser', () => {
       app_metadata: {},
       user_metadata: { role: 'admin' },
     }
-    expect(getAdminUser(user)).toBeNull()
+    expect(getPanelUser(user)).toBeNull()
   })
 })
 

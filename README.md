@@ -21,7 +21,7 @@ bun run build
 bun run dev:mock   # la app contra un Supabase falso local (scripts/dev-mock/)
 ```
 
-- `/admin` entra con cualquier usuario y contraseña.
+- `/admin` entra con cualquier usuario y contraseña. Un usuario que empieza con `vendedor` entra como vendedor.
 - La lista de precios, los links, las métricas y las fotos nuevas de la lista viven en memoria, con precios de ejemplo. La consola muestra el link de un cliente de prueba.
 - El catálogo se lee del proyecto real con la clave anónima (de `.env.local`): cualquier escritura ahí la rechaza Supabase.
 
@@ -67,6 +67,7 @@ src/
 | Carga, publicación, reintentos o limpieza de archivos de productos                   | [product-media.ts](src/lib/product-media.ts), [media.ts](src/lib/media.ts), [media-publication.ts](src/lib/media-publication.ts)                             | [media-upload.test.ts](src/lib/media-upload.test.ts), [product-media.test.ts](src/lib/product-media.test.ts)                       |
 | Edición y guardado de secciones del sitio                                            | [site-settings.ts](src/lib/site-settings.ts), [site-section-store.ts](src/lib/site-section-store.ts), [save-site-section.sql](scripts/save-site-section.sql) | [site-section-rules.test.ts](src/lib/site-section-rules.test.ts), [site-section-store.test.ts](src/lib/site-section-store.test.ts) |
 | Lista de precios privada (`/lista/:token`), enlaces por cliente o métricas del panel | [price-list.ts](src/lib/price-list.ts), [site-metrics.ts](src/lib/site-metrics.ts), [price-list-and-metrics.sql](scripts/price-list-and-metrics.sql)         | [price-list.test.ts](src/lib/price-list.test.ts), [PriceList.test.tsx](src/pages/PriceList.test.tsx)                               |
+| Cuentas de vendedor y su pantalla de links                                           | [SellerWorkspace.tsx](src/components/admin/SellerWorkspace.tsx), [PriceListLinks.tsx](src/components/admin/PriceListLinks.tsx), [auth.ts](src/lib/auth.ts)   | [Admin.test.tsx](src/pages/Admin.test.tsx), `bun run test:sql`                                                                     |
 
 Los precios viven solo en Supabase: este repositorio es público, así que nunca se suben precios al código. La lista se carga desde el panel (Lista de precios → Subir lista CSV). Las fotos de la lista están en Supabase Storage (`product-images/price-list/`) y se suben desde el modal de cada equipo.
 
@@ -88,7 +89,13 @@ Este proyecto es software propietario. Todos los derechos reservados.
 
 El formulario usa usuario y contraseña con Supabase Auth. El usuario `admin` conserva su contraseña original; el identificador interno de Auth es `admin@panel.sanyilights.invalid`. Ese identificador no recibe correo ni se muestra en el formulario. El proveedor de email/contraseña debe estar habilitado y el registro público deshabilitado.
 
-Las cuentas se crean desde un entorno de confianza con la API de administración de Auth. Para una cuenta adicional se usa `<usuario>@panel.sanyilights.invalid`, email confirmado y `app_metadata: { role: "admin", username: "<usuario>" }`. El usuario debe contener solo letras minúsculas, números, guiones o guiones bajos. La recuperación de contraseña se hace manualmente con la API de administración, sin envío de correo. Las claves de servicio nunca deben agregarse al frontend.
+Las cuentas se crean desde un entorno de confianza con la API de administración de Auth; `scripts/panel-user.mjs` lo hace por vos (ver [docs/supabase-ops.md](docs/supabase-ops.md#cuentas-del-panel)). Para una cuenta adicional se usa `<usuario>@panel.sanyilights.invalid`, email confirmado y `app_metadata: { role: "admin", username: "<usuario>" }`. El usuario debe contener solo letras minúsculas, números, guiones o guiones bajos. La recuperación de contraseña se hace manualmente con la API de administración, sin envío de correo. Las claves de servicio nunca deben agregarse al frontend.
+
+### Vendedores
+
+Una cuenta con `app_metadata: { role: "seller", username: "<usuario>" }` entra por el mismo formulario de `/admin` y ve solo **Mis links**: crea links de la lista de precios (vencen en 7, 15 o 30 días), los manda por WhatsApp, los desactiva y ve qué miró cada cliente. No ve los links de otros vendedores ni edita nada más: las políticas RLS de todas las tablas exigen `role = 'admin'`, y los links pasan por `create_price_list_link`, `set_price_list_link_revoked` y `price_list_link_metrics`. Un vendedor puede crear hasta 30 links por día. En el panel, el admin ve de qué vendedor es cada link.
+
+Las cuentas de vendedor se crean, se resetean y se desactivan desde **Vendedores** en el panel. Crear usuarios de Auth requiere la service-role key, así que el panel llama a la Edge Function `panel-users` ([supabase/functions/panel-users](supabase/functions/panel-users/index.ts)), que verifica que quien llama sea admin y solo toca cuentas de vendedor. Las cuentas de admin se siguen manejando con `scripts/panel-user.mjs`.
 
 El catálogo se puede leer públicamente. Los cambios del catálogo, las categorías, los archivos y la configuración requieren una sesión con rol de administrador, validada mediante RLS. La tabla de usuarios del login anterior queda cerrada a la API pública y su contraseña original fue retirada.
 

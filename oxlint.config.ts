@@ -7,7 +7,8 @@ export default defineConfig({
     ...cloudflare.env,
     browser: true,
   },
-  ignorePatterns: [...(cloudflare.ignorePatterns ?? []), 'dist/**'],
+  // supabase/functions runs on Deno with npm: imports this project cannot type; deno checks it.
+  ignorePatterns: [...(cloudflare.ignorePatterns ?? []), 'dist/**', 'supabase/functions/**'],
   rules: {
     'no-unused-vars': [
       'error',
