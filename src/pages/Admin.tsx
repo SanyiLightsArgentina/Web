@@ -78,12 +78,12 @@ function AdminWorkspace({ onLogout }: { onLogout: () => Promise<void> }) {
         onValueChange={handleTabChange}
         className="min-h-svh lg:grid lg:grid-cols-[232px_minmax(0,1fr)]"
       >
-        <AdminNavigation />
+        <AdminNavigation activeValue={activeTab} onSelect={handleTabChange} onLogout={onLogout} />
         <div className="min-w-0">
           <AdminHeader onLogout={onLogout} section={activeSection.label} />
-          <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-            <div className="mb-7">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2">
+          <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
+            <div className="mb-5 sm:mb-7">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-1.5 sm:mb-2">
                 {activeSection.label}
               </h1>
               <p className="text-sm text-muted-foreground">{activeSection.description}</p>
