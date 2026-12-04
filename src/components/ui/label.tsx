@@ -9,12 +9,11 @@ const labelVariants = cva(
   'text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
 )
 
-const Label = React.forwardRef<
-  React.ElementRef<typeof LabelPrimitive_Root>,
-  React.ComponentPropsWithoutRef<typeof LabelPrimitive_Root> & VariantProps<typeof labelVariants>
->(({ className, ...props }, ref) => (
-  <LabelPrimitive_Root ref={ref} className={cn(labelVariants(), className)} {...props} />
-))
-Label.displayName = LabelPrimitive_Root.displayName
+function Label({
+  className,
+  ...props
+}: React.ComponentProps<typeof LabelPrimitive_Root> & VariantProps<typeof labelVariants>) {
+  return <LabelPrimitive_Root className={cn(labelVariants(), className)} {...props} />
+}
 
 export { Label }
