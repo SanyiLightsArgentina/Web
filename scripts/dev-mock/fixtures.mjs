@@ -291,9 +291,10 @@ export const SAMPLE_ITEMS = [
   ],
 ]
 
+// days: how long ago it was made; lasts: its duration in days (null: never expires).
 export const SAMPLE_LINKS = [
-  { label: 'Rental Escenarios BA', days: 5, revoked: false },
-  { label: 'Distribuidor Norte', days: 2, revoked: false },
-  { label: 'Productora Lumen', days: 9, revoked: false },
-  { label: 'Club Mendoza Eventos', days: 20, revoked: true },
+  { label: 'Rental Escenarios BA', days: 5, lasts: null, revoked: false, seller: null },
+  { label: 'Distribuidor Norte', days: 2, lasts: 7, revoked: false, seller: 'vendedor' },
+  { label: 'Productora Lumen', days: 9, lasts: 7, revoked: false, seller: 'vendedor' },
+  { label: 'Club Mendoza Eventos', days: 20, lasts: 30, revoked: true, seller: null },
 ]

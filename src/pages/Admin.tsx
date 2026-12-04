@@ -3,6 +3,7 @@ import { adminSections } from '@/components/admin/admin-sections'
 import { ClientsTab } from '@/components/admin/ClientsTab'
 import { SiteContentTab } from '@/components/admin/SiteContentTab'
 import { useState, useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { CategoryManager } from '@/components/ui/category-manager'
@@ -16,12 +17,34 @@ import { AdminHeader } from '@/components/admin/AdminHeader'
 import { ProductsTab } from '@/components/admin/ProductsTab'
 import { PriceListTab } from '@/components/admin/PriceListTab'
 import { MetricsTab } from '@/components/admin/MetricsTab'
+import { SellerWorkspace } from '@/components/admin/SellerWorkspace'
+import { SellersTab } from '@/components/admin/SellersTab'
 import { setTrackingOptOut } from '@/lib/site-metrics'
+import { queryKeys } from '@/lib/queries'
+
+const PANEL_QUERIES = [
+  queryKeys.priceListLinks,
+  queryKeys.priceListItems,
+  queryKeys.priceListSettings,
+  queryKeys.sellers,
+  ['link-metrics'],
+  ['site-metrics'],
+]
 
 export default function AdminRoute() {
   useSEO({ title: 'Administración', description: 'Panel de administración', noIndex: true })
   const session = useAdminSession()
-  // Visits from an admin's browser are not customer traffic.
+  const queryClient = useQueryClient()
+  // Panel reads depend on who is signed in (a seller only sees their own links): never let
+  // one account's cached data show up for the next one on the same browser.
+  useEffect(() => {
+    if (session.status === 'signed-out') {
+      for (const queryKey of PANEL_QUERIES) {
+        queryClient.removeQueries({ queryKey })
+      }
+    }
+  }, [session.status, queryClient])
+  // Visits from an admin's or seller's browser are not customer traffic.
   useEffect(() => {
     if (session.status === 'signed-in') {
       setTrackingOptOut(true)
@@ -34,8 +57,15 @@ export default function AdminRoute() {
       </div>
     )
   }
-  if (session.status === 'signed-out') {
+  if (session.status === 'signed-out' || !session.user) {
     return <LoginForm onAuthenticate={session.login} loading={session.isLoggingIn} />
+  }
+  if (session.user.role === 'seller') {
+    return (
+      <AdminWriteProvider>
+        <SellerWorkspace username={session.user.username} onLogout={session.logout} />
+      </AdminWriteProvider>
+    )
   }
   return (
     <AdminWriteProvider>
@@ -95,6 +125,9 @@ function AdminWorkspace({ onLogout }: { onLogout: () => Promise<void> }) {
             </TabsContent>
             <TabsContent value="prices">
               <PriceListTab />
+            </TabsContent>
+            <TabsContent value="sellers">
+              <SellersTab />
             </TabsContent>
             <TabsContent value="metrics">
               <MetricsTab />

@@ -1,27 +1,31 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 
-export interface AdminUser {
+/** Admins run the whole panel; sellers only make and follow their own price-list links. */
+export type PanelRole = 'admin' | 'seller'
+
+export interface PanelUser {
   id: string
   username: string
-  role: 'admin'
+  role: PanelRole
 }
 
-/** The only place that decides whether a Supabase user is an admin. */
-export function getAdminUser(user: Pick<User, 'id' | 'app_metadata'> | null): AdminUser | null {
-  if (!user || user.app_metadata?.role !== 'admin') {
+/** The only place that decides whether a Supabase user may use the panel, and as what. */
+export function getPanelUser(user: Pick<User, 'id' | 'app_metadata'> | null): PanelUser | null {
+  const role: unknown = user?.app_metadata?.role
+  if (!user || (role !== 'admin' && role !== 'seller')) {
     return null
   }
   const rawUsername: unknown = user.app_metadata.username
-  const username = typeof rawUsername === 'string' && rawUsername ? rawUsername : 'admin'
-  return { id: user.id, username, role: 'admin' }
+  const username = typeof rawUsername === 'string' && rawUsername ? rawUsername : role
+  return { id: user.id, username, role }
 }
 
-/** Admin session authentication and observation, behind the Backend seam. */
+/** Panel session authentication and observation, behind the Backend seam. */
 export interface AdminAuthStore {
-  authenticate(username: string, password: string): Promise<AdminUser>
-  getSession(): Promise<AdminUser | null>
+  authenticate(username: string, password: string): Promise<PanelUser>
+  getSession(): Promise<PanelUser | null>
   signOut(): Promise<void>
-  observe(onChange: (user: AdminUser | null) => void): () => void
+  observe(onChange: (user: PanelUser | null) => void): () => void
 }
 
 export function createSupabaseAdminAuth(client: SupabaseClient): AdminAuthStore {
@@ -39,17 +43,17 @@ export function createSupabaseAdminAuth(client: SupabaseClient): AdminAuthStore 
       if (error) {
         throw new Error('Credenciales incorrectas')
       }
-      const admin = getAdminUser(data.user)
-      if (!admin) {
+      const user = getPanelUser(data.user)
+      if (!user) {
         await client.auth.signOut()
         throw new Error('Acceso denegado')
       }
-      return admin
+      return user
     },
 
     async getSession() {
       const { data } = await client.auth.getSession()
-      return getAdminUser(data.session?.user ?? null)
+      return getPanelUser(data.session?.user ?? null)
     },
 
     async signOut() {
@@ -63,7 +67,7 @@ export function createSupabaseAdminAuth(client: SupabaseClient): AdminAuthStore 
       const {
         data: { subscription },
       } = client.auth.onAuthStateChange((_event, session) => {
-        onChange(getAdminUser(session?.user ?? null))
+        onChange(getPanelUser(session?.user ?? null))
       })
       return () => subscription.unsubscribe()
     },

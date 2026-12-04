@@ -62,7 +62,15 @@ export function testBackend(parts: TestBackendParts): Backend {
     metrics: {
       track: async () => {},
       load: unprovided('metrics.load'),
+      loadLinks: unprovided('metrics.loadLinks'),
       ...parts.metrics,
+    },
+    sellers: {
+      list: unprovided('sellers.list'),
+      create: unprovided('sellers.create'),
+      resetPassword: unprovided('sellers.resetPassword'),
+      setDisabled: unprovided('sellers.setDisabled'),
+      ...parts.sellers,
     },
   }
 }

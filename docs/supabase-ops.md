@@ -17,6 +17,26 @@ The `supabase` CLI on the maintainer's machine is already logged in and lists th
 - **Keys**: `supabase projects api-keys --project-ref yxldaywdnpzpfeftctpr -o json` gives `anon` and `service_role`. Keep the service-role key in a temp file and delete it when done.
 - **Storage**: the REST API with the service-role key (`POST /storage/v1/object/<bucket>/<path>`). Buckets: `product-images` (catalog, client logos, and `price-list/` photos), `product-content`, `product-videos`.
 
+## Cuentas del panel
+
+Sellers are managed from the panel (Vendedores), through the `panel-users` Edge Function. Deploy it from the repo root after changing it; Supabase gives it `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` on its own:
+
+```sh
+supabase functions deploy panel-users --project-ref yxldaywdnpzpfeftctpr
+```
+
+Admins and sellers sign in with `<username>@panel.sanyilights.invalid`. `scripts/panel-user.mjs` creates and manages them with the service-role key:
+
+```sh
+export SUPABASE_SERVICE_ROLE_KEY="$(cat /tmp/key)"   # from `supabase projects api-keys`
+node scripts/panel-user.mjs create juan seller        # prints a random password once
+node scripts/panel-user.mjs reset juan                # new password
+node scripts/panel-user.mjs disable juan              # blocks sign-in; their links keep working until they expire
+node scripts/panel-user.mjs list
+```
+
+A disabled seller's links stay active until they expire; switch them off from Lista de precios if needed.
+
 ## Before changing production
 
 - Run `npm run test:sql` on the migration first; migrations under `scripts/` are run by hand and must be idempotent.

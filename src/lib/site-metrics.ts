@@ -151,22 +151,27 @@ export interface SiteMetrics {
   top_price_items: Array<Ranked>
   top_searches: Array<{ query: string; count: number; results: number | null }>
   empty_searches: Array<{ query: string; count: number }>
-  links: Array<{
-    link_id: string
-    opens: number
-    visitors: number
-    item_views: number
-    product_views: number
-    whatsapp_clicks: number
-    last_seen: string
-    top_items?: Array<{ label: string; source: 'lista' | 'web'; views: number }>
-    searches?: Array<{ query: string; count: number }>
-  }>
+  links: Array<LinkMetrics>
+}
+
+/** What one client did through their price-list link. */
+export interface LinkMetrics {
+  link_id: string
+  opens: number
+  visitors: number
+  item_views: number
+  product_views: number
+  whatsapp_clicks: number
+  last_seen: string
+  top_items?: Array<{ label: string; source: 'lista' | 'web'; views: number }>
+  searches?: Array<{ query: string; count: number }>
 }
 
 export interface SiteMetricsStore {
   track(event: SiteEvent): Promise<void>
   load(days: number): Promise<SiteMetrics>
+  /** Per-link numbers: every link for admins, only their own for sellers. */
+  loadLinks(days: number): Promise<Array<LinkMetrics>>
 }
 
 const VISITOR_KEY = 'sanyi_visitor'
@@ -260,6 +265,15 @@ function isSiteMetrics(value: unknown): value is SiteMetrics {
   return typeof value === 'object' && value !== null && 'totals' in value && 'daily' in value
 }
 
+function isLinkMetricsList(value: unknown): value is Array<LinkMetrics> {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (entry: unknown) => typeof entry === 'object' && entry !== null && 'link_id' in entry,
+    )
+  )
+}
+
 export function createSupabaseSiteMetrics(client: SupabaseClient): SiteMetricsStore {
   return {
     async track(event) {
@@ -294,6 +308,15 @@ export function createSupabaseSiteMetrics(client: SupabaseClient): SiteMetricsSt
       const response = await client.rpc('site_metrics', { p_days: days })
       const raw: unknown = response.data
       if (response.error || !isSiteMetrics(raw)) {
+        throw new Error('No se pudieron cargar las métricas')
+      }
+      return raw
+    },
+
+    async loadLinks(days) {
+      const response = await client.rpc('price_list_link_metrics', { p_days: days })
+      const raw: unknown = response.data
+      if (response.error || !isLinkMetricsList(raw)) {
         throw new Error('No se pudieron cargar las métricas')
       }
       return raw

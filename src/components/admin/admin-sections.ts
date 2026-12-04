@@ -7,6 +7,7 @@ import {
   Package,
   ReceiptText,
   TrendingUp,
+  UserRoundCheck,
   Video,
 } from 'lucide-react'
 
@@ -31,6 +32,13 @@ export const adminSections = [
     group: 'Catálogo',
     icon: ReceiptText,
     description: 'Subí precios y compartí links con tus clientes.',
+  },
+  {
+    value: 'sellers',
+    label: 'Vendedores',
+    group: 'Catálogo',
+    icon: UserRoundCheck,
+    description: 'Cuentas para que tus vendedores manden la lista de precios a sus clientes.',
   },
   {
     value: 'hero',

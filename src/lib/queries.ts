@@ -17,6 +17,8 @@ export const queryKeys = {
   priceListSettings: ['price-list-settings'] as const,
   priceListLinks: ['price-list-links'] as const,
   siteMetrics: (days: number) => ['site-metrics', days] as const,
+  linkMetrics: (days: number) => ['link-metrics', days] as const,
+  sellers: ['sellers'] as const,
 }
 
 export const SUPABASE_STALE_TIME_MS = 5 * 60 * 1000
@@ -31,6 +33,7 @@ export type WriteKind =
   | 'site-section'
   | 'price-list'
   | 'price-link'
+  | 'seller'
 
 const dependents: Record<WriteKind, ReadonlyArray<ReadonlyArray<string>>> = {
   product: [queryKeys.products],
@@ -39,8 +42,10 @@ const dependents: Record<WriteKind, ReadonlyArray<ReadonlyArray<string>>> = {
   // The catalog order is derived from site settings, so products need no refetch.
   'category-order': [queryKeys.siteSettings],
   'site-section': [queryKeys.siteSettings],
-  'price-list': [queryKeys.priceListItems, queryKeys.priceListSettings],
+  // Publishing a new list also revokes every active link (replace_price_list).
+  'price-list': [queryKeys.priceListItems, queryKeys.priceListSettings, queryKeys.priceListLinks],
   'price-link': [queryKeys.priceListLinks],
+  seller: [queryKeys.sellers],
 }
 
 export async function invalidateAfterWrite(client: QueryClient, kind: WriteKind): Promise<void> {

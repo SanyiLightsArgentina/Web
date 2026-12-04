@@ -13,6 +13,8 @@ import {
   formatUpdatedOn,
   comparePriceLists,
   createSupabasePriceListStore,
+  describeExpiry,
+  linkStatus,
 } from './price-list'
 import type { PriceListItem } from './price-list'
 
@@ -188,6 +190,68 @@ it('pages through price-list image references beyond 1000 rows and rejects trunc
 
   const truncated = makeStore(1300)
   await expect(truncated.loadItemImages()).rejects.toThrow('verificar los archivos')
+})
+
+describe('link expiry', () => {
+  const now = new Date('2026-12-04T15:00:00Z').getTime()
+  const at = (hours: number) => new Date(now + hours * 3_600_000).toISOString()
+
+  it('tells active, expired and switched-off links apart', () => {
+    expect(linkStatus({ invalidated: false, revoked_at: null, expires_at: null }, now)).toBe(
+      'active',
+    )
+    expect(linkStatus({ invalidated: false, revoked_at: null, expires_at: at(1) }, now)).toBe(
+      'active',
+    )
+    expect(linkStatus({ invalidated: false, revoked_at: null, expires_at: at(-1) }, now)).toBe(
+      'expired',
+    )
+    expect(linkStatus({ invalidated: false, revoked_at: at(-2), expires_at: at(-1) }, now)).toBe(
+      'revoked',
+    )
+  })
+
+  it('says when a link ends', () => {
+    expect(describeExpiry(null, now)).toBeNull()
+    expect(describeExpiry(at(3), now)).toBe('Vence hoy')
+    expect(describeExpiry(at(30), now)).toBe('Vence mañana')
+    expect(describeExpiry(at(7 * 24), now)).toBe('Vence en 7 días')
+    expect(describeExpiry(at(-48), now)).toMatch(/^Venció el \d{2}\/\d{2}$/)
+  })
+})
+
+const storeAnswering = (response: { data: unknown; error: { code: string } | null }) => {
+  const calls: Array<[string, unknown]> = []
+  const client: any = {
+    rpc: async (name: string, args: unknown) => {
+      calls.push([name, args])
+      return response
+    },
+  }
+  return { store: createSupabasePriceListStore(client), calls }
+}
+
+describe('createLink', () => {
+  it('creates the link through the database function, with its duration', async () => {
+    const link = {
+      id: 'l1',
+      token: 'tok',
+      label: 'Cliente',
+      created_at: '2026-12-04T15:00:00Z',
+      revoked_at: null,
+      invalidated: false,
+      expires_at: '2026-12-11T15:00:00Z',
+      seller: 'juan',
+    }
+    const { store, calls } = storeAnswering({ data: link, error: null })
+    await expect(store.createLink('  Cliente ', 7)).resolves.toEqual(link)
+    expect(calls).toEqual([['create_price_list_link', { p_label: 'Cliente', p_days: 7 }]])
+  })
+
+  it('explains the daily limit', async () => {
+    const { store } = storeAnswering({ data: null, error: { code: '54000' } })
+    await expect(store.createLink('Cliente', 7)).rejects.toThrow('límite de links')
+  })
 })
 
 describe('pack and price per', () => {

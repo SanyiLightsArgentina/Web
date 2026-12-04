@@ -82,3 +82,13 @@ export function useSiteMetrics(days: number) {
     staleTime: 60_000,
   })
 }
+
+/** Per-link numbers for the panel: every link for admins, only their own for sellers. */
+export function useLinkMetrics(days: number) {
+  const metrics = useBackend().metrics
+  return useQuery({
+    queryKey: queryKeys.linkMetrics(days),
+    queryFn: () => metrics.loadLinks(days),
+    staleTime: 60_000,
+  })
+}
