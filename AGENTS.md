@@ -1,2 +1,5 @@
 - Catalog, Product media, admin, and Site section changes → [README task map](README.md#mapa-de-tareas) for entry points and verification.
 - Run `npm run check` before opening a PR.
+- Seeing admin or price-list UI in a browser → `npm run dev:mock` ([README](README.md#probar-sin-tocar-producción)).
+- Changing `scripts/*.sql` → add a check to `scripts/sql-test/` and run `npm run test:sql`.
+- Production Supabase (SQL, Storage, keys) → [docs/supabase-ops.md](docs/supabase-ops.md); the `supabase` CLI is logged in.

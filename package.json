@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:mock": "node scripts/dev-mock/server.mjs --vite",
+    "test:sql": "sh scripts/sql-test/run.sh",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
