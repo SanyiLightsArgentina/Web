@@ -43,9 +43,12 @@ import { useSiteMetrics } from '@/hooks/use-track'
 import { useToast } from '@/hooks/use-toast'
 import { whatsappUrl } from '@/lib/contact'
 import {
+  PACK_TYPES,
   PRICE_LIST_LIMITS,
   comparePriceLists,
+  formatPack,
   formatPrice,
+  formatPricePer,
   formatUpdatedOn,
   parsePrice,
   parsePriceListCsv,
@@ -54,7 +57,13 @@ import {
   searchPriceList,
   shareMessage,
 } from '@/lib/price-list'
-import type { CsvImport, PriceListDiff, PriceListDraft, PriceListItem } from '@/lib/price-list'
+import type {
+  CsvImport,
+  PriceListDiff,
+  PriceListDraft,
+  PriceListItem,
+  PricePer,
+} from '@/lib/price-list'
 
 type Admin = ReturnType<typeof usePriceListAdmin>
 type Pending = CsvImport & { source: string; diff: PriceListDiff }
@@ -349,12 +358,20 @@ const EMPTY: PriceListDraft = {
   name: '',
   model: '',
   price: null,
-  unit: '',
-  pack: '',
+  price_per: '',
+  pack_type: '',
+  pack_qty: null,
+  pack_area: null,
   is_new: false,
   image: '',
 }
 const PAGE = 60
+const PRICE_PER_OPTIONS: ReadonlyArray<readonly [PricePer, string]> = [
+  ['', 'Sin indicar'],
+  ['unit', 'Unidad'],
+  ['pack', 'Embalaje completo'],
+  ['kit', 'Kit'],
+]
 
 function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem> }) {
   const [query, setQuery] = useState('')
@@ -496,7 +513,7 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
                       {item.family}
                     </td>
                     <td className="hidden px-3 py-2 text-muted-foreground lg:table-cell">
-                      {item.pack || '—'}
+                      {formatPack(item) || '—'}
                     </td>
                     <td className="py-2 pl-3 pr-6 text-right">
                       <p
@@ -504,7 +521,9 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
                       >
                         {formatPrice(item.price) ?? 'Consultar'}
                       </p>
-                      {item.unit && <p className="text-xs text-muted-foreground">{item.unit}</p>}
+                      {item.price !== null && item.price_per && (
+                        <p className="text-xs text-muted-foreground">{formatPricePer(item)}</p>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -557,14 +576,22 @@ function ItemEditor({
   const [priceText, setPriceText] = useState(
     item.price === null ? '' : String(item.price).replace('.', ','),
   )
+  const [areaText, setAreaText] = useState(
+    item.pack_area === null ? '' : String(item.pack_area).replace('.', ','),
+  )
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [uploads, setUploads] = useState(0)
   const submitting = useRef(false)
   const photoInput = useRef<HTMLInputElement>(null)
   const price = parsePrice(priceText)
+  const packArea = parsePrice(areaText)
+  const areaInvalid = packArea === undefined || packArea === 0
   const set = (patch: Partial<PriceListDraft>) =>
     setDraft((previous) => ({ ...previous, ...patch }))
   const sectors = [...new Set(items.map((entry) => entry.sector))]
+  const packTypes = [
+    ...new Set([...PACK_TYPES, ...items.map((entry) => entry.pack_type).filter(Boolean)]),
+  ]
   const families = [
     ...new Set(items.filter((entry) => entry.sector === draft.sector).map((entry) => entry.family)),
   ]
@@ -581,13 +608,15 @@ function ItemEditor({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (price === undefined || busy || submitting.current) {
+    if (price === undefined || areaInvalid || busy || submitting.current) {
       return
     }
     submitting.current = true
     const fields = {
       ...draft,
       price,
+      pack_type: draft.pack_type.trim(),
+      pack_area: packArea,
       sector: draft.sector.trim(),
       family: draft.family.trim(),
       name: draft.name.trim(),
@@ -642,10 +671,11 @@ function ItemEditor({
   }
 
   const field = 'h-10 border-border bg-background shadow-none'
+  const pricePer = formatPricePer(draft)
   const preview =
     price === null || price === undefined
       ? 'Consultar'
-      : `${formatPrice(price)}${draft.unit.trim() ? ` ${draft.unit.trim()}` : ''}`
+      : `${formatPrice(price)}${pricePer ? ` ${pricePer}` : ''}`
 
   return (
     <Dialog
@@ -691,6 +721,11 @@ function ItemEditor({
               <option key={name} value={name} />
             ))}
           </datalist>
+          <datalist id="price-pack-types">
+            {packTypes.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
           <datalist id="price-families">
             {families.map((name) => (
               <option key={name} value={name} />
@@ -716,20 +751,66 @@ function ItemEditor({
                   </div>
                 </EditorField>
                 <EditorField label="Precio por">
+                  <select
+                    value={draft.price_per}
+                    onChange={(event) => {
+                      const value = PRICE_PER_OPTIONS.find(([key]) => key === event.target.value)
+                      set({ price_per: value?.[0] ?? '' })
+                    }}
+                    className={`${field} h-11 rounded-md border px-3 text-sm`}
+                  >
+                    {PRICE_PER_OPTIONS.map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </EditorField>
+              </div>
+              <div className="mt-3 grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] gap-3">
+                <EditorField label="Embalaje">
                   <Input
-                    value={draft.unit}
-                    maxLength={PRICE_LIST_LIMITS.unit}
-                    placeholder="por unidad"
-                    onChange={(event) => set({ unit: event.target.value })}
-                    className={`${field} h-11`}
+                    list="price-pack-types"
+                    value={draft.pack_type}
+                    maxLength={PRICE_LIST_LIMITS.packType}
+                    placeholder="Sin embalaje"
+                    onChange={(event) => set({ pack_type: event.target.value })}
+                    className={field}
+                  />
+                </EditorField>
+                <EditorField label="Unidades">
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={PRICE_LIST_LIMITS.packQty}
+                    step={1}
+                    value={draft.pack_qty ?? ''}
+                    required={draft.price_per === 'pack'}
+                    onChange={(event) => {
+                      const qty = Number.parseInt(event.target.value, 10)
+                      set({ pack_qty: qty > 0 ? qty : null })
+                    }}
+                    className={`${field} tabular-nums`}
+                  />
+                </EditorField>
+                <EditorField label="m²">
+                  <Input
+                    inputMode="decimal"
+                    value={areaText}
+                    aria-invalid={areaInvalid}
+                    onChange={(event) => setAreaText(event.target.value)}
+                    className={`${field} tabular-nums aria-[invalid=true]:border-destructive`}
                   />
                 </EditorField>
               </div>
               <p
-                className={`mt-2 text-xs ${price === undefined ? 'text-destructive' : 'text-muted-foreground'}`}
+                className={`mt-2 text-xs ${price === undefined || areaInvalid ? 'text-destructive' : 'text-muted-foreground'}`}
               >
                 {price === undefined ? (
                   'Escribí solo el número, por ejemplo 5000 o 1.250,50'
+                ) : areaInvalid ? (
+                  'Escribí los m² como número, por ejemplo 2 o 2,5'
                 ) : (
                   <>
                     El cliente ve <b className="font-semibold text-foreground">{preview}</b>
@@ -748,20 +829,11 @@ function ItemEditor({
                   className={field}
                 />
               </EditorField>
-              <EditorField label="Modelo">
+              <EditorField label="Modelo" className="sm:col-span-2">
                 <Input
                   value={draft.model}
                   maxLength={PRICE_LIST_LIMITS.model}
                   onChange={(event) => set({ model: event.target.value })}
-                  className={field}
-                />
-              </EditorField>
-              <EditorField label="Embalaje">
-                <Input
-                  value={draft.pack}
-                  maxLength={PRICE_LIST_LIMITS.pack}
-                  placeholder="Caja · 2 u."
-                  onChange={(event) => set({ pack: event.target.value })}
                   className={field}
                 />
               </EditorField>
@@ -870,7 +942,7 @@ function ItemEditor({
               <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
                 Cancelar
               </Button>
-              <Button type="submit" disabled={busy || price === undefined}>
+              <Button type="submit" disabled={busy || price === undefined || areaInvalid}>
                 {admin.isSaving ? 'Guardando…' : 'Guardar'}
               </Button>
             </div>

@@ -12,7 +12,9 @@ import { useTrack, useTrackSearch } from '@/hooks/use-track'
 import { useSEO } from '@/hooks/useSEO'
 import {
   FAMILY_PICKER_MIN,
+  formatPack,
   formatPrice,
+  formatPricePer,
   formatUpdatedOn,
   groupPriceList,
   searchPriceList,
@@ -486,8 +488,8 @@ function Cards({
               <span className="mt-auto pt-2 text-lg sm:text-[19px] font-extrabold whitespace-nowrap">
                 {price ?? 'Consultar'}
               </span>
-              {price && item.unit && (
-                <span className="text-xs text-muted-foreground">{item.unit}</span>
+              {price && item.price_per && (
+                <span className="text-xs text-muted-foreground">{formatPricePer(item)}</span>
               )}
               {siteModelFor(item, siteIndex) && (
                 <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
@@ -549,10 +551,10 @@ function ItemDialog({
                 <dd className="font-semibold break-words">{item.model || '—'}</dd>
                 <dt className="text-muted-foreground">Precio</dt>
                 <dd className="font-semibold">
-                  {price ? item.unit || 'por unidad' : 'A confirmar con tu vendedor'}
+                  {price ? formatPricePer(item) || 'por unidad' : 'A confirmar con tu vendedor'}
                 </dd>
                 <dt className="text-muted-foreground">Embalaje</dt>
-                <dd className="font-semibold">{item.pack || '—'}</dd>
+                <dd className="font-semibold">{formatPack(item) || '—'}</dd>
               </dl>
               <div className="mt-1.5 flex flex-wrap gap-2">
                 <a

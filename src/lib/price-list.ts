@@ -7,10 +7,20 @@ export const PRICE_LIST_LIMITS = {
   family: 60,
   name: 160,
   model: 80,
-  unit: 60,
-  pack: 80,
+  packType: 40,
+  packQty: 100_000,
   linkLabel: 120,
 } as const
+
+/**
+ * What the price buys. '' leaves it unsaid (the client reads it as one unit);
+ * 'pack' means the whole pack described by pack_type and pack_qty.
+ */
+export const PRICE_PER = ['', 'unit', 'pack', 'kit'] as const
+export type PricePer = (typeof PRICE_PER)[number]
+
+/** Pack types offered in the admin; any other short text is allowed. */
+export const PACK_TYPES = ['Flight case', 'Caja'] as const
 
 /** One line of the price list. A null price is shown as "Consultar". */
 export interface PriceListItem {
@@ -20,8 +30,13 @@ export interface PriceListItem {
   name: string
   model: string
   price: number | null
-  unit: string
-  pack: string
+  price_per: PricePer
+  /** "Flight case", "Caja", or '' when the item ships loose. */
+  pack_type: string
+  /** Units per pack. */
+  pack_qty: number | null
+  /** Floor area the pack covers, in m² (LED floors and screens). */
+  pack_area: number | null
   is_new: boolean
   image: string
 }
@@ -69,6 +84,81 @@ const usd = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
 
 export function formatPrice(price: number | null): string | null {
   return price === null ? null : `US$ ${usd.format(price)}`
+}
+
+const area = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
+
+type Pack = Pick<PriceListItem, 'pack_type' | 'pack_qty' | 'pack_area'>
+
+/** "Flight case · 8 u. · 2 m²", or '' when the item has no pack. */
+export function formatPack(item: Pack): string {
+  return [
+    item.pack_type.trim(),
+    item.pack_qty ? `${item.pack_qty} u.` : '',
+    item.pack_area ? `${area.format(item.pack_area)} m²` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** "por unidad", "por flight case de 2 u.", "por kit", or '' when unsaid. */
+export function formatPricePer(item: Pack & Pick<PriceListItem, 'price_per'>): string {
+  switch (item.price_per) {
+    case 'unit':
+      return 'por unidad'
+    case 'kit':
+      return 'por kit'
+    case 'pack': {
+      const type = item.pack_type.trim().toLowerCase() || 'embalaje'
+      return `por ${type}${item.pack_qty ? ` de ${item.pack_qty} u.` : ''}`
+    }
+    default:
+      return ''
+  }
+}
+
+/** Reads "Flight case · 8 u. · 2 m²" (the old free-text pack); undefined when it does not fit. */
+export function parsePack(raw: string): Pack | undefined {
+  const parts = raw
+    .split(/[·|]/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+  const pack: Pack = { pack_type: '', pack_qty: null, pack_area: null }
+  for (const [index, part] of parts.entries()) {
+    const qty = part.match(/^(\d+)\s*(u\.?|unidades?)$/i)
+    const m2 = part.match(/^(\d+(?:[.,]\d+)?)\s*m(²|2)$/i)
+    if (qty && pack.pack_qty === null) {
+      pack.pack_qty = Number(qty[1])
+    } else if (m2 && pack.pack_area === null) {
+      pack.pack_area = Number(m2[1].replace(',', '.'))
+    } else if (index === 0 && !/\d/.test(part)) {
+      pack.pack_type = part
+    } else {
+      return undefined
+    }
+  }
+  return pack
+}
+
+/** Reads "unidad", "embalaje", "kit", and the old "por flight case de 2 u." text. */
+export function parsePricePer(raw: string): PricePer | undefined {
+  const text = fold(raw.trim()).replace(/^por\s+/, '')
+  if (!text) {
+    return ''
+  }
+  if (/^(unidad|u\.?|unit)$/.test(text)) {
+    return 'unit'
+  }
+  if (/^kit$/.test(text)) {
+    return 'kit'
+  }
+  if (/^(embalaje|pack|bulto)$/.test(text) || /\bde \d+ u\.?$/.test(text)) {
+    return 'pack'
+  }
+  if (PACK_TYPES.some((type) => text === fold(type))) {
+    return 'pack'
+  }
+  return undefined
 }
 
 export function formatUpdatedOn(date: string | null): string | null {
@@ -151,11 +241,22 @@ export const CSV_COLUMNS = [
   'nombre',
   'modelo',
   'precio',
-  'unidad',
+  'precio_por',
   'embalaje',
+  'cantidad',
+  'm2',
   'nuevo',
   'imagen',
 ] as const
+
+const PRICE_PER_CSV: Record<PricePer, string> = {
+  '': '',
+  unit: 'unidad',
+  pack: 'embalaje',
+  kit: 'kit',
+}
+
+const decimal = (value: number | null) => (value === null ? '' : String(value).replace('.', ','))
 
 function csvCell(value: string): string {
   return /[";\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
@@ -168,9 +269,11 @@ export function priceListToCsv(items: ReadonlyArray<PriceListDraft>): string {
       item.family,
       item.name,
       item.model,
-      item.price === null ? '' : String(item.price).replace('.', ','),
-      item.unit,
-      item.pack,
+      decimal(item.price),
+      PRICE_PER_CSV[item.price_per],
+      item.pack_type,
+      item.pack_qty === null ? '' : String(item.pack_qty),
+      decimal(item.pack_area),
       item.is_new ? 'si' : '',
       item.image,
     ]
@@ -256,6 +359,11 @@ export function parsePriceListCsv(text: string): CsvImport {
   }
   const header = rows[0].map((cell) => fold(cell.trim()))
   const column = new Map(CSV_COLUMNS.map((name) => [name, header.indexOf(name)] as const))
+  // Sheets saved before price_per: "unidad" held "por flight case de 2 u.".
+  if (column.get('precio_por') === -1) {
+    column.set('precio_por', header.indexOf('unidad'))
+  }
+  const legacyPack = column.get('cantidad') === -1
   const missing = (['sector', 'familia', 'nombre', 'precio'] as const).filter(
     (name) => (column.get(name) ?? -1) < 0,
   )
@@ -269,7 +377,7 @@ export function parsePriceListCsv(text: string): CsvImport {
   }
   const lengthRules: ReadonlyArray<
     [
-      keyof Pick<PriceListDraft, 'sector' | 'family' | 'name' | 'model' | 'unit' | 'pack'>,
+      keyof Pick<PriceListDraft, 'sector' | 'family' | 'name' | 'model' | 'pack_type'>,
       string,
       number,
     ]
@@ -278,8 +386,7 @@ export function parsePriceListCsv(text: string): CsvImport {
     ['family', 'familia', PRICE_LIST_LIMITS.family],
     ['name', 'nombre', PRICE_LIST_LIMITS.name],
     ['model', 'modelo', PRICE_LIST_LIMITS.model],
-    ['unit', 'unidad', PRICE_LIST_LIMITS.unit],
-    ['pack', 'embalaje', PRICE_LIST_LIMITS.pack],
+    ['pack_type', 'embalaje', PRICE_LIST_LIMITS.packType],
   ]
   dataRows.forEach((cells, index) => {
     const line = index + 2
@@ -289,14 +396,24 @@ export function parsePriceListCsv(text: string): CsvImport {
     }
     const price = parsePrice(get('precio'))
     const image = get('imagen')
+    const pricePer = parsePricePer(get('precio_por'))
+    const qtyText = get('cantidad')
+    const qty = /^\d+$/.test(qtyText) ? Number(qtyText) : undefined
+    const areaText = get('m2')
+    const packArea = areaText ? parsePrice(areaText) : null
+    const pack = legacyPack
+      ? parsePack(get('embalaje'))
+      : { pack_type: get('embalaje'), pack_qty: qty ?? null, pack_area: packArea ?? null }
     const draft: PriceListDraft = {
       sector: get('sector'),
       family: get('familia'),
       name: get('nombre'),
       model: get('modelo'),
       price: price ?? null,
-      unit: get('unidad'),
-      pack: get('embalaje'),
+      price_per: pricePer ?? '',
+      pack_type: pack?.pack_type ?? '',
+      pack_qty: pack?.pack_qty ?? null,
+      pack_area: pack?.pack_area ?? null,
       is_new: /^(si|sí|s|1|x|true|nuevo)$/i.test(get('nuevo')),
       image,
     }
@@ -310,6 +427,27 @@ export function parsePriceListCsv(text: string): CsvImport {
     }
     if (price === undefined) {
       errors.push(`Fila ${line}: el precio "${get('precio')}" no es un número.`)
+    }
+    if (pricePer === undefined) {
+      errors.push(
+        `Fila ${line}: precio_por "${get('precio_por')}" debe ser unidad, embalaje, kit o vacío.`,
+      )
+    }
+    if (!pack) {
+      errors.push(`Fila ${line}: no se entiende el embalaje "${get('embalaje')}".`)
+    }
+    if (
+      (!legacyPack && qtyText && qty === undefined) ||
+      (draft.pack_qty !== null &&
+        (draft.pack_qty < 1 || draft.pack_qty > PRICE_LIST_LIMITS.packQty))
+    ) {
+      errors.push(`Fila ${line}: la cantidad "${qtyText}" debe ser un número entero mayor a 0.`)
+    }
+    if (packArea === undefined || draft.pack_area === 0) {
+      errors.push(`Fila ${line}: los m2 "${areaText}" deben ser un número mayor a 0.`)
+    }
+    if (draft.price_per === 'pack' && !draft.pack_qty) {
+      errors.push(`Fila ${line}: el precio es por embalaje pero falta la cantidad.`)
     }
     if (image && !/^(https:\/\/|\/)/.test(image)) {
       errors.push(`Fila ${line}: la imagen debe ser una URL https o una ruta del sitio.`)
@@ -335,8 +473,8 @@ export interface PriceListDiff {
   removed: number
 }
 
-function itemKey(item: Pick<PriceListDraft, 'name' | 'model' | 'unit'>): string {
-  return [item.name, item.model, item.unit].map((value) => fold(value.trim())).join('|')
+function itemKey(item: PriceListDraft): string {
+  return [item.name, item.model, formatPricePer(item)].map((value) => fold(value.trim())).join('|')
 }
 
 /** What an upload would change: price changes by item, plus how many items come and go. */
@@ -394,7 +532,13 @@ function fail(message: string): never {
   throw new Error(message)
 }
 
-const ITEM_COLUMNS = 'id, sector, family, name, model, price, unit, pack, is_new, image'
+const ITEM_COLUMNS =
+  'id, sector, family, name, model, price, price_per, pack_type, pack_qty, pack_area, is_new, image'
+
+const toNumber = (value: unknown): number | null =>
+  value === null || value === undefined || value === '' ? null : Number(value)
+
+const toPricePer = (value: unknown): PricePer => PRICE_PER.find((entry) => entry === value) ?? ''
 
 function parsePriceListItem(raw: unknown): PriceListItem | null {
   if (!raw || typeof raw !== 'object') {
@@ -408,16 +552,20 @@ function parsePriceListItem(raw: unknown): PriceListItem | null {
     const value: unknown = Object.getOwnPropertyDescriptor(raw, key)?.value
     return typeof value === 'string' ? value : ''
   }
-  const rawPrice: unknown = Object.getOwnPropertyDescriptor(raw, 'price')?.value
+  const num = (key: string): number | null =>
+    toNumber(Object.getOwnPropertyDescriptor(raw, key)?.value)
+  const pricePer: unknown = Object.getOwnPropertyDescriptor(raw, 'price_per')?.value
   return {
     id,
     sector: str('sector'),
     family: str('family'),
     name: str('name'),
     model: str('model'),
-    price: rawPrice === null || rawPrice === undefined ? null : Number(rawPrice),
-    unit: str('unit'),
-    pack: str('pack'),
+    price: num('price'),
+    price_per: toPricePer(pricePer),
+    pack_type: str('pack_type'),
+    pack_qty: num('pack_qty'),
+    pack_area: num('pack_area'),
     is_new: Boolean(Object.getOwnPropertyDescriptor(raw, 'is_new')?.value),
     image: str('image'),
   }
@@ -466,7 +614,10 @@ export function createSupabasePriceListStore(client: SupabaseClient) {
       }
       return (data ?? []).map((item) => ({
         ...item,
-        price: item.price === null || item.price === undefined ? null : Number(item.price),
+        price: toNumber(item.price),
+        price_per: toPricePer(item.price_per),
+        pack_qty: toNumber(item.pack_qty),
+        pack_area: toNumber(item.pack_area),
       }))
     },
 
