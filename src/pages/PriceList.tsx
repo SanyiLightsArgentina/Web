@@ -35,13 +35,14 @@ export default function PriceListRoute() {
     noIndex: true,
   })
   const list = usePriceListByToken(token)
+  const isValidating = list.isPending || list.fetchStatus !== 'idle'
   useEffect(() => {
-    if (list.data) {
+    if (list.data && !isValidating && !list.isError) {
       rememberPriceLink(token)
     }
-  }, [list.data, token])
+  }, [list.data, isValidating, list.isError, token])
 
-  if (list.isLoading) {
+  if (isValidating) {
     return (
       <div
         className="min-h-screen grid place-items-center bg-neutral-950"

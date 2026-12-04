@@ -197,10 +197,18 @@ describe('link expiry', () => {
   const at = (hours: number) => new Date(now + hours * 3_600_000).toISOString()
 
   it('tells active, expired and switched-off links apart', () => {
-    expect(linkStatus({ revoked_at: null, expires_at: null }, now)).toBe('active')
-    expect(linkStatus({ revoked_at: null, expires_at: at(1) }, now)).toBe('active')
-    expect(linkStatus({ revoked_at: null, expires_at: at(-1) }, now)).toBe('expired')
-    expect(linkStatus({ revoked_at: at(-2), expires_at: at(-1) }, now)).toBe('revoked')
+    expect(linkStatus({ invalidated: false, revoked_at: null, expires_at: null }, now)).toBe(
+      'active',
+    )
+    expect(linkStatus({ invalidated: false, revoked_at: null, expires_at: at(1) }, now)).toBe(
+      'active',
+    )
+    expect(linkStatus({ invalidated: false, revoked_at: null, expires_at: at(-1) }, now)).toBe(
+      'expired',
+    )
+    expect(linkStatus({ invalidated: false, revoked_at: at(-2), expires_at: at(-1) }, now)).toBe(
+      'revoked',
+    )
   })
 
   it('says when a link ends', () => {
@@ -231,6 +239,7 @@ describe('createLink', () => {
       label: 'Cliente',
       created_at: '2026-12-04T15:00:00Z',
       revoked_at: null,
+      invalidated: false,
       expires_at: '2026-12-11T15:00:00Z',
       seller: 'juan',
     }

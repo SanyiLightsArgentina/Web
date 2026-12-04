@@ -13,6 +13,7 @@ const link = (id: string, revoked_at: string | null): PriceListLink => ({
   label: `Cliente ${id}`,
   created_at: '2026-12-01T12:00:00Z',
   revoked_at,
+  invalidated: false,
   expires_at: null,
   seller: null,
 })

@@ -105,6 +105,8 @@ begin
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) > 2000 then
     raise exception 'Invalid price list';
   end if;
+  -- Serialize publication against link creation and status changes.
+  perform pg_advisory_xact_lock(74291, 1);
   delete from public.price_list_items where true;
   insert into public.price_list_items (sort, sector, family, name, model, price, price_per, pack_type, pack_qty, pack_area, is_new, image)
   select ordinality, btrim(i->>'sector'), btrim(i->>'family'), btrim(i->>'name'), coalesce(btrim(i->>'model'), ''),
@@ -114,8 +116,10 @@ begin
   from jsonb_array_elements(p_items) with ordinality as t(i, ordinality);
   get diagnostics v_count = row_count;
   update public.price_list_settings set updated_on = coalesce(p_updated_on, current_date), sectors = coalesce(p_sectors, sectors) where id = 1;
-  update public.price_list_links set revoked_at = now()
-  where revoked_at is null and (expires_at is null or expires_at > now());
+  update public.price_list_links
+  set invalidated = true,
+      revoked_at = case when expires_at is null or expires_at > now() then coalesce(revoked_at, now()) else revoked_at end
+  where not invalidated;
   return v_count;
 end;
 $$;
@@ -139,6 +143,7 @@ using (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadat
 with check (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
 -- A link stops working at expires_at (null: never; links made before expiry existed).
 alter table public.price_list_links add column if not exists expires_at timestamptz;
+alter table public.price_list_links add column if not exists invalidated boolean not null default false;
 -- Who made the link: null for admins, the seller's account and username otherwise.
 alter table public.price_list_links add column if not exists created_by uuid;
 alter table public.price_list_links add column if not exists seller text;
@@ -165,6 +170,10 @@ begin
   if (p_days is null and v_role <> 'admin') or p_days not between 1 and 90 then
     raise exception 'Invalid duration' using errcode = '22023';
   end if;
+  perform pg_advisory_xact_lock_shared(74291, 1);
+  if v_role = 'seller' then
+    perform pg_advisory_xact_lock(74292, hashtext(auth.uid()::text));
+  end if;
   if v_role = 'seller' and (
     select count(*) from public.price_list_links where created_by = auth.uid() and created_at > now() - interval '1 day'
   ) >= 30 then
@@ -180,7 +189,7 @@ begin
   returning * into v_link;
   return jsonb_build_object(
     'id', v_link.id, 'token', v_link.token, 'label', v_link.label, 'created_at', v_link.created_at,
-    'revoked_at', v_link.revoked_at, 'expires_at', v_link.expires_at, 'seller', v_link.seller
+    'revoked_at', v_link.revoked_at, 'expires_at', v_link.expires_at, 'seller', v_link.seller, 'invalidated', v_link.invalidated
   );
 end;
 $$;
@@ -196,9 +205,10 @@ begin
   if auth.uid() is null or v_role not in ('admin', 'seller') then
     raise exception 'Panel session required' using errcode = '42501';
   end if;
+  perform pg_advisory_xact_lock_shared(74291, 1);
   update public.price_list_links
   set revoked_at = case when p_revoked then coalesce(revoked_at, now()) end
-  where id = p_id and (v_role = 'admin' or created_by = auth.uid());
+  where id = p_id and not invalidated and (v_role = 'admin' or created_by = auth.uid());
   if not found then
     raise exception 'Link not found' using errcode = 'P0002';
   end if;
@@ -247,7 +257,7 @@ using (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadat
 create or replace function public.price_list_link_id(p_token text)
 returns uuid language sql stable security definer set search_path = '' as $$
   select id from public.price_list_links
-  where p_token is not null and length(p_token) <= 64 and token = p_token and revoked_at is null
+  where p_token is not null and length(p_token) <= 64 and token = p_token and revoked_at is null and not invalidated
     and (expires_at is null or expires_at > now())
 $$;
 revoke all on function public.price_list_link_id(text) from public, anon, authenticated;

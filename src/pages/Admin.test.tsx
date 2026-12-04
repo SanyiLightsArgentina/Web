@@ -68,6 +68,7 @@ describe('AdminRoute', () => {
       label: 'Iluminación Pérez',
       created_at: new Date().toISOString(),
       revoked_at: null,
+      invalidated: false,
       expires_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
       seller: 'juan',
     }

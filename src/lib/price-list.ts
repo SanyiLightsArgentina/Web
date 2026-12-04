@@ -56,6 +56,7 @@ export interface PriceListLink {
   label: string
   created_at: string
   revoked_at: string | null
+  invalidated: boolean
   /** When the link stops working; null for links that never expire. */
   expires_at: string | null
   /** The seller who made it; null when an admin did. */
@@ -69,10 +70,10 @@ export const DEFAULT_LINK_DAYS = 7
 export type LinkStatus = 'active' | 'expired' | 'revoked'
 
 export function linkStatus(
-  link: Pick<PriceListLink, 'revoked_at' | 'expires_at'>,
+  link: Pick<PriceListLink, 'revoked_at' | 'expires_at' | 'invalidated'>,
   now: number = Date.now(),
 ): LinkStatus {
-  if (link.revoked_at) {
+  if (link.revoked_at || link.invalidated) {
     return 'revoked'
   }
   return link.expires_at && new Date(link.expires_at).getTime() <= now ? 'expired' : 'active'
@@ -576,7 +577,7 @@ function fail(message: string): never {
   throw new Error(message)
 }
 
-const LINK_COLUMNS = 'id, token, label, created_at, revoked_at, expires_at, seller'
+const LINK_COLUMNS = 'id, token, label, created_at, revoked_at, expires_at, seller, invalidated'
 const ITEM_COLUMNS =
   'id, sector, family, name, model, price, price_per, pack_type, pack_qty, pack_area, is_new, image'
 
@@ -637,6 +638,7 @@ function parsePriceListLink(raw: unknown): PriceListLink | null {
     label,
     created_at,
     revoked_at: text('revoked_at'),
+    invalidated: Object.getOwnPropertyDescriptor(raw, 'invalidated')?.value === true,
     expires_at: text('expires_at'),
     seller: text('seller'),
   }

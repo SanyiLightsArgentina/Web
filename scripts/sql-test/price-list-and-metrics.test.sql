@@ -96,8 +96,18 @@ select public.test_check((select row(price_per, pack_type, pack_qty, pack_area):
 select public.test_check(public.get_price_list(:'active', 'admin') is null, 'an upload revokes every active link');
 select public.test_check((select revoked_at is null from public.price_list_links where token = :'expired'), 'an upload leaves expired links as they were');
 select public.test_check((select revoked_at < now() - interval '1 second' from public.price_list_links where token = :'revoked'), 'an upload keeps the old revoked date');
-update public.price_list_links set revoked_at = null where token = :'active';
-select public.test_check(public.get_price_list(:'active', 'admin') -> 'items' -> 0 @> '{"price_per":"pack","pack_type":"Flight case","pack_qty":2,"pack_area":1.50}', 'the public read returns price_per and the pack fields');
+do $$
+begin
+  perform public.set_price_list_link_revoked(
+    (select id from public.price_list_links where label = 'Cliente activo'), false
+  );
+  raise exception 'A published link must not be reactivated';
+exception when no_data_found then
+  null;
+end $$;
+select public.test_check((select bool_and(invalidated) from public.price_list_links), 'all existing links are invalidated');
+select public.create_price_list_link('Lista nueva') ->> 'token' as new_token \gset
+select public.test_check(public.get_price_list(:'new_token', 'admin') -> 'items' -> 0 @> '{"price_per":"pack","pack_type":"Flight case","pack_qty":2,"pack_area":1.50}', 'the public read returns price_per and the pack fields');
 
 do $$
 declare

@@ -47,7 +47,7 @@ function statusLine(link: PriceListLink, seen: LinkMetrics | undefined, role: Pa
   const status = linkStatus(link)
   const parts =
     status === 'revoked'
-      ? ['Desactivado']
+      ? [link.invalidated ? 'Lista reemplazada' : 'Desactivado']
       : status === 'expired'
         ? [describeExpiry(link.expires_at) ?? 'Vencido']
         : [describeExpiry(link.expires_at) ?? 'Sin vencimiento', visitsOf(seen)]
@@ -227,7 +227,7 @@ export function PriceListLinks({ role }: { role: PanelRole }) {
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   )}
-                  {status !== 'expired' && (
+                  {status !== 'expired' && !link.invalidated && (
                     <Switch
                       checked={active}
                       disabled={actions.isSaving}

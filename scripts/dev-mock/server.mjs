@@ -136,7 +136,9 @@ function panelUsers(body) {
 // Who is signed in: set by the login request, read by every link and metrics call.
 let user = { role: 'admin', username: 'demo' }
 const isActive = (link) =>
-  !link.revoked_at && (!link.expires_at || new Date(link.expires_at) > new Date())
+  !link.invalidated &&
+  !link.revoked_at &&
+  (!link.expires_at || new Date(link.expires_at) > new Date())
 const visibleLinks = () =>
   user.role === 'admin' ? links : links.filter((link) => link.seller === user.username)
 const linkRow = ({ created_by, ...row }) => row
@@ -368,8 +370,11 @@ async function handle(req, res, url) {
     }
     // Like the real function: a new list takes every active link down.
     const now = new Date().toISOString()
-    for (const link of links.filter(isActive)) {
-      link.revoked_at = now
+    for (const link of links) {
+      if (isActive(link)) {
+        link.revoked_at = now
+      }
+      link.invalidated = true
     }
     return send(res, 200, items.length)
   }
@@ -404,7 +409,7 @@ async function handle(req, res, url) {
   }
   if (path === '/rest/v1/rpc/set_price_list_link_revoked' && method === 'POST') {
     const { p_id, p_revoked } = await readJson(req)
-    if (!visibleLinks().some((link) => link.id === p_id)) {
+    if (!visibleLinks().some((link) => link.id === p_id && !link.invalidated)) {
       return send(res, 404, { code: 'P0002', message: 'Link not found' })
     }
     links = links.map((link) =>

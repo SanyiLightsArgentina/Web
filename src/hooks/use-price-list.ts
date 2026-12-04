@@ -11,7 +11,9 @@ export function usePriceListByToken(token: string) {
   return useQuery({
     queryKey: queryKeys.priceList(token),
     queryFn: () => store.loadByToken(token, visitorId() || null),
-    staleTime: Infinity,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
     retry: 1,
   })
 }
