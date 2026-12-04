@@ -4,7 +4,11 @@
 \o /dev/null
 \set admin '{"sub":"00000000-0000-4000-8000-000000000001","app_metadata":{"role":"admin"}}'
 
--- Setup, as the database owner.
+-- Setup, as the database owner. test_check raises, so ON_ERROR_STOP fails the run.
+create function public.test_check(ok boolean, message text) returns void language plpgsql as $$
+begin
+  if ok is not true then raise exception 'FAIL: %', message; end if;
+end $$;
 insert into public.categories (name) values ('Moving Head');
 insert into public.products (model, category_id) values ('SPL-380', 1);
 insert into public.price_list_items (sort, sector, family, name, model, price) values
@@ -35,12 +39,9 @@ do $$ begin
 exception when insufficient_privilege then null;
 end $$;
 
-select (public.get_price_list(:'active', 'v1') -> 'items') is not null as ok \gset
-\if :ok \else \echo 'FAIL: an active link must return the list' \quit 1 \endif
-select public.get_price_list(:'revoked', 'v1') is null as ok \gset
-\if :ok \else \echo 'FAIL: a revoked link must return null' \quit 1 \endif
-select public.get_price_list('unknown-token', 'v1') is null as ok \gset
-\if :ok \else \echo 'FAIL: an unknown token must return null' \quit 1 \endif
+select public.test_check((public.get_price_list(:'active', 'v1') -> 'items') is not null, 'an active link must return the list');
+select public.test_check(public.get_price_list(:'revoked', 'v1') is null, 'a revoked link must return null');
+select public.test_check(public.get_price_list('unknown-token', 'v1') is null, 'an unknown token must return null');
 
 select public.track_site_event('page_view', 'site', null, null, null, null, 'v1', null, 'home', 'google');
 select public.track_site_event('page_view', 'site', null, null, null, null, 'v1', null, 'evil', 'direct');
@@ -62,11 +63,9 @@ select set_config('request.jwt.claims', :'admin', false);
 set role authenticated;
 
 select count(*) as before from public.site_events \gset
-select public.get_price_list(:'active', 'admin') is not null as ok \gset
-\if :ok \else \echo 'FAIL: an admin can open a link' \quit 1 \endif
+select public.test_check(public.get_price_list(:'active', 'admin') is not null, 'an admin can open a link');
 select public.track_site_event('page_view', 'site', null, null, null, null, 'admin', null, 'home', 'direct');
-select (select count(*) from public.site_events) = :before as ok \gset
-\if :ok \else \echo 'FAIL: admin sessions must not record events' \quit 1 \endif
+select public.test_check((select count(*) from public.site_events) = :before, 'admin sessions must not record events');
 
 -- A new upload renumbers every item; views keep their labels.
 select public.replace_price_list('[{"sector":"Iluminación","family":"Beam","name":"Beam 260","model":"","price":120}]'::jsonb, current_date, array['Iluminación']);

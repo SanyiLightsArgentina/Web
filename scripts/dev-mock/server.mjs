@@ -212,6 +212,8 @@ async function handle(req, res, url) {
 }
 
 async function forward(req, res, url) {
+  // Read-only: the anon key can still call production RPCs that write (track_site_event).
+  if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 403, { message: `El mock no escribe en producción (${req.method} ${url.pathname}).` })
   if (!UPSTREAM || !UPSTREAM_KEY) return send(res, 502, { message: 'Sin proyecto real: completá .env.local o SUPABASE_UPSTREAM_URL/_ANON_KEY.' })
   const headers = { ...req.headers, apikey: UPSTREAM_KEY, authorization: `Bearer ${UPSTREAM_KEY}` }
   for (const name of ['host', 'origin', 'referer', 'accept-encoding', 'content-length']) delete headers[name]
@@ -244,10 +246,13 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log('Admin: http://localhost:8080/admin (any username and password)')
   console.log(`Price list: http://localhost:8080/lista/${links[0].token}`)
   if (process.argv.includes('--vite')) {
-    const vite = spawn('npx', ['vite', '--mode', 'mock'], { stdio: 'inherit' })
-    const stop = () => { vite.kill(); server.close(); process.exit() }
-    process.on('SIGINT', stop)
-    process.on('SIGTERM', stop)
-    vite.on('exit', stop)
+    // Exported shell variables beat .env files in Vite: pin the app to the mock.
+    const env = { ...process.env, VITE_PUBLIC_SUPABASE_URL: ORIGIN, VITE_PUBLIC_SUPABASE_ANON_KEY: 'mock-anon-key' }
+    const vite = spawn('npx', ['vite', '--mode', 'mock'], { stdio: 'inherit', env })
+    const stop = code => { vite.kill(); server.close(); process.exit(code ?? 0) }
+    process.on('SIGINT', () => stop(0))
+    process.on('SIGTERM', () => stop(0))
+    vite.on('exit', code => stop(code))
+    vite.on('error', error => { console.error('[dev-mock] could not start Vite:', error.message); stop(1) })
   }
 })

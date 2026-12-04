@@ -12,8 +12,12 @@ else
   container="sanyi-sql-test-$$"
   docker run -d --rm --name "$container" -e POSTGRES_PASSWORD=postgres postgres:16 >/dev/null
   trap 'docker rm -f "$container" >/dev/null 2>&1' EXIT
-  until docker exec "$container" pg_isready -U postgres -q 2>/dev/null; do sleep 1; done
-  sleep 1
+  # TCP only answers once initdb's temporary socket-only server has stopped.
+  tries=0
+  until docker exec "$container" pg_isready -h 127.0.0.1 -U postgres -q 2>/dev/null; do
+    tries=$((tries + 1)); [ "$tries" -lt 60 ] || { echo 'postgres did not start' >&2; exit 1; }
+    sleep 1
+  done
   run_sql() { docker exec -i -e PGOPTIONS "$container" psql -U postgres -X -q -v ON_ERROR_STOP=1 < "$1"; }
 fi
 
