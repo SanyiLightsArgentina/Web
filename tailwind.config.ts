@@ -95,6 +95,9 @@ export default {
             transform: 'scale(1)',
           },
         },
+        marquee: {
+          to: { transform: 'translateX(-50%)' },
+        },
         glow: {
           '0%, 100%': {
             boxShadow: '0 0 20px hsl(var(--primary) / 0.3)',
@@ -109,6 +112,8 @@ export default {
         'slide-up': 'slide-up 0.8s ease-out',
         'scale-in': 'scale-in 0.5s ease-out',
         glow: 'glow 2s ease-in-out infinite',
+        // The duration is set per use, from the number of items.
+        marquee: 'marquee 40s linear infinite',
       },
     },
   },

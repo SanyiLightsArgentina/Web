@@ -1,48 +1,56 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { useSiteSettings } from '@/hooks/use-site-settings'
+import type { SiteClient } from '@/lib/site-settings'
 import { isWebUrl } from '@/lib/site-settings'
 import { ClientLogo } from '@/components/ui/client-logo'
+
+// Up to 4 logos fit across on desktop; with more, the row scrolls on its own.
+const VISIBLE = 4
+
+function ClientItem({ client, copy }: { client: SiteClient; copy: boolean }) {
+  const linked = isWebUrl(client.link)
+  const tile = (
+    <>
+      <div className="mx-auto w-[min(100%,156px)] aspect-square flex items-center justify-center overflow-hidden rounded-xl shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_24px_-12px_rgb(0_0_0/0.25)] transition-transform duration-200 ease-out group-hover:-translate-y-1">
+        <ClientLogo company={client.company} src={client.logo} />
+      </div>
+      <span className="flex items-center justify-center gap-1 mt-3 text-sm font-medium text-muted-foreground transition-colors duration-150 group-hover:text-foreground">
+        <span className="truncate">{client.company}</span>
+        {linked && <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+      </span>
+    </>
+  )
+  return (
+    <li
+      aria-hidden={copy || undefined}
+      className={`shrink-0 pr-4 sm:pr-6 w-[calc((100cqw+1rem)/2.4)] sm:w-[calc((100cqw+1.5rem)/3)] lg:w-[calc((100cqw+1.5rem)/4)] ${copy ? 'motion-reduce:hidden' : ''}`}
+    >
+      {linked ? (
+        <a
+          href={client.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          tabIndex={copy ? -1 : undefined}
+          aria-label={`${client.company} (abre en una nueva pestaña)`}
+          className="group block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          {tile}
+        </a>
+      ) : (
+        <div className="group">{tile}</div>
+      )}
+    </li>
+  )
+}
 
 export function ClientsSection() {
   const { settings } = useSiteSettings()
   const clients = settings.clients
-  const track = useRef<HTMLUListElement>(null)
-  const [edges, setEdges] = useState({ start: true, end: true })
-
-  const updateEdges = useCallback(() => {
-    const el = track.current
-    if (!el) {
-      return
-    }
-    setEdges({
-      start: el.scrollLeft <= 1,
-      end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1,
-    })
-  }, [])
-
-  useEffect(() => {
-    const el = track.current
-    if (!el) {
-      return
-    }
-    updateEdges()
-    const observer = new ResizeObserver(updateEdges)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [updateEdges, clients.length])
-
   if (!clients.length) {
     return null
   }
-
-  const scrollByPage = (direction: 1 | -1) => {
-    const el = track.current
-    el?.scrollBy({ left: direction * el.clientWidth, behavior: 'smooth' })
-  }
-
-  const arrowClass =
-    'absolute top-1/2 -translate-y-1/2 z-10 hidden sm:flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card shadow-sm transition-opacity hover:border-primary/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-0'
+  // A second, hidden copy makes the loop seamless; with few clients the row stays still.
+  const moving = clients.length > VISIBLE
 
   return (
     <section id="clientes" aria-labelledby="clients-title" className="py-16 sm:py-20 bg-background">
@@ -58,71 +66,31 @@ export function ClientsSection() {
             Acompañamos a quienes hacen posible cada evento, espectáculo y producción.
           </p>
         </div>
-        <div className="relative sm:px-12">
-          <button
-            type="button"
-            aria-label="Clientes anteriores"
-            onClick={() => scrollByPage(-1)}
-            disabled={edges.start}
-            className={`${arrowClass} left-0`}
-          >
-            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
+        <div
+          className={`group/marquee [container-type:inline-size] overflow-x-auto py-2 ${
+            moving
+              ? // With reduced motion the row stands still: keep the scrollbar so it reads as scrollable.
+                'motion-safe:overflow-hidden motion-safe:[mask-image:linear-gradient(to_right,transparent,#000_10%,#000_90%,transparent)]'
+              : '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+          }`}
+        >
           <ul
-            ref={track}
-            onScroll={updateEdges}
             aria-label="Clientes"
-            className="flex gap-4 sm:gap-6 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className={
+              moving
+                ? 'flex w-max motion-safe:animate-marquee group-hover/marquee:[animation-play-state:paused] group-focus-within/marquee:[animation-play-state:paused]'
+                : 'flex w-max mx-auto'
+            }
+            style={moving ? { animationDuration: `${clients.length * 3.5}s` } : undefined}
           >
-            {clients.map((client) => {
-              const content = (
-                <>
-                  <div className="h-24 sm:h-28 w-full flex items-center justify-center px-2">
-                    <ClientLogo company={client.company} src={client.logo} />
-                  </div>
-                  <div className="flex items-center justify-center gap-1.5 mt-5">
-                    <span className="font-medium text-sm sm:text-base text-center break-words min-w-0">
-                      {client.company}
-                    </span>
-                    {isWebUrl(client.link) && (
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    )}
-                  </div>
-                </>
-              )
-              const className =
-                'h-full flex flex-col items-center justify-center rounded-xl border border-border bg-card px-4 py-6 sm:p-7'
-              return (
-                <li
-                  key={client.id}
-                  className="snap-start shrink-0 min-w-0 basis-[calc((100%-2rem)/2.4)] sm:basis-[calc((100%-1.5rem)/2)] md:basis-[calc((100%-3rem)/3)] lg:basis-[calc((100%-4.5rem)/4)]"
-                >
-                  {isWebUrl(client.link) ? (
-                    <a
-                      href={client.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${client.company} (abre en una nueva pestaña)`}
-                      className={`${className} transition-colors hover:border-primary/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary`}
-                    >
-                      {content}
-                    </a>
-                  ) : (
-                    <div className={className}>{content}</div>
-                  )}
-                </li>
-              )
-            })}
+            {clients.map((client) => (
+              <ClientItem key={client.id} client={client} copy={false} />
+            ))}
+            {moving &&
+              clients.map((client) => (
+                <ClientItem key={`copy-${client.id}`} client={client} copy={true} />
+              ))}
           </ul>
-          <button
-            type="button"
-            aria-label="Más clientes"
-            onClick={() => scrollByPage(1)}
-            disabled={edges.end}
-            className={`${arrowClass} right-0`}
-          >
-            <ChevronRight className="h-5 w-5" aria-hidden="true" />
-          </button>
         </div>
       </div>
     </section>
