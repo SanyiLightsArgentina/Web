@@ -3,7 +3,6 @@ import { adminSections } from '@/components/admin/admin-sections'
 import { ClientsTab } from '@/components/admin/ClientsTab'
 import { SiteContentTab } from '@/components/admin/SiteContentTab'
 import { useState, useEffect } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { CategoryManager } from '@/components/ui/category-manager'
@@ -19,37 +18,10 @@ import { PriceListTab } from '@/components/admin/PriceListTab'
 import { MetricsTab } from '@/components/admin/MetricsTab'
 import { SellerWorkspace } from '@/components/admin/SellerWorkspace'
 import { SellersTab } from '@/components/admin/SellersTab'
-import { setTrackingOptOut } from '@/lib/site-metrics'
-import { queryKeys } from '@/lib/queries'
-
-const PANEL_QUERIES = [
-  queryKeys.priceListLinks,
-  queryKeys.priceListItems,
-  queryKeys.priceListSettings,
-  queryKeys.sellers,
-  ['link-metrics'],
-  ['site-metrics'],
-]
 
 export default function AdminRoute() {
   useSEO({ title: 'Administración', description: 'Panel de administración', noIndex: true })
   const session = useAdminSession()
-  const queryClient = useQueryClient()
-  // Panel reads depend on who is signed in (a seller only sees their own links): never let
-  // one account's cached data show up for the next one on the same browser.
-  useEffect(() => {
-    if (session.status === 'signed-out') {
-      for (const queryKey of PANEL_QUERIES) {
-        queryClient.removeQueries({ queryKey })
-      }
-    }
-  }, [session.status, queryClient])
-  // Visits from an admin's or seller's browser are not customer traffic.
-  useEffect(() => {
-    if (session.status === 'signed-in') {
-      setTrackingOptOut(true)
-    }
-  }, [session.status])
   if (session.status === 'loading') {
     return (
       <div role="status" className="min-h-screen grid place-items-center">
