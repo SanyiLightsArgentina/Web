@@ -19,10 +19,8 @@ export function useCatalogWrites() {
     addProduct: (product: ProductDraft) =>
       run('product', `Producto "${product.model}" agregado`, () => writes.insertProduct(product)),
     updateProduct: (id: number, updates: Partial<Product>, model?: string) =>
-      run(
-        'product',
-        `Producto "${model ?? id}" actualizado`,
-        () => writes.updateProduct(id, updates)
+      run('product', `Producto "${model ?? id}" actualizado`, () =>
+        writes.updateProduct(id, updates),
       ),
     deleteProduct: (id: number, model?: string) =>
       run('product', `Producto "${model ?? id}" eliminado`, () => writes.deleteProduct(id)),

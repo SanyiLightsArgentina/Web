@@ -9,7 +9,7 @@ import paths from './optimized-image-paths.json'
 export type ImageSize = 'thumb' | 'card' | 'detail'
 
 export const PRODUCT_IMAGE_BUCKET = 'product-images'
-export const IMAGE_SIZES: readonly ImageSize[] = ['thumb', 'card', 'detail']
+export const IMAGE_SIZES: ReadonlyArray<ImageSize> = ['thumb', 'card', 'detail']
 
 const VARIANT_DIRECTORY = 'optimized-v1'
 const MAX_PIXELS: Record<ImageSize, number> = { thumb: 128, card: 640, detail: 1600 }
@@ -45,34 +45,54 @@ const MAX_CACHED_IMAGE_URLS = 1024
 
 /** The URL to serve for a stored Product image at one size; other URLs pass through. */
 export function productImageUrl(source: string | undefined, size: ImageSize): string {
-  if (!source) return ''
+  if (!source) {
+    return ''
+  }
   const key = `${size}:${source}`
   const cached = imageUrlCache.get(key)
-  if (cached !== undefined) return cached
+  if (cached !== undefined) {
+    return cached
+  }
   const result = resolveProductImageUrl(source, size)
   if (imageUrlCache.size >= MAX_CACHED_IMAGE_URLS) {
-    imageUrlCache.delete(imageUrlCache.keys().next().value!)
+    for (const oldest of imageUrlCache.keys()) {
+      imageUrlCache.delete(oldest)
+      break
+    }
   }
   imageUrlCache.set(key, result)
   return result
 }
 
 /** The Product's first image at one size, or '' when it has none. */
-export function primaryProductImage(product: { images?: readonly string[] | null } | undefined, size: ImageSize): string {
+export function primaryProductImage(
+  product: { images?: ReadonlyArray<string> | null } | undefined,
+  size: ImageSize,
+): string {
   return productImageUrl(product?.images?.[0], size)
 }
 
 function resolveProductImageUrl(source: string, size: ImageSize): string {
   try {
     const url = new URL(source)
-    if (url.origin !== new URL(import.meta.env.VITE_PUBLIC_SUPABASE_URL).origin || !url.pathname.startsWith(publicPath)) return source
+    if (
+      url.origin !== new URL(import.meta.env.VITE_PUBLIC_SUPABASE_URL).origin ||
+      !url.pathname.startsWith(publicPath)
+    ) {
+      return source
+    }
     const encodedPath = url.pathname.slice(publicPath.length)
     const path = decodeURIComponent(encodedPath)
     // Work on the encoded path so the URL keeps its original escaping.
-    const encodedOriginal = originalOfVariant(path) !== null
-      ? originalOfVariant(encodedPath)
-      : optimizedLegacyPaths.has(path) ? encodedPath : null
-    if (!encodedOriginal) return source
+    const encodedOriginal =
+      originalOfVariant(path) !== null
+        ? originalOfVariant(encodedPath)
+        : optimizedLegacyPaths.has(path)
+          ? encodedPath
+          : null
+    if (!encodedOriginal) {
+      return source
+    }
     url.pathname = publicPath + variantPath(encodedOriginal, size)
     return url.href
   } catch {
@@ -82,7 +102,9 @@ function resolveProductImageUrl(source: string, size: ImageSize): string {
 
 /** Decode, downscale and re-encode one variant. Runs in the browser (canvas). */
 export async function resizeProductImage(file: File, size: ImageSize): Promise<Blob> {
-  if (!isStaticImage(file)) throw new Error(STATIC_IMAGE_REQUIRED)
+  if (!isStaticImage(file)) {
+    throw new Error(STATIC_IMAGE_REQUIRED)
+  }
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
   try {
     const scale = Math.min(1, MAX_PIXELS[size] / Math.max(bitmap.width, bitmap.height))
@@ -90,10 +112,16 @@ export async function resizeProductImage(file: File, size: ImageSize): Promise<B
     canvas.width = Math.max(1, Math.round(bitmap.width * scale))
     canvas.height = Math.max(1, Math.round(bitmap.height * scale))
     const context = canvas.getContext('2d')
-    if (!context) throw new Error('No se pudo procesar la imagen')
+    if (!context) {
+      throw new Error('No se pudo procesar la imagen')
+    }
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', WEBP_QUALITY[size]))
-    if (!blob || blob.type !== 'image/webp') throw new Error('Este navegador no permite convertir imágenes a WebP')
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, 'image/webp', WEBP_QUALITY[size])
+    })
+    if (!blob || blob.type !== 'image/webp') {
+      throw new Error('Este navegador no permite convertir imágenes a WebP')
+    }
     return blob
   } finally {
     bitmap.close()

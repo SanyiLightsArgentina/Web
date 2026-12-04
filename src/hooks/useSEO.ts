@@ -1,12 +1,14 @@
-import { useEffect } from "react";
+import { useEffect } from 'react'
 
-const SITE_NAME = "Sanyi Lights Argentina";
-const DEFAULT_OG_IMAGE = "/og-image.png";
+const SITE_NAME = 'Sanyi Lights Argentina'
+const DEFAULT_OG_IMAGE = '/og-image.png'
 
 function getAbsoluteUrl(path: string): string {
-  if (typeof window === "undefined") return path;
-  const base = window.location.origin;
-  return path.startsWith("http") ? path : `${base}${path.startsWith("/") ? path : `/${path}`}`;
+  if (typeof window === 'undefined') {
+    return path
+  }
+  const base = window.location.origin
+  return path.startsWith('http') ? path : `${base}${path.startsWith('/') ? path : `/${path}`}`
 }
 
 /**
@@ -19,56 +21,80 @@ export function useSEO({
   image = DEFAULT_OG_IMAGE,
   noIndex = false,
 }: {
-  title: string;
-  description: string;
-  image?: string;
-  noIndex?: boolean;
+  title: string
+  description: string
+  image?: string
+  noIndex?: boolean
 }) {
-  const fullTitle = title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`;
+  const fullTitle = title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`
 
   useEffect(() => {
-    document.title = fullTitle;
+    document.title = fullTitle
 
-    const metaDescription = document.querySelector('meta[name="description"]');
-    if (metaDescription) metaDescription.setAttribute("content", description);
+    const metaDescription = document.querySelector('meta[name="description"]')
+    if (metaDescription) {
+      metaDescription.setAttribute('content', description)
+    }
 
-    const ogTitle = document.querySelector('meta[property="og:title"]');
-    if (ogTitle) ogTitle.setAttribute("content", fullTitle);
+    const ogTitle = document.querySelector('meta[property="og:title"]')
+    if (ogTitle) {
+      ogTitle.setAttribute('content', fullTitle)
+    }
 
-    const ogDescription = document.querySelector('meta[property="og:description"]');
-    if (ogDescription) ogDescription.setAttribute("content", description);
+    const ogDescription = document.querySelector('meta[property="og:description"]')
+    if (ogDescription) {
+      ogDescription.setAttribute('content', description)
+    }
 
-    const ogImage = document.querySelector('meta[property="og:image"]');
-    if (ogImage) ogImage.setAttribute("content", getAbsoluteUrl(image));
+    const ogImage = document.querySelector('meta[property="og:image"]')
+    if (ogImage) {
+      ogImage.setAttribute('content', getAbsoluteUrl(image))
+    }
 
-    const twitterImage = document.querySelector('meta[name="twitter:image"]');
-    if (twitterImage) twitterImage.setAttribute("content", getAbsoluteUrl(image));
+    const twitterImage = document.querySelector('meta[name="twitter:image"]')
+    if (twitterImage) {
+      twitterImage.setAttribute('content', getAbsoluteUrl(image))
+    }
 
     if (noIndex) {
-      let metaRobots = document.querySelector('meta[name="robots"]');
+      let metaRobots = document.querySelector('meta[name="robots"]')
       if (!metaRobots) {
-        metaRobots = document.createElement("meta");
-        metaRobots.setAttribute("name", "robots");
-        document.head.appendChild(metaRobots);
+        metaRobots = document.createElement('meta')
+        metaRobots.setAttribute('name', 'robots')
+        document.head.append(metaRobots)
       }
-      metaRobots.setAttribute("content", "noindex, nofollow");
+      metaRobots.setAttribute('content', 'noindex, nofollow')
     } else {
-      const metaRobots = document.querySelector('meta[name="robots"]');
-      if (metaRobots) metaRobots.remove();
+      const metaRobots = document.querySelector('meta[name="robots"]')
+      if (metaRobots) {
+        metaRobots.remove()
+      }
     }
 
     return () => {
       // Restore defaults on unmount (e.g. when navigating away)
-      document.title = `${SITE_NAME} - Iluminación Profesional`;
+      document.title = `${SITE_NAME} - Iluminación Profesional`
       const defaultDesc =
-        "Equipos de iluminación profesional para eventos, espectáculos, TV y escenarios. Calidad premium en Argentina.";
-      if (metaDescription) metaDescription.setAttribute("content", defaultDesc);
-      if (ogTitle) ogTitle.setAttribute("content", `${SITE_NAME} - Iluminación Profesional`);
-      if (ogDescription) ogDescription.setAttribute("content", defaultDesc);
-      if (ogImage) ogImage.setAttribute("content", getAbsoluteUrl(DEFAULT_OG_IMAGE));
-      if (twitterImage) twitterImage.setAttribute("content", getAbsoluteUrl(DEFAULT_OG_IMAGE));
-      const metaRobots = document.querySelector('meta[name="robots"]');
-      if (metaRobots) metaRobots.remove();
-    };
-  }, [fullTitle, description, image, noIndex]);
+        'Equipos de iluminación profesional para eventos, espectáculos, TV y escenarios. Calidad premium en Argentina.'
+      if (metaDescription) {
+        metaDescription.setAttribute('content', defaultDesc)
+      }
+      if (ogTitle) {
+        ogTitle.setAttribute('content', `${SITE_NAME} - Iluminación Profesional`)
+      }
+      if (ogDescription) {
+        ogDescription.setAttribute('content', defaultDesc)
+      }
+      if (ogImage) {
+        ogImage.setAttribute('content', getAbsoluteUrl(DEFAULT_OG_IMAGE))
+      }
+      if (twitterImage) {
+        twitterImage.setAttribute('content', getAbsoluteUrl(DEFAULT_OG_IMAGE))
+      }
+      const metaRobots = document.querySelector('meta[name="robots"]')
+      if (metaRobots) {
+        metaRobots.remove()
+      }
+    }
+  }, [fullTitle, description, image, noIndex])
 }

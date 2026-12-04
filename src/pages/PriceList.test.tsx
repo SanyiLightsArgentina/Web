@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import { QuoteListProvider } from '@/hooks/use-quote-list'
 import { testBackend } from '@/test/backend'
@@ -14,31 +14,72 @@ const list: PriceList = {
   updated_on: '2026-12-01',
   sectors: ['Láser', 'Iluminación'],
   items: [
-    { id: 1, sector: 'Iluminación', family: 'Beam', name: 'Beam 380', model: 'SPL-380', price: 1500, unit: 'por unidad', pack: 'Caja · 2 u.', is_new: true, image: '' },
-    { id: 2, sector: 'Láser', family: 'Láser', name: 'Láser RGB 10W', model: 'SPL-RGB-110', price: null, unit: '', pack: '', is_new: false, image: '' },
+    {
+      id: 1,
+      sector: 'Iluminación',
+      family: 'Beam',
+      name: 'Beam 380',
+      model: 'SPL-380',
+      price: 1500,
+      unit: 'por unidad',
+      pack: 'Caja · 2 u.',
+      is_new: true,
+      image: '',
+    },
+    {
+      id: 2,
+      sector: 'Láser',
+      family: 'Láser',
+      name: 'Láser RGB 10W',
+      model: 'SPL-RGB-110',
+      price: null,
+      unit: '',
+      pack: '',
+      is_new: false,
+      image: '',
+    },
   ],
 }
 
-function renderAt(token: string, loadByToken = vi.fn(async (value: string) => value === 'ok' ? list : null)) {
+function renderAt(
+  token: string,
+  loadByToken = vi.fn(async (value: string) => (value === 'ok' ? list : null)),
+) {
   const track = vi.fn(async () => {})
   const backend = testBackend({
-    priceList: { loadByToken } as never,
+    priceList: { loadByToken },
     metrics: { track, load: vi.fn() },
     catalog: {
-      loadProducts: async () => [{ id: 9, model: 'SPL-380', description: '', category_id: 1, new: false }],
+      loadProducts: async () => [
+        { id: 9, model: 'SPL-380', description: '', category_id: 1, new: false },
+      ],
       loadCategories: async () => [],
       loadSiteSettings: async () => parseSiteSettings(null),
     },
   })
-  render(<BackendProvider backend={backend}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter initialEntries={[`/lista/${token}`]}><QuoteListProvider><Routes><Route path="/lista/:token" element={<PriceListRoute />} /></Routes></QuoteListProvider></MemoryRouter>
-  </QueryClientProvider></BackendProvider>)
+  render(
+    <BackendProvider backend={backend}>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={[`/lista/${token}`]}>
+          <QuoteListProvider>
+            <Routes>
+              <Route path="/lista/:token" element={<PriceListRoute />} />
+            </Routes>
+          </QuoteListProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </BackendProvider>,
+  )
   return { track, loadByToken }
 }
 
 it('refuses unknown or revoked links without showing prices', async () => {
   renderAt('nope')
-  expect(await screen.findByRole('heading', { name: 'Este enlace no está disponible' })).toBeInTheDocument()
+  expect(
+    await screen.findByRole('heading', { name: 'Este enlace no está disponible' }),
+  ).toBeInTheDocument()
   expect(screen.queryByText(/US\$/)).not.toBeInTheDocument()
 })
 
@@ -47,16 +88,25 @@ it('walks sectors in saved order, shows prices, and records item opens against t
   const { track } = renderAt('ok')
   expect(await screen.findByText(/actualizado al 01\/12\/2026/)).toBeInTheDocument()
   const tiles = screen.getAllByRole('button', { name: /modelo/ })
-  expect(tiles.map(tile => within(tile).getByText(/Láser|Iluminación/).textContent)).toEqual(['Láser', 'Iluminación'])
+  expect(tiles.map((tile) => within(tile).getByText(/Láser|Iluminación/).textContent)).toEqual([
+    'Láser',
+    'Iluminación',
+  ])
 
-expect(screen.getByRole('link', { name: /Fichas técnicas y videos/ })).toHaveAttribute('href', '/productos')
+  expect(screen.getByRole('link', { name: /Fichas técnicas y videos/ })).toHaveAttribute(
+    'href',
+    '/productos',
+  )
   await user.click(screen.getByRole('button', { name: /Iluminación/ }))
   const card = await screen.findByRole('button', { name: /Beam 380/ })
   expect(card).toHaveTextContent('Ficha y videos')
   await user.click(card)
   const dialog = await screen.findByRole('dialog')
   expect(within(dialog).getByText('Caja · 2 u.')).toBeInTheDocument()
-  expect(within(dialog).getByRole('link', { name: /Ver ficha/ })).toHaveAttribute('href', '/producto/SPL-380')
+  expect(within(dialog).getByRole('link', { name: /Ver ficha/ })).toHaveAttribute(
+    'href',
+    '/producto/SPL-380',
+  )
   expect(track).toHaveBeenCalledWith({ kind: 'price_item_view', itemId: 1, source: 'price_list' })
   expect(sessionStorage.getItem('sanyi_price_link')).toBe('ok')
 })

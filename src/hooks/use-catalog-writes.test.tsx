@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'bun:test'
 import type { CatalogWriteStore, ProductDraft } from '@/lib/catalog-writes'
 import { CatalogWriteError } from '@/lib/catalog-writes'
 import { AdminWriteProvider } from './use-admin-write'
@@ -32,7 +32,9 @@ function fakeStore(overrides: Partial<CatalogWriteStore> = {}): CatalogWriteStor
 
 function wrapper(client: QueryClient, writes: CatalogWriteStore) {
   return backendWrapper({ writes }, ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}><AdminWriteProvider>{children}</AdminWriteProvider></QueryClientProvider>
+    <QueryClientProvider client={client}>
+      <AdminWriteProvider>{children}</AdminWriteProvider>
+    </QueryClientProvider>
   ))
 }
 

@@ -1,15 +1,21 @@
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Eye } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
-import { useQuoteToggle } from "@/hooks/use-track";
-import type { ProductPresentation } from "@/lib/product-presentation";
-import { productNavigation } from '@/lib/catalog-location';
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Eye } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { useQuoteToggle } from '@/hooks/use-track'
+import type { ProductPresentation } from '@/lib/product-presentation'
+import { productNavigation } from '@/lib/catalog-location'
 
-export const ProductCard = ({ product, onNavigate }: { product: ProductPresentation; onNavigate?: () => void }) => {
-  const location = useLocation();
-  const { has, toggle } = useQuoteToggle();
+export const ProductCard = ({
+  product,
+  onNavigate,
+}: {
+  product: ProductPresentation
+  onNavigate?: () => void
+}) => {
+  const location = useLocation()
+  const { has, toggle } = useQuoteToggle()
 
   return (
     <Link
@@ -54,15 +60,15 @@ export const ProductCard = ({ product, onNavigate }: { product: ProductPresentat
                 </Button>
                 <Button
                   size="sm"
-                  variant={has(product.model) ? "secondary" : "default"}
+                  variant={has(product.model) ? 'secondary' : 'default'}
                   className="w-full text-xs py-2 h-9"
                   onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    toggle(product);
+                    e.preventDefault()
+                    e.stopPropagation()
+                    toggle(product)
                   }}
                 >
-                  {has(product.model) ? "Quitar de Cotización" : "Agregar a Cotización"}
+                  {has(product.model) ? 'Quitar de Cotización' : 'Agregar a Cotización'}
                 </Button>
               </div>
 
@@ -76,15 +82,15 @@ export const ProductCard = ({ product, onNavigate }: { product: ProductPresentat
                 </Button>
                 <Button
                   size="sm"
-                  variant={has(product.model) ? "secondary" : "default"}
+                  variant={has(product.model) ? 'secondary' : 'default'}
                   className="min-w-0 flex-1 basis-24 text-xs px-2 py-2"
                   onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    toggle(product);
+                    e.preventDefault()
+                    e.stopPropagation()
+                    toggle(product)
                   }}
                 >
-                  {has(product.model) ? "Quitar" : "Cotizar"}
+                  {has(product.model) ? 'Quitar' : 'Cotizar'}
                 </Button>
               </div>
             </div>
@@ -92,5 +98,5 @@ export const ProductCard = ({ product, onNavigate }: { product: ProductPresentat
         </CardContent>
       </Card>
     </Link>
-  );
-};
+  )
+}

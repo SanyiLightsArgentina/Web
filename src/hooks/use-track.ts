@@ -1,13 +1,21 @@
 import { useCallback, useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 import { useBackend } from '@/hooks/use-backend'
 import { useQuoteList } from '@/hooks/use-quote-list'
-import { channelFor, normalizeSearch, pageFor, startsVisit, type EventSource, type SiteEvent } from '@/lib/site-metrics'
+import { queryKeys } from '@/lib/queries'
+import { channelFor, normalizeSearch, pageFor, startsVisit } from '@/lib/site-metrics'
+import type { EventSource, SiteEvent } from '@/lib/site-metrics'
 
 /** Records a site event without waiting for it; tracking never blocks or breaks a page. */
 export function useTrack(): (event: SiteEvent) => void {
   const metrics = useBackend().metrics
-  return useCallback((event: SiteEvent) => { void metrics.track(event) }, [metrics])
+  return useCallback(
+    (event: SiteEvent) => {
+      void metrics.track(event)
+    },
+    [metrics],
+  )
 }
 
 export const SEARCH_SETTLE_MS = 1500
@@ -17,20 +25,27 @@ export function useTrackSearch(query: string, results: number, source: EventSour
   const track = useTrack()
   const settled = normalizeSearch(query)
   useEffect(() => {
-    if (!settled) return
-    const timer = setTimeout(() => track({ kind: 'search', query: settled, results, source }), SEARCH_SETTLE_MS)
+    if (!settled) {
+      return
+    }
+    const timer = setTimeout(
+      () => track({ kind: 'search', query: settled, results, source }),
+      SEARCH_SETTLE_MS,
+    )
     return () => clearTimeout(timer)
   }, [settled, results, source, track])
 }
 
 /** The quote list toggle, recording each addition. */
-export function useQuoteToggle(): { has: (model: string) => boolean; toggle: (product: { id?: number; model: string }) => void } {
+export function useQuoteToggle() {
   const { has, toggle } = useQuoteList()
   const track = useTrack()
   return {
     has,
-    toggle: product => {
-      if (!has(product.model) && product.id != null) track({ kind: 'quote_add', productId: product.id })
+    toggle: (product: { id?: number; model: string }) => {
+      if (!has(product.model) && product.id !== undefined) {
+        track({ kind: 'quote_add', productId: product.id })
+      }
       toggle(product.model)
     },
   }
@@ -42,11 +57,28 @@ export function useTrackPageViews(): void {
   const track = useTrack()
   useEffect(() => {
     const page = pageFor(pathname)
-    if (!page) return
+    if (!page) {
+      return
+    }
     const channel = startsVisit()
-      ? channelFor({ pathname, search: window.location.search, referrer: document.referrer, origin: window.location.origin })
+      ? channelFor({
+          pathname,
+          search: window.location.search,
+          referrer: document.referrer,
+          origin: window.location.origin,
+        })
       : null
     track({ kind: 'page_view', page, channel })
     // Only a change of page counts, not a change of filters on the same page.
   }, [pathname, track])
+}
+
+/** Admin metrics report for the given day window. */
+export function useSiteMetrics(days: number) {
+  const metrics = useBackend().metrics
+  return useQuery({
+    queryKey: queryKeys.siteMetrics(days),
+    queryFn: () => metrics.load(days),
+    staleTime: 60_000,
+  })
 }

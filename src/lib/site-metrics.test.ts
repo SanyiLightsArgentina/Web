@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { channelFor, normalizeSearch, pageFor } from './site-metrics'
+import { describe, expect, it } from 'bun:test'
+import { channelFor, normalizeSearch, pageFor, summarizeMetrics } from './site-metrics'
+import type { SiteMetrics } from './site-metrics'
 
 describe('pageFor', () => {
   it('groups paths into site sections', () => {
@@ -20,10 +21,15 @@ describe('pageFor', () => {
   })
 })
 
-describe('channelFor', () => {
-  const visit = (referrer: string, extra: { pathname?: string; search?: string } = {}) =>
-    channelFor({ pathname: extra.pathname ?? '/', search: extra.search ?? '', referrer, origin: 'https://sanyi.com.ar' })
+const visit = (referrer: string, extra: { pathname?: string; search?: string } = {}) =>
+  channelFor({
+    pathname: extra.pathname ?? '/',
+    search: extra.search ?? '',
+    referrer,
+    origin: 'https://sanyi.com.ar',
+  })
 
+describe('channelFor', () => {
   it('reads the referring site', () => {
     expect(visit('https://www.google.com/')).toBe('google')
     expect(visit('https://www.google.com.ar/')).toBe('google')
@@ -49,8 +55,75 @@ describe('channelFor', () => {
 })
 
 describe('normalizeSearch', () => {
-  it('trims, lowercases and drops one-letter searches', () => {
+  it('trims, lowercases, drops one-letter searches, and truncates by Unicode code point', () => {
     expect(normalizeSearch('  Beam   260 ')).toBe('beam 260')
     expect(normalizeSearch('b')).toBeNull()
+    const boundary = `${'a'.repeat(79)}💡z`
+    expect(normalizeSearch(boundary)).toBe(`${'a'.repeat(79)}💡`)
+  })
+})
+
+describe('summarizeMetrics', () => {
+  it('sums visits and link-to-site views, and merges top and empty searches', () => {
+    const metrics: SiteMetrics = {
+      totals: {
+        product_views: 10,
+        price_item_views: 5,
+        searches: 20,
+        price_list_views: 4,
+        whatsapp_clicks: 2,
+        quote_adds: 1,
+        page_views: 30,
+        visits: 12,
+        visitors: 9,
+      },
+      daily: [],
+      pages: [],
+      channels: [
+        { channel: 'direct', visits: 7 },
+        { channel: 'google', visits: 5 },
+      ],
+      top_categories: [],
+      top_products: [],
+      top_price_items: [],
+      top_searches: [
+        { query: 'beam', count: 5, results: 3 },
+        { query: 'laser', count: 3, results: 0 },
+      ],
+      empty_searches: [
+        { query: 'beam', count: 1 },
+        { query: 'humo', count: 6 },
+      ],
+      links: [
+        {
+          link_id: 'l1',
+          opens: 3,
+          visitors: 2,
+          item_views: 4,
+          product_views: 2,
+          whatsapp_clicks: 1,
+          last_seen: '2026-12-01T00:00:00Z',
+        },
+        {
+          link_id: 'l2',
+          opens: 1,
+          visitors: 1,
+          item_views: 2,
+          product_views: 5,
+          whatsapp_clicks: 0,
+          last_seen: '2026-12-02T00:00:00Z',
+        },
+      ],
+    }
+
+    expect(summarizeMetrics(metrics)).toEqual({
+      toSite: 7,
+      visits: 12,
+      searched: [
+        { label: 'humo', value: 6, alert: true },
+        { label: 'beam', value: 5, alert: true },
+        { label: 'laser', value: 3, alert: true },
+      ],
+    })
   })
 })

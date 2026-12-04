@@ -1,31 +1,31 @@
-import { ProductCard } from "@/components/ui/product-card";
-import { Button } from "@/components/ui/button";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { Link } from "react-router-dom";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { newProducts } from "@/lib/catalog-query";
-import { presentProduct } from "@/lib/product-presentation";
-import { useCatalog } from "@/hooks/use-catalog";
-import { useRef } from "react";
+import { ProductCard } from '@/components/ui/product-card'
+import { Button } from '@/components/ui/button'
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { newProducts } from '@/lib/catalog-query'
+import { presentProduct } from '@/lib/product-presentation'
+import { useCatalog } from '@/hooks/use-catalog'
+import { useRef } from 'react'
 
 export const FeaturedProducts = () => {
-  const { isMobile } = useIsMobile();
-  const { products, isLoaded, error } = useCatalog();
-  const featuredProducts = newProducts(products);
-  
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const { isMobile } = useIsMobile()
+  const { products, isLoaded, error } = useCatalog()
+  const featuredProducts = newProducts(products)
+
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
 
   const scrollLeft = () => {
     if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollBy({ left: -400, behavior: 'smooth' });
+      scrollContainerRef.current.scrollBy({ left: -400, behavior: 'smooth' })
     }
-  };
+  }
 
   const scrollRight = () => {
     if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollBy({ left: 400, behavior: 'smooth' });
+      scrollContainerRef.current.scrollBy({ left: 400, behavior: 'smooth' })
     }
-  };
+  }
 
   return (
     <section className="py-16 bg-gradient-to-b from-background to-muted/30">
@@ -40,16 +40,18 @@ export const FeaturedProducts = () => {
         </div>
 
         {error ? (
-          <p className="text-center text-muted-foreground mb-8">No se pudieron cargar las novedades.</p>
+          <p className="text-center text-muted-foreground mb-8">
+            No se pudieron cargar las novedades.
+          </p>
         ) : !isLoaded ? (
           <div className="text-center py-8">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-muted-foreground text-lg">
-              Cargando productos destacados...
-            </p>
+            <p className="text-muted-foreground text-lg">Cargando productos destacados...</p>
           </div>
         ) : featuredProducts.length === 0 ? (
-          <p className="text-center text-muted-foreground mb-8">Próximamente vamos a sumar nuevas novedades.</p>
+          <p className="text-center text-muted-foreground mb-8">
+            Próximamente vamos a sumar nuevas novedades.
+          </p>
         ) : (
           <>
             {/* Vista móvil: Grid 2x2 simple */}
@@ -57,7 +59,7 @@ export const FeaturedProducts = () => {
               <div className="mb-10 max-w-2xl mx-auto">
                 <div className="grid grid-cols-2 gap-3 sm:gap-4">
                   {featuredProducts.map((product, index) => (
-                    <div 
+                    <div
                       key={product.model}
                       className="animate-fade-in w-full"
                       style={{ animationDelay: `${index * 0.1}s` }}
@@ -86,7 +88,7 @@ export const FeaturedProducts = () => {
                 {/* Contenedor de productos con scroll horizontal */}
                 <div className="flex gap-6 overflow-x-auto pb-4 px-20" ref={scrollContainerRef}>
                   {featuredProducts.map((product, index) => (
-                    <div 
+                    <div
                       key={product.model}
                       className="animate-fade-in flex-shrink-0 w-80"
                       style={{ animationDelay: `${index * 0.1}s` }}
@@ -106,14 +108,12 @@ export const FeaturedProducts = () => {
                 >
                   <ChevronRight className="h-6 w-6" />
                 </Button>
-         
               </div>
             )}
           </>
         )}
 
         <div className="text-center">
-         
           <Link to="/productos" onClick={() => window.scrollTo(0, 0)}>
             <Button size="lg" className="group">
               Ver Todos los Productos
@@ -123,5 +123,5 @@ export const FeaturedProducts = () => {
         </div>
       </div>
     </section>
-  );
-}; 
+  )
+}

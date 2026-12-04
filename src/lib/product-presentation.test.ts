@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import paths from './optimized-image-paths.json'
+import { describe, expect, it, vi } from 'bun:test'
 import type { CatalogProduct } from './catalog'
+import paths from './optimized-image-paths.json'
+import { presentProduct, productFacts } from './product-presentation'
 
-const origin = 'https://catalog.example.com'
+const origin = import.meta.env.VITE_PUBLIC_SUPABASE_URL
 const root = `${origin}/storage/v1/object/public/product-images/`
 
 const row = (overrides: Partial<CatalogProduct> = {}): CatalogProduct => ({
@@ -19,14 +20,7 @@ const row = (overrides: Partial<CatalogProduct> = {}): CatalogProduct => ({
 })
 
 describe('presentProduct', () => {
-  beforeEach(() => {
-    vi.resetModules()
-    vi.stubEnv('VITE_PUBLIC_SUPABASE_URL', origin)
-  })
-  afterEach(() => vi.unstubAllEnvs())
-
-  it('presents the row with optimized images, label, counts and route', async () => {
-    const { presentProduct } = await import('./product-presentation')
+  it('presents the row with optimized images, label, counts and route', () => {
     expect(presentProduct(row())).toEqual({
       id: 7,
       model: 'SPL 300/B',
@@ -41,25 +35,25 @@ describe('presentProduct', () => {
     })
   })
 
-  it('reuses the presentation of an unchanged row across a full admin list', async () => {
-    const { presentProduct } = await import('./product-presentation')
+  it('reuses the presentation of an unchanged row across a full admin list', () => {
     // More rows than the image URL cache can hold for card and thumb sizes.
-    const list = Array.from({ length: 600 }, (_, index) => row({ id: index, model: `M${index}`, images: [`${root}products/${index}.png`] }))
-    const first = list.map(product => presentProduct(product))
+    const list = Array.from({ length: 600 }, (_, index) =>
+      row({ id: index, model: `M${index}`, images: [`${root}products/${index}.png`] }),
+    )
+    const first = list.map((product) => presentProduct(product))
     const NativeURL = globalThis.URL
-    const parse = vi.fn(function (source: string, base?: string | URL) { return new NativeURL(source, base) })
-    vi.stubGlobal('URL', parse)
+    const parse = vi.fn((source: string, base?: string | URL) => new NativeURL(source, base))
+    Reflect.set(globalThis, 'URL', parse)
     try {
-      const second = list.map(product => presentProduct(product))
+      const second = list.map((product) => presentProduct(product))
       expect(parse).not.toHaveBeenCalled()
       second.forEach((presentation, index) => expect(presentation).toBe(first[index]))
     } finally {
-      vi.unstubAllGlobals()
+      globalThis.URL = NativeURL
     }
   })
 
-  it('labels from the Category join and presents a refetched row again', async () => {
-    const { presentProduct } = await import('./product-presentation')
+  it('labels from the Category join and presents a refetched row again', () => {
     const product = row()
     const first = presentProduct(product)
     expect(presentProduct(product)).toBe(first)
@@ -68,25 +62,46 @@ describe('presentProduct', () => {
     const refetched = { ...product, images: [], new: false, category_name: 'Cabezales móviles' }
     const next = presentProduct(refetched)
     expect(next).not.toBe(first)
-    expect(next).toMatchObject({ categoryLabel: 'Cabezales móviles', cardImage: '', thumbImage: '', isNew: false, counts: { images: 0, contents: 1, videos: 0 } })
+    expect(next).toMatchObject({
+      categoryLabel: 'Cabezales móviles',
+      cardImage: '',
+      thumbImage: '',
+      isNew: false,
+      counts: { images: 0, contents: 1, videos: 0 },
+    })
   })
 })
 
 describe('productFacts', () => {
-  it('derives every flag from one row', async () => {
-    const { productFacts } = await import('./product-presentation')
+  it('derives every flag from one row', () => {
     expect(productFacts(row({ images: ['a', 'b'], contents: ['a', 'b'], videos: ['v'] }))).toEqual({
-      isNew: true, imageCount: 2, contentCount: 2, videoCount: 1,
-      hasPrimaryImage: true, hasMultipleImages: true, hasMultipleContents: true,
-      hasVideo: true, hasContent: true, isDescribed: true,
+      isNew: true,
+      imageCount: 2,
+      contentCount: 2,
+      videoCount: 1,
+      hasPrimaryImage: true,
+      hasMultipleImages: true,
+      hasMultipleContents: true,
+      hasVideo: true,
+      hasContent: true,
+      isDescribed: true,
     })
   })
 
-  it('treats missing arrays and descriptions as absent', async () => {
-    const { productFacts } = await import('./product-presentation')
-    expect(productFacts({ model: 'X', description: '', category_id: 1, new: false })).toMatchObject({
-      imageCount: 0, contentCount: 0, videoCount: 0, hasPrimaryImage: false, hasMultipleImages: false,
-      hasMultipleContents: false, hasVideo: false, hasContent: false, isDescribed: false, isNew: false,
-    })
+  it('treats missing arrays and descriptions as absent', () => {
+    expect(productFacts({ model: 'X', description: '', category_id: 1, new: false })).toMatchObject(
+      {
+        imageCount: 0,
+        contentCount: 0,
+        videoCount: 0,
+        hasPrimaryImage: false,
+        hasMultipleImages: false,
+        hasMultipleContents: false,
+        hasVideo: false,
+        hasContent: false,
+        isDescribed: false,
+        isNew: false,
+      },
+    )
   })
 })

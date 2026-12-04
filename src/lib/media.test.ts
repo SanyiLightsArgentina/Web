@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import {
   contentTypeFor,
   mediaDestination,
@@ -7,7 +7,13 @@ import {
   validateMedia,
 } from './media'
 
-const fakeFile = (name: string, type: string, size: number): File => ({ name, type, size }) as File
+const fakeFile = (name: string, type: string, size: number): File => {
+  const file = new File([], name, { type })
+  Object.defineProperty(file, 'size', { value: size })
+  return file
+}
+const publicUrl = (bucket: string, path: string) =>
+  `https://project.supabase.co/storage/v1/object/public/${bucket}/${path}`
 
 const image = fakeFile('Studio Shot.PNG', 'image/png', 1200)
 const pdf = fakeFile('manual técnico.pdf', 'application/pdf', 1200)
@@ -20,24 +26,36 @@ describe('media paths', () => {
   })
 
   it('keeps product assets inside the product namespace', () => {
-    expect(mediaDestination({ kind: 'product-image', model: 'SPL LED/800' }, image, 'id1')).toEqual({
-      bucket: 'product-images',
-      path: 'products/SPL_LED_800/id1_Studio_Shot.PNG',
-      cacheControl: '31536000',
-    })
-    expect(mediaDestination({ kind: 'product-content', model: 'A' }, image, 'id2').path)
-      .toBe('products/A/content/images/id2_Studio_Shot.PNG')
-    expect(mediaDestination({ kind: 'product-content', model: 'A' }, pdf, 'id3').path)
-      .toBe('products/A/content/documents/id3_manual_te_cnico.pdf')
-    expect(mediaDestination({ kind: 'product-video', model: 'A' }, video, 'id4').path)
-      .toBe('products/A/videos/id4.webm')
+    expect(mediaDestination({ kind: 'product-image', model: 'SPL LED/800' }, image, 'id1')).toEqual(
+      {
+        bucket: 'product-images',
+        path: 'products/SPL_LED_800/id1_Studio_Shot.PNG',
+        cacheControl: '31536000',
+      },
+    )
+    expect(mediaDestination({ kind: 'product-content', model: 'A' }, image, 'id2').path).toBe(
+      'products/A/content/images/id2_Studio_Shot.PNG',
+    )
+    expect(mediaDestination({ kind: 'product-content', model: 'A' }, pdf, 'id3').path).toBe(
+      'products/A/content/documents/id3_manual_te_cnico.pdf',
+    )
+    expect(mediaDestination({ kind: 'product-video', model: 'A' }, video, 'id4').path).toBe(
+      'products/A/videos/id4.webm',
+    )
   })
 
   it('keeps site media out of the product namespace', () => {
-    expect(mediaDestination({ kind: 'site-video', section: 'hero' }, video, 'id5').path)
-      .toBe('site/hero/id5.webm')
-    expect(mediaDestination({ kind: 'client-logo', clientId: 'client 1' }, image, 'id6').path)
-      .toBe('clients/client_1/id6.png')
+    expect(mediaDestination({ kind: 'site-video', section: 'hero' }, video, 'id5').path).toBe(
+      'site/hero/id5.webm',
+    )
+    expect(mediaDestination({ kind: 'client-logo', clientId: 'client 1' }, image, 'id6').path).toBe(
+      'clients/client_1/id6.png',
+    )
+    expect(mediaDestination({ kind: 'price-list-image' }, image, 'id7')).toEqual({
+      bucket: 'product-images',
+      path: 'price-list/id7.webp',
+      cacheControl: '31536000',
+    })
   })
 
   it('maps mp4 names to the right content type', () => {
@@ -48,21 +66,35 @@ describe('media paths', () => {
 describe('media validation', () => {
   it('accepts the supported logo formats and rejects the rest', () => {
     expect(validateMedia({ kind: 'client-logo', clientId: '1' }, image)).toBeNull()
-    expect(validateMedia({ kind: 'client-logo', clientId: '1' }, fakeFile('x.gif', 'image/gif', 1200))).toMatch(/PNG/)
-    expect(validateMedia({ kind: 'client-logo', clientId: '1' }, fakeFile('x.png', 'image/png', 10 * 1024 * 1024 + 1))).toMatch(/10 MB/)
+    expect(
+      validateMedia({ kind: 'client-logo', clientId: '1' }, fakeFile('x.gif', 'image/gif', 1200)),
+    ).toMatch(/PNG/)
+    expect(
+      validateMedia(
+        { kind: 'client-logo', clientId: '1' },
+        fakeFile('x.png', 'image/png', 10 * 1024 * 1024 + 1),
+      ),
+    ).toMatch(/10 MB/)
   })
 
   it('rejects gifs, non-videos and empty files', () => {
-    expect(validateMedia({ kind: 'product-image', model: 'A' }, fakeFile('x.gif', 'image/gif', 1200))).toMatch(/estática/)
-    expect(validateMedia({ kind: 'product-video', model: 'A' }, fakeFile('x.txt', 'text/plain', 10))).toMatch(/video/)
-    expect(validateMedia({ kind: 'product-content', model: 'A' }, fakeFile('x.pdf', 'application/pdf', 0))).toMatch(/vacío/)
+    expect(
+      validateMedia({ kind: 'product-image', model: 'A' }, fakeFile('x.gif', 'image/gif', 1200)),
+    ).toMatch(/estática/)
+    expect(
+      validateMedia({ kind: 'product-video', model: 'A' }, fakeFile('x.txt', 'text/plain', 10)),
+    ).toMatch(/video/)
+    expect(
+      validateMedia(
+        { kind: 'product-content', model: 'A' },
+        fakeFile('x.pdf', 'application/pdf', 0),
+      ),
+    ).toMatch(/vacío/)
     expect(validateMedia({ kind: 'site-video', section: 'videos' }, video)).toBeNull()
   })
 })
 
 describe('media removal', () => {
-  const publicUrl = (bucket: string, path: string) => `https://project.supabase.co/storage/v1/object/public/${bucket}/${path}`
-
   it('resolves the original Product image and every optimized variant', () => {
     const original = publicUrl('product-images', 'products/A/id_shot.png')
     const detail = publicUrl('product-images', 'products/A/id_shot.png/optimized-v1/detail.webp')
@@ -91,9 +123,17 @@ describe('media removal', () => {
 describe('managed media namespaces', () => {
   it('only lets publication retire objects this site uploads', async () => {
     const { isManagedMediaObject } = await import('./media')
-    expect(isManagedMediaObject({ bucket: 'product-content', path: 'products/A/content/documents/x.pdf' })).toBe(true)
+    expect(
+      isManagedMediaObject({
+        bucket: 'product-content',
+        path: 'products/A/content/documents/x.pdf',
+      }),
+    ).toBe(true)
     expect(isManagedMediaObject({ bucket: 'product-videos', path: 'site/hero/x.mp4' })).toBe(true)
     expect(isManagedMediaObject({ bucket: 'product-images', path: 'clients/1/x.png' })).toBe(true)
+    expect(isManagedMediaObject({ bucket: 'product-images', path: 'price-list/abc.webp' })).toBe(
+      true,
+    )
     expect(isManagedMediaObject({ bucket: 'product-images', path: 'site/hero/x.mp4' })).toBe(false)
     expect(isManagedMediaObject({ bucket: 'product-videos', path: 'manual/intro.mp4' })).toBe(false)
     expect(isManagedMediaObject({ bucket: 'other', path: 'products/A/x.png' })).toBe(false)

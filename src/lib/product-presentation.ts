@@ -1,5 +1,6 @@
 import type { Product } from '@/data/products'
-import { UNCATEGORIZED_LABEL, type CatalogProduct } from '@/lib/catalog'
+import { UNCATEGORIZED_LABEL } from '@/lib/catalog'
+import type { CatalogProduct } from '@/lib/catalog'
 import { productRoute } from '@/lib/catalog-query'
 import { primaryProductImage } from '@/lib/product-images'
 
@@ -59,7 +60,9 @@ const presentationByProduct = new WeakMap<CatalogProduct, ProductPresentation>()
 /** Present a joined catalog row: Category label, served image URLs, counts and route. */
 export function presentProduct(product: CatalogProduct): ProductPresentation {
   const cached = presentationByProduct.get(product)
-  if (cached) return cached
+  if (cached) {
+    return cached
+  }
   const facts = productFacts(product)
   const presentation: ProductPresentation = {
     id: product.id,

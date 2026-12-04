@@ -1,25 +1,25 @@
-import { ClientsSection } from '@/components/sections/ClientsSection';
-import { Navigation } from "@/components/ui/navigation";
-import { HeroSection } from "@/components/sections/HeroSection";
-import { SupportSection } from "@/components/sections/SupportSection";
-import { FeaturedProducts } from "@/components/sections/FeaturedProducts";
-import { WhyChooseUs } from "@/components/sections/WhyChooseUs";
-import { Footer } from "@/components/sections/Footer";
-import { useEffect } from "react";
-import { useSEO } from "@/hooks/useSEO";
+import { ClientsSection } from '@/components/sections/ClientsSection'
+import { Navigation } from '@/components/ui/navigation'
+import { HeroSection } from '@/components/sections/HeroSection'
+import { SupportSection } from '@/components/sections/SupportSection'
+import { FeaturedProducts } from '@/components/sections/FeaturedProducts'
+import { WhyChooseUs } from '@/components/sections/WhyChooseUs'
+import { Footer } from '@/components/sections/Footer'
+import { useEffect } from 'react'
+import { useSEO } from '@/hooks/useSEO'
 
 const Index = () => {
   useSEO({
-    title: "Sanyi Lights Argentina - Iluminación Profesional",
+    title: 'Sanyi Lights Argentina - Iluminación Profesional',
     description:
-      "Equipos de iluminación profesional para eventos, espectáculos, TV y escenarios. Calidad premium en Argentina.",
-  });
+      'Equipos de iluminación profesional para eventos, espectáculos, TV y escenarios. Calidad premium en Argentina.',
+  })
 
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
+    window.scrollTo(0, 0)
+  }, [])
 
-  return (  
+  return (
     <div className="min-h-screen bg-background">
       <Navigation />
       <HeroSection />
@@ -29,7 +29,7 @@ const Index = () => {
       <SupportSection />
       <Footer />
     </div>
-  );
-};
+  )
+}
 
-export default Index;
+export default Index

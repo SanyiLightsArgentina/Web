@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'bun:test'
 import type { CatalogReadStore } from '@/lib/catalog-store'
 import { parseSiteSettings } from '@/lib/site-settings'
 import { backendWrapper } from '@/test/backend'
@@ -19,9 +19,9 @@ describe('useSiteSettings', () => {
     const read: CatalogReadStore = {
       loadProducts: vi.fn(async () => []),
       loadCategories: vi.fn(async () => []),
-      loadSiteSettings: vi.fn(async () => parseSiteSettings([
-        { key: 'contact', value: { phone: '5491100000000' } },
-      ])),
+      loadSiteSettings: vi.fn(async () =>
+        parseSiteSettings([{ key: 'contact', value: { phone: '5491100000000' } }]),
+      ),
     }
     const { result } = renderHook(() => useSiteSettings(), { wrapper: wrapper(read) })
 

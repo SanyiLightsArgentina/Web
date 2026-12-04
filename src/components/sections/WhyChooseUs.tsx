@@ -1,13 +1,11 @@
-import { Award, Users, Truck, Shield } from "lucide-react";
+import { Award, Users, Truck, Shield } from 'lucide-react'
 
 export const WhyChooseUs = () => {
   return (
     <div className="py-16 bg-muted/30">
       <div className="container mx-auto px-4">
         <div className="text-center mb-12">
-          <h2 className="text-4xl font-bold mb-6">
-          ¿Por qué elegir Sanyi Lights?
-          </h2>
+          <h2 className="text-4xl font-bold mb-6">¿Por qué elegir Sanyi Lights?</h2>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
           <div className="text-center">
@@ -58,5 +56,5 @@ export const WhyChooseUs = () => {
         </div>
       </div>
     </div>
-  );
-};
+  )
+}
