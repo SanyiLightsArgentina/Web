@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, Copy, Download, ExternalLink, MessageCircle, Package, Plus, Search, Sparkles, Trash2, Upload } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/whatsapp-icon';
+import { ArrowRight, Copy, Download, ExternalLink, Package, Plus, Search, Sparkles, Trash2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -382,7 +383,7 @@ function LinksCard({ admin }: { admin: Admin }) {
             </div>
             {active && <div className="flex">
               <Button type="button" variant="ghost" size="icon" className="h-8 w-8" asChild>
-                <a href={`https://wa.me/?text=${encodeURIComponent(shareMessage(urlOf(link.token)))}`} target="_blank" rel="noopener noreferrer" aria-label={`Enviar a ${link.label} por WhatsApp`} title="Enviar por WhatsApp"><MessageCircle className="h-4 w-4" /></a>
+                <a href={`https://wa.me/?text=${encodeURIComponent(shareMessage(urlOf(link.token)))}`} target="_blank" rel="noopener noreferrer" aria-label={`Enviar a ${link.label} por WhatsApp`} title="Enviar por WhatsApp"><WhatsAppIcon className="h-4 w-4 text-[#25D366]" /></a>
               </Button>
               <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={`Copiar link de ${link.label}`} title="Copiar link" onClick={() => { void copy(link.token); }}><Copy className="h-4 w-4" /></Button>
               <Button type="button" variant="ghost" size="icon" className="h-8 w-8" asChild>
