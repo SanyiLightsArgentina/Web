@@ -154,8 +154,11 @@ const countEvents = (kind) => events.filter((event) => event.p_kind === kind).le
 const encodeBase64Url = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
 // Metrics: fixed sample numbers plus whatever was tracked since the mock started.
+// Tracking began 12 days ago, so "7 días" is complete and 30/90 show the days before it greyed out.
+const TRACKED_DAYS = 12
 function metrics(days = 30) {
-  const daily = Array.from({ length: Math.min(Math.max(Number(days) || 30, 1), 90) }, (_, back) => {
+  const length = Math.min(Math.max(Number(days) || 30, 1), 90, TRACKED_DAYS)
+  const daily = Array.from({ length }, (_, back) => {
     const views = Math.round(48 + 18 * Math.sin(back / 3) + ((back * 7) % 11))
     return {
       day: new Date(Date.now() - back * DAY).toLocaleDateString('en-CA'),
@@ -188,6 +191,7 @@ function metrics(days = 30) {
       visitors: 318,
     },
     daily,
+    tracking_since: new Date(Date.now() - (TRACKED_DAYS - 1) * DAY).toLocaleDateString('en-CA'),
     pages: [
       { page: 'product', views: 612 },
       { page: 'catalog', views: 401 },

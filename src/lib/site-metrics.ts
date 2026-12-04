@@ -144,6 +144,8 @@ export interface SiteMetrics {
     visitors: number
   }
   daily: Array<{ day: string; views: number; visitors: number }>
+  /** First day anything was recorded (YYYY-MM-DD, Buenos Aires), whatever the period. */
+  tracking_since?: string | null
   pages: Array<{ page: SitePage; views: number }>
   channels: Array<{ channel: Channel; visits: number }>
   top_categories: Array<Ranked>
@@ -295,6 +297,66 @@ export function summarizeMetrics(data: SiteMetrics) {
     .sort((a, b) => b.value - a.value)
     .slice(0, 8)
   return { toSite, visits, searched }
+}
+
+export interface MetricsDay {
+  day: string
+  views: number
+  visitors: number
+  /** False for days before tracking began: no data, not zero visits. */
+  measured: boolean
+}
+
+/** A report's days laid over the whole period, and how much of it was measured. */
+export interface Period {
+  rows: Array<MetricsDay>
+  /** First tracked day, or null when the report does not say. */
+  since: string | null
+  measuredDays: number
+  /** True when tracking began on or before the period's first day. */
+  complete: boolean
+}
+
+const DAY_MS = 86_400_000
+const toTime = (day: string) => Date.parse(`${day}T00:00:00Z`)
+const toDay = (time: number) => new Date(time).toISOString().slice(0, 10)
+
+/** Today in Buenos Aires, the time zone the report groups days by. */
+export function todayInBuenosAires(now = new Date()): string {
+  return now.toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' })
+}
+
+/**
+ * Every day of the period, so 7, 30 and 90 days each span their own length: days without
+ * events read as zero, and days before tracking began are marked as not measured.
+ */
+export function periodDays(
+  data: Pick<SiteMetrics, 'daily' | 'tracking_since'>,
+  days: number,
+  today: string,
+): Period {
+  const byDay = new Map(data.daily.map((row) => [row.day, row]))
+  const end = toTime(today)
+  const first = data.daily[0] ? toTime(data.daily[0].day) : end
+  const start = Math.min(end - (days - 1) * DAY_MS, first)
+  const since = data.tracking_since ?? null
+  const rows: Array<MetricsDay> = []
+  for (let time = start; time <= end; time += DAY_MS) {
+    const day = toDay(time)
+    const row = byDay.get(day)
+    rows.push({
+      day,
+      views: row?.views ?? 0,
+      visitors: row?.visitors ?? 0,
+      measured: since === null || day >= since,
+    })
+  }
+  return {
+    rows,
+    since,
+    measuredDays: rows.filter((row) => row.measured).length,
+    complete: since === null || since <= rows[0].day,
+  }
 }
 
 /** The search worth recording: trimmed, lowercase, at least two characters; otherwise null. */

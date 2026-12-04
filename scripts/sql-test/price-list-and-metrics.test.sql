@@ -147,6 +147,17 @@ begin
 end $$;
 reset role;
 
+-- tracking_since is the first recorded day, even when it falls outside the period.
+insert into public.site_events (kind, source, page, created_at) values ('page_view', 'site', 'home', now() - interval '100 days');
+select set_config('request.jwt.claims', :'admin', false);
+set role authenticated;
+select public.test_check(
+  (public.site_metrics(30) ->> 'tracking_since')::date = ((now() - interval '100 days') at time zone 'America/Argentina/Buenos_Aires')::date,
+  'tracking_since is the first recorded day, outside the period too'
+);
+reset role;
+delete from public.site_events where created_at < now() - interval '99 days';
+
 -- An admin creates links with or without an end date.
 select set_config('request.jwt.claims', :'admin', false);
 set role authenticated;

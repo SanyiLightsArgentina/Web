@@ -4,7 +4,9 @@ import {
   isAutomatedVisit,
   normalizeSearch,
   pageFor,
+  periodDays,
   summarizeMetrics,
+  todayInBuenosAires,
 } from './site-metrics'
 import type { SiteMetrics } from './site-metrics'
 
@@ -165,5 +167,51 @@ describe('isAutomatedVisit', () => {
     expect(automated(phone, true)).toBe(true)
     expect(automated(phone, false, 'localhost')).toBe(true)
     expect(automated(phone, false, '127.0.0.1')).toBe(true)
+  })
+})
+
+describe('periodDays', () => {
+  const daily = [
+    { day: '2026-12-02', views: 40, visitors: 25 },
+    { day: '2026-12-04', views: 120, visitors: 69 },
+  ]
+
+  it('spans the whole period, so 7 and 30 days differ even with three days of data', () => {
+    const week = periodDays({ daily, tracking_since: '2026-12-02' }, 7, '2026-12-04')
+    const month = periodDays({ daily, tracking_since: '2026-12-02' }, 30, '2026-12-04')
+    expect(week.rows).toHaveLength(7)
+    expect(month.rows).toHaveLength(30)
+    expect(week.rows[0].day).toBe('2026-11-28')
+    expect(month.rows.at(-1)?.day).toBe('2026-12-04')
+    expect(month.measuredDays).toBe(3)
+    expect(month.complete).toBe(false)
+  })
+
+  it('tells days before tracking apart from measured days without visits', () => {
+    const { rows } = periodDays({ daily, tracking_since: '2026-12-02' }, 7, '2026-12-04')
+    expect(rows.map((row) => row.measured)).toEqual([false, false, false, false, true, true, true])
+    expect(rows[5]).toEqual({ day: '2026-12-03', views: 0, visitors: 0, measured: true })
+  })
+
+  it('is complete once tracking began before the period', () => {
+    const result = periodDays({ daily, tracking_since: '2026-10-01' }, 30, '2026-12-04')
+    expect(result.complete).toBe(true)
+    expect(result.measuredDays).toBe(30)
+  })
+
+  it('treats every day as measured when the report has no tracking_since', () => {
+    const result = periodDays({ daily }, 7, '2026-12-04')
+    expect(result.since).toBeNull()
+    expect(result.complete).toBe(true)
+    expect(result.rows.every((row) => row.measured)).toBe(true)
+  })
+
+  it('keeps a day the report returned from just before the period', () => {
+    const { rows } = periodDays({ daily, tracking_since: '2026-12-02' }, 2, '2026-12-04')
+    expect(rows.map((row) => row.day)).toEqual(['2026-12-02', '2026-12-03', '2026-12-04'])
+  })
+
+  it('reads today in Buenos Aires, not UTC', () => {
+    expect(todayInBuenosAires(new Date('2026-12-05T01:30:00Z'))).toBe('2026-12-04')
   })
 })
