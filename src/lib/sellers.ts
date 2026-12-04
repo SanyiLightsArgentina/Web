@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { normalizePanelUsername } from './auth'
 
 /** A seller's panel account, as admins see it in Vendedores. */
 export interface SellerAccount {
@@ -9,8 +10,8 @@ export interface SellerAccount {
   disabled: boolean
 }
 
-/** Mirrors the check in supabase/functions/panel-users. */
-export const SELLER_USERNAME = /^[a-z0-9_-]{2,40}$/
+/** Seller usernames use the same rule as admins' (supabase/functions/panel-users mirrors it). */
+export { PANEL_USERNAME as SELLER_USERNAME } from './auth'
 
 /**
  * Seller accounts, through the panel-users Edge Function: creating Auth users needs the
@@ -106,22 +107,30 @@ export function createSupabaseSellerAccounts(client: SupabaseClient): SellerAcco
           : [],
       ),
     create: (username) =>
-      call({ action: 'create', username }, 'No se pudo crear la cuenta.', (raw) => {
-        const child: unknown =
-          raw && typeof raw === 'object'
-            ? Object.getOwnPropertyDescriptor(raw, 'seller')?.value
-            : null
-        const seller = parseSeller(child)
-        if (!seller) {
-          throw new Error('No se pudo crear la cuenta.')
-        }
-        return { seller, password: parsePassword(raw) }
-      }),
+      call(
+        { action: 'create', username: normalizePanelUsername(username) },
+        'No se pudo crear la cuenta.',
+        (raw) => {
+          const child: unknown =
+            raw && typeof raw === 'object'
+              ? Object.getOwnPropertyDescriptor(raw, 'seller')?.value
+              : null
+          const seller = parseSeller(child)
+          if (!seller) {
+            throw new Error('No se pudo crear la cuenta.')
+          }
+          return { seller, password: parsePassword(raw) }
+        },
+      ),
     resetPassword: (username) =>
-      call({ action: 'reset', username }, 'No se pudo cambiar la contraseña.', parsePassword),
+      call(
+        { action: 'reset', username: normalizePanelUsername(username) },
+        'No se pudo cambiar la contraseña.',
+        parsePassword,
+      ),
     setDisabled: (username, disabled) =>
       call(
-        { action: disabled ? 'disable' : 'enable', username },
+        { action: disabled ? 'disable' : 'enable', username: normalizePanelUsername(username) },
         'No se pudo actualizar la cuenta.',
         () => undefined,
       ),
