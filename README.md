@@ -6,19 +6,19 @@ Este es un sitio web de Sanyi Lights Argentina que muestra equipos de iluminaci�
 
 ```bash
 # Instalar dependencias
-npm install
+bun install
 
 # Iniciar servidor de desarrollo
-npm run dev
+bun run dev
 
 # Construir para producción
-npm run build
+bun run build
 ```
 
 ### Probar sin tocar producción
 
 ```bash
-npm run dev:mock   # la app contra un Supabase falso local (scripts/dev-mock/)
+bun run dev:mock   # la app contra un Supabase falso local (scripts/dev-mock/)
 ```
 
 - `/admin` entra con cualquier usuario y contraseña.
@@ -30,12 +30,12 @@ npm run dev:mock   # la app contra un Supabase falso local (scripts/dev-mock/)
 El proyecto usa [Vitest](https://vitest.dev/) con React Testing Library y `jsdom`.
 
 ```bash
-npm test           # corre toda la suite una vez
-npm run test:watch # modo interactivo
-npm run test:coverage
-npm run typecheck  # tsc sobre src
-npm run check      # tipos, lint, tests y build de producción
-npm run test:sql   # aplica scripts/*.sql dos veces sobre Postgres (Docker) y corre sus tests
+bun run test           # corre toda la suite una vez
+bun run test:watch     # modo interactivo
+bun run test:coverage
+bun run typecheck      # tsc sobre src
+bun run check          # tipos, lint, tests y build de producción
+bun run test:sql       # aplica scripts/*.sql dos veces sobre Postgres (Docker) y corre sus tests
 ```
 
 Los tests de SQL viven en `scripts/sql-test/`: `stub.sql` imita lo mínimo de Supabase (roles, `auth.uid()`, `auth.jwt()`) y cada migración tiene su `<nombre>.test.sql`. CI los corre en el job `sql`.

@@ -16,7 +16,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+    "check": "bun run typecheck && bun run lint && bun run test && bun run build"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.14",
