@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { channelFor, normalizeSearch, pageFor, summarizeMetrics } from './site-metrics'
+import {
+  channelFor,
+  isAutomatedVisit,
+  normalizeSearch,
+  pageFor,
+  summarizeMetrics,
+} from './site-metrics'
 import type { SiteMetrics } from './site-metrics'
 
 describe('pageFor', () => {
@@ -125,5 +131,39 @@ describe('summarizeMetrics', () => {
         { label: 'laser', value: 3, alert: true },
       ],
     })
+  })
+})
+
+const phone =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
+const automated = (userAgent: string, webdriver = false, hostname = 'sanyilights.com.ar') =>
+  isAutomatedVisit({ userAgent, webdriver, hostname })
+
+describe('isAutomatedVisit', () => {
+  it('lets phones and desktop browsers through', () => {
+    expect(automated(phone)).toBe(false)
+    expect(
+      automated(
+        'Mozilla/5.0 (Linux; Android 10; CUBOT_X30 Build/QP1A) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      ),
+    ).toBe(false)
+    expect(automated(phone, false, 'sanyi-web.vercel.app')).toBe(false)
+  })
+
+  it('skips crawlers, headless and driven browsers, and local dev servers', () => {
+    expect(
+      automated(
+        'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+      ),
+    ).toBe(true)
+    expect(
+      automated('Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/131.0.0.0 Safari/537.36'),
+    ).toBe(true)
+    expect(
+      automated('Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)'),
+    ).toBe(true)
+    expect(automated(phone, true)).toBe(true)
+    expect(automated(phone, false, 'localhost')).toBe(true)
+    expect(automated(phone, false, '127.0.0.1')).toBe(true)
   })
 })

@@ -3,14 +3,14 @@ import { useBackend } from '@/hooks/use-backend'
 import { useAdminWrite } from '@/hooks/use-admin-write'
 import { queryKeys } from '@/lib/queries'
 import type { PriceListDraft, PriceListItem } from '@/lib/price-list'
-import { visitorId } from '@/lib/site-metrics'
+import { countedVisitorId } from '@/lib/site-metrics'
 
 /** The client-facing read behind a private link. `data` is null for an unknown or revoked link. */
 export function usePriceListByToken(token: string) {
   const store = useBackend().priceList
   return useQuery({
     queryKey: queryKeys.priceList(token),
-    queryFn: () => store.loadByToken(token, visitorId() || null),
+    queryFn: () => store.loadByToken(token, countedVisitorId()),
     staleTime: 0,
     gcTime: 0,
     refetchOnMount: 'always',
