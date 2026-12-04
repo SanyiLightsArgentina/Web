@@ -1,7 +1,10 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
+import { BackendProvider } from '@/hooks/use-backend'
 import type { CatalogProduct, Category } from '@/lib/catalog'
+import { testBackend } from '@/test/backend'
 import Support from './Support'
 import { ProductSpecifications } from '@/components/product/ProductSpecifications'
 
@@ -31,10 +34,16 @@ it('refreshes searchable downloads and category buttons when the catalog changes
   // Older rows can have NULL in the database even though the local type is optional.
   catalog.products = [product, { ...product, model: 'Legacy Lamp', contents: null as unknown as undefined }]
 
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const backend = testBackend({})
   const page = () => (
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <Support />
-    </MemoryRouter>
+    <BackendProvider backend={backend}>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <Support />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </BackendProvider>
   )
   const { rerender } = render(page())
   const input = screen.getByRole('textbox', { name: 'Buscar archivos por modelo' })
@@ -75,11 +84,16 @@ it('shows the same published files and formats in support and Product specificat
   }]
   catalog.categories = [{ id: 1, name: 'Wash' }]
 
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <MemoryRouter>
-      <section aria-label="Soporte"><Support /></section>
-      <section aria-label="Especificaciones"><ProductSpecifications contents={contents} /></section>
-    </MemoryRouter>,
+    <BackendProvider backend={testBackend({})}>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <section aria-label="Soporte"><Support /></section>
+          <section aria-label="Especificaciones"><ProductSpecifications contents={contents} /></section>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </BackendProvider>,
   )
 
   for (const name of ['Soporte', 'Especificaciones']) {

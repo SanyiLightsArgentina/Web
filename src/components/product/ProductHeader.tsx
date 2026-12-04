@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import type { CatalogProduct } from "@/lib/catalog";
 import { useQuoteToggle } from "@/hooks/use-track";
-import { openWhatsAppForModel } from "@/lib/contact";
+import { useWhatsAppContact } from "@/hooks/use-contact";
 import { catalogReturnHref } from '@/lib/catalog-location';
 
 interface ProductHeaderProps {
@@ -14,6 +14,7 @@ interface ProductHeaderProps {
 export const ProductHeader = ({ product }: ProductHeaderProps) => {
   const location = useLocation();
   const { has, toggle } = useQuoteToggle();
+  const { openWhatsAppForModel } = useWhatsAppContact();
 
   return (
     <>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './card';
 import { Badge } from './badge';
-import { Package, TrendingUp, Eye, Star, BarChart3, Users, ShoppingCart } from 'lucide-react';
+import { Package, Eye, Star, BarChart3 } from 'lucide-react';
 import { useCatalog } from '@/hooks/use-catalog';
 import { useAdminWrite } from '@/hooks/use-admin-write';
 import { summarizeCatalog } from '@/lib/catalog-stats';

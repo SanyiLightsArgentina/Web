@@ -1,12 +1,10 @@
 import { useId, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Compass, Eye, LayoutGrid, Link2, MessageCircle, MousePointerClick, Search, Tags, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useSiteMetrics } from '@/hooks/use-price-list';
-import { useBackend } from '@/hooks/use-backend';
-import { queryKeys } from '@/lib/query-keys';
-import type { Channel, SiteMetrics, SitePage } from '@/lib/site-metrics';
+import { usePriceListLinks } from '@/hooks/use-price-list';
+import { useSiteMetrics } from '@/hooks/use-track';
+import { summarizeMetrics, type Channel, type SiteMetrics, type SitePage } from '@/lib/site-metrics';
 
 const RANGES = [7, 30, 90] as const;
 const number = new Intl.NumberFormat('es-AR');
@@ -30,8 +28,7 @@ function ago(iso: string) {
 export function MetricsTab() {
   const [days, setDays] = useState<number>(30);
   const metrics = useSiteMetrics(days);
-  const store = useBackend().priceList;
-  const links = useQuery({ queryKey: queryKeys.priceListLinks, queryFn: () => store.loadLinks() });
+  const links = usePriceListLinks();
   const labels = new Map((links.data ?? []).map(link => [link.id, link.label]));
 
   return <div className="space-y-5">
@@ -67,13 +64,7 @@ function percent(part: number, whole: number) {
 
 function Board({ data, linkLabel }: { data: SiteMetrics; linkLabel: (id: string) => string }) {
   const { totals, daily } = data;
-  const toSite = data.links.reduce((sum, link) => sum + link.product_views, 0);
-  const empty = new Set(data.empty_searches.map(row => row.query));
-  const searched = [
-    ...data.top_searches.map(row => ({ label: row.query, value: row.count, alert: row.results === 0 || empty.has(row.query) })),
-    ...data.empty_searches.filter(row => !data.top_searches.some(top => top.query === row.query)).map(row => ({ label: row.query, value: row.count, alert: true })),
-  ].sort((a, b) => b.value - a.value).slice(0, 8);
-  const visits = data.channels.reduce((sum, row) => sum + row.visits, 0);
+  const { toSite, visits, searched } = summarizeMetrics(data);
 
   return <>
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

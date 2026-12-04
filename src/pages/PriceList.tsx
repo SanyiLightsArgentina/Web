@@ -14,13 +14,9 @@ import {
   FAMILY_PICKER_MIN, formatPrice, formatUpdatedOn, groupPriceList, searchPriceList, siteModelFor, siteProductIndex, slug,
   type PriceListItem, type PriceListSector,
 } from '@/lib/price-list';
+import { PRICE_LIST_INQUIRY_MESSAGE, priceListItemMessage, whatsappUrl } from '@/lib/contact';
 import { rememberPriceLink } from '@/lib/site-metrics';
 import logo from '@/assets/logo.png';
-
-
-function whatsappHref(phone: string, text: string) {
-  return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
-}
 
 export default function PriceListRoute() {
   const { token = '' } = useParams<{ token: string }>();
@@ -121,7 +117,7 @@ function PriceListView({ items, sectorOrder, updatedOn }: { items: PriceListItem
             className="min-h-[52px] w-full rounded-xl bg-white pl-12 pr-4 text-base text-neutral-900 outline-none focus-visible:ring-[3px] focus-visible:ring-primary" />
         </label>
         <div className="mt-5 flex flex-wrap gap-2">
-          <a href={whatsappHref(phone, 'Hola Sanyi Lights, quiero hacer una consulta.')} target="_blank" rel="noopener noreferrer" onClick={contact}
+          <a href={whatsappUrl(phone, PRICE_LIST_INQUIRY_MESSAGE)} target="_blank" rel="noopener noreferrer" onClick={contact}
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 font-bold text-white hover:bg-primary-dark">
             <WhatsAppIcon className="h-[18px] w-[18px]" />{settings.contact.phoneLabel || 'WhatsApp'}
           </a>
@@ -237,7 +233,7 @@ function ItemDialog({ item, onClose, phone, siteModel, onContact }: { item: Pric
             <dt className="text-muted-foreground">Embalaje</dt><dd className="font-semibold">{item.pack || '—'}</dd>
           </dl>
           <div className="mt-1.5 flex flex-wrap gap-2">
-            <a href={whatsappHref(phone, `Hola Sanyi Lights, quiero consultar por el ${item.name} (modelo ${item.model}).`)} target="_blank" rel="noopener noreferrer" onClick={onContact}
+            <a href={whatsappUrl(phone, priceListItemMessage(item.name, item.model))} target="_blank" rel="noopener noreferrer" onClick={onContact}
               className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 font-bold text-white hover:bg-primary-dark">
               <WhatsAppIcon className="h-[18px] w-[18px]" />Consultar por WhatsApp
             </a>

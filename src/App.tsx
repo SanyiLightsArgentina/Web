@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { queryClient } from "@/lib/query-client";
+import { queryClient } from "@/lib/queries";
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
@@ -8,7 +8,7 @@ import Index from "./pages/Index";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/toaster";
-import { openWhatsApp } from "./lib/contact";
+import { useWhatsAppContact } from "@/hooks/use-contact";
 import { QuoteListProvider } from "@/hooks/use-quote-list";
 import { BackendProvider } from "@/hooks/use-backend";
 import { getSupabaseBackend } from "@/lib/backend";
@@ -36,6 +36,7 @@ function PageLoader() {
 // Componente condicional para el botón de WhatsApp
 const WhatsAppButton = () => {
   const location = useLocation();
+  const { openWhatsApp } = useWhatsAppContact();
   const isAdminPage = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
   // La lista de precios tiene su propio botón de WhatsApp, que registra el sector de origen.
   const isPriceList = location.pathname.startsWith('/lista/');

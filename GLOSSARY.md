@@ -11,3 +11,9 @@ Catálogo de equipos de iluminación profesional y su contenido público.
 **Category**: Una agrupación de Products por tipo de equipo.
 
 **Site section**: Un conjunto de contenido administrable del sitio: Hero, videos, contacto, clientes u orden de categorías.
+
+**Price list**: Lista privada de precios y embalajes por sector y familia, accesible solo mediante un enlace activo por cliente.
+
+**Price-list link**: Enlace con token único por cliente que habilita la lectura de la Price list, permite medir su actividad y puede revocarse individualmente.
+
+**Site metrics**: Eventos agregados de tráfico del sitio y actividad por Price-list link consultados desde el panel.

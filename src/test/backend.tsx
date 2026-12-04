@@ -8,6 +8,7 @@ export function testBackend(parts: Partial<Backend>): Backend {
     get: (_, key) => () => { throw new Error(`test Backend: ${name}.${String(key)} was not provided`) },
   })
   return {
+    auth: missing('auth'),
     catalog: missing('catalog'),
     writes: missing('writes'),
     siteSections: missing('siteSections'),

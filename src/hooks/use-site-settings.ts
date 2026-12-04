@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useBackend } from '@/hooks/use-backend';
 import { parseSiteSettings, type SiteSectionUpdate } from '@/lib/site-settings';
-import { queryKeys, SITE_SETTINGS_STALE_TIME_MS } from '@/lib/query-keys';
+import { queryKeys, SITE_SETTINGS_STALE_TIME_MS } from '@/lib/queries';
 import { useAdminWrite } from '@/hooks/use-admin-write';
 
 export type { SiteSectionUpdate } from '@/lib/site-settings';

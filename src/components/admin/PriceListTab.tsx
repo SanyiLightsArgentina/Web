@@ -8,10 +8,13 @@ import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { usePriceListAdmin, useSiteMetrics } from '@/hooks/use-price-list';
+import { useBackend } from '@/hooks/use-backend';
+import { usePriceListAdmin } from '@/hooks/use-price-list';
+import { useSiteMetrics } from '@/hooks/use-track';
 import { useToast } from '@/hooks/use-toast';
+import { whatsappUrl } from '@/lib/contact';
 import {
-  comparePriceLists, formatPrice, formatUpdatedOn, parsePrice, parsePriceListCsv, priceListToCsv, priceListUrl, searchPriceList, shareMessage,
+  PRICE_LIST_LIMITS, comparePriceLists, formatPrice, formatUpdatedOn, parsePrice, parsePriceListCsv, priceListToCsv, priceListUrl, searchPriceList, shareMessage,
   type CsvImport, type PriceListDiff, type PriceListDraft, type PriceListItem,
 } from '@/lib/price-list';
 
@@ -37,10 +40,11 @@ export function PriceListTab() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const load = (text: string, source: string) => {
+    if (publishing.current) return;
     const parsed = parsePriceListCsv(text);
     setPending({ ...parsed, source, diff: comparePriceLists(items, parsed.items) });
   };
-  const readFile = async (file?: File) => { if (file) load(await file.text(), file.name); };
+  const readFile = async (file?: File) => { if (file && !publishing.current) load(await file.text(), file.name); };
 
   // Pasting spreadsheet cells anywhere on the tab starts an upload.
   const loadRef = useRef(load);
@@ -60,9 +64,19 @@ export function PriceListTab() {
     setDragging(false);
     void readFile(event.dataTransfer.files[0]);
   };
+  const [isPublishing, setIsPublishing] = useState(false);
+  const publishing = useRef(false);
   const publish = async () => {
-    if (!pending || pending.errors.length) return;
-    try { await admin.replaceAll(pending.items); setPending(null); } catch { /* the admin write session shows the error */ }
+    if (!pending || pending.errors.length || publishing.current) return;
+    publishing.current = true;
+    setIsPublishing(true);
+    try {
+      await admin.replaceAll(pending.items);
+      setPending(null);
+    } catch { /* the admin write session shows the error */ } finally {
+      publishing.current = false;
+      setIsPublishing(false);
+    }
   };
   const updated = formatUpdatedOn(admin.settings.data?.updated_on ?? null);
 
@@ -83,14 +97,14 @@ export function PriceListTab() {
             onClick={() => download(`lista-precios-${new Date().toLocaleDateString('en-CA')}.csv`, priceListToCsv(items))}>
             <Download className="mr-2 h-4 w-4" />Descargar planilla
           </Button>
-          <Button type="button" onClick={() => fileInput.current?.click()}><Upload className="mr-2 h-4 w-4" />Subir lista nueva</Button>
+          <Button type="button" disabled={admin.isSaving || isPublishing} onClick={() => fileInput.current?.click()}><Upload className="mr-2 h-4 w-4" />Subir lista nueva</Button>
           <input ref={fileInput} type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" className="sr-only" tabIndex={-1} aria-label="Elegir planilla"
             onChange={event => { void readFile(event.target.files?.[0]); event.target.value = ''; }} />
         </div>
       </CardContent>
     </Card>
 
-    {pending && <UploadPreview pending={pending} onPublish={publish} onCancel={() => setPending(null)} busy={admin.isSaving} />}
+    {pending && <UploadPreview pending={pending} onPublish={publish} onCancel={() => setPending(null)} busy={admin.isSaving || isPublishing} />}
 
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
       <ItemsCard admin={admin} items={items} />
@@ -107,7 +121,7 @@ function UploadPreview({ pending, onPublish, onCancel, busy }: { pending: Pendin
     <CardContent role="alert" className="space-y-3 p-5">
       <p className="font-semibold">{pending.source}: hay que corregir {errors.length === 1 ? '1 fila' : `${errors.length} filas`}</p>
       <ul className="max-h-44 list-disc space-y-0.5 overflow-y-auto pl-5 text-sm text-destructive">{errors.slice(0, 20).map(error => <li key={error}>{error}</li>)}</ul>
-      <Button type="button" variant="outline" onClick={onCancel}>Cerrar</Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cerrar</Button>
     </CardContent>
   </Card>;
   return <Card className="border-primary/40 shadow-md">
@@ -225,44 +239,76 @@ function ItemsCard({ admin, items }: { admin: Admin; items: PriceListItem[] }) {
       {admin.items.isSuccess && items.length > 0 && !shown.length && <p className="px-6 py-10 text-center text-sm text-muted-foreground">Sin resultados.</p>}
       {shown.length > limit && <Button type="button" variant="ghost" className="mt-1 w-full" onClick={() => setLimit(value => value + PAGE * 3)}>Ver más ({shown.length - limit})</Button>}
     </CardContent>
-    <ItemEditor key={editing?.id ?? 'new'} item={editing} items={items} onClose={() => setEditing(null)} admin={admin} />
+    {editing && <ItemEditor key={editing.id ?? 'new'} item={editing} items={items} onClose={() => setEditing(null)} admin={admin} />}
   </Card>;
 }
 
-function ItemEditor({ item, items, onClose, admin }: { item: (PriceListDraft & { id?: number }) | null; items: PriceListItem[]; onClose: () => void; admin: Admin }) {
-  const [draft, setDraft] = useState(item ?? EMPTY);
-  const [priceText, setPriceText] = useState(item?.price == null ? '' : String(item.price).replace('.', ','));
+function ItemEditor({ item, items, onClose, admin }: { item: PriceListDraft & { id?: number }; items: PriceListItem[]; onClose: () => void; admin: Admin }) {
+  const { media: publication } = useBackend();
+  const { toast } = useToast();
+  const [media] = useState(() => publication.start());
+  const [draft, setDraft] = useState(item);
+  const [priceText, setPriceText] = useState(item.price == null ? '' : String(item.price).replace('.', ','));
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [uploads, setUploads] = useState(0);
+  const submitting = useRef(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const price = parsePrice(priceText);
   const set = (patch: Partial<PriceListDraft>) => setDraft(previous => ({ ...previous, ...patch }));
   const sectors = [...new Set(items.map(entry => entry.sector))];
   const families = [...new Set(items.filter(entry => entry.sector === draft.sector).map(entry => entry.family))];
-  const existing = item?.id;
+  const existing = item.id;
+  const isUploading = uploads > 0;
+  const busy = admin.isSaving || isUploading;
+
+  useEffect(() => () => { void media.discard(); }, [media]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (price === undefined) return;
+    if (price === undefined || busy || submitting.current) return;
+    submitting.current = true;
     const fields = { ...draft, price, sector: draft.sector.trim(), family: draft.family.trim(), name: draft.name.trim(), model: draft.model.trim() };
     try {
-      if (existing != null) await admin.saveItem({ ...fields, id: existing });
-      else await admin.addItem(fields);
+      await media.publish(item.image ? [item.image] : [], async () => {
+        if (existing != null) await admin.saveItem({ ...fields, id: existing });
+        else await admin.addItem(fields);
+        return fields.image ? [fields.image] : [];
+      });
       onClose();
-    } catch { /* reported */ }
+    } catch { /* reported */ } finally {
+      submitting.current = false;
+    }
   };
   const uploadPhoto = async (file: File | undefined) => {
     if (!file) return;
-    try { set({ image: await admin.uploadImage(file) }); } catch { /* reported */ }
+    setUploads(count => count + 1);
+    try {
+      set({ image: await media.upload(file, { kind: 'price-list-image' }) });
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'No se pudo subir la foto',
+        description: error instanceof Error ? error.message : 'Volvé a intentar.',
+      });
+    } finally {
+      setUploads(count => count - 1);
+    }
   };
   const remove = async () => {
-    if (existing == null) return;
-    try { await admin.deleteItem(existing); onClose(); } catch { /* reported */ }
+    if (existing == null || busy || submitting.current) return;
+    submitting.current = true;
+    try {
+      await admin.deleteItem({ id: existing, image: item.image });
+      onClose();
+    } catch { /* reported */ } finally {
+      submitting.current = false;
+    }
   };
 
   const field = 'h-10 border-border bg-background shadow-none';
   const preview = price == null ? 'Consultar' : `${formatPrice(price)}${draft.unit.trim() ? ` ${draft.unit.trim()}` : ''}`;
 
-  return <Dialog open={!!item} onOpenChange={open => { if (!open) onClose(); }}>
+  return <Dialog open onOpenChange={open => { if (!open && !submitting.current) onClose(); }}>
     <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
       <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
         <DialogHeader className="flex-row items-center gap-4 space-y-0 border-b px-6 py-5 text-left">
@@ -293,7 +339,7 @@ function ItemEditor({ item, items, onClose, admin }: { item: (PriceListDraft & {
                 </div>
               </EditorField>
               <EditorField label="Precio por">
-                <Input value={draft.unit} maxLength={60} placeholder="por unidad" onChange={event => set({ unit: event.target.value })} className={`${field} h-11`} />
+                <Input value={draft.unit} maxLength={PRICE_LIST_LIMITS.unit} placeholder="por unidad" onChange={event => set({ unit: event.target.value })} className={`${field} h-11`} />
               </EditorField>
             </div>
             <p className={`mt-2 text-xs ${price === undefined ? 'text-destructive' : 'text-muted-foreground'}`}>
@@ -302,17 +348,17 @@ function ItemEditor({ item, items, onClose, admin }: { item: (PriceListDraft & {
           </section>
 
           <section className="grid gap-3 sm:grid-cols-2">
-            <EditorField label="Nombre" className="sm:col-span-2"><Input required value={draft.name} maxLength={160} onChange={event => set({ name: event.target.value })} className={field} /></EditorField>
-            <EditorField label="Modelo"><Input value={draft.model} maxLength={80} onChange={event => set({ model: event.target.value })} className={field} /></EditorField>
-            <EditorField label="Embalaje"><Input value={draft.pack} maxLength={80} placeholder="Caja · 2 u." onChange={event => set({ pack: event.target.value })} className={field} /></EditorField>
-            <EditorField label="Sector"><Input required list="price-sectors" value={draft.sector} maxLength={60} onChange={event => set({ sector: event.target.value })} className={field} /></EditorField>
-            <EditorField label="Familia"><Input required list="price-families" value={draft.family} maxLength={60} onChange={event => set({ family: event.target.value })} className={field} /></EditorField>
+            <EditorField label="Nombre" className="sm:col-span-2"><Input required value={draft.name} maxLength={PRICE_LIST_LIMITS.name} onChange={event => set({ name: event.target.value })} className={field} /></EditorField>
+            <EditorField label="Modelo"><Input value={draft.model} maxLength={PRICE_LIST_LIMITS.model} onChange={event => set({ model: event.target.value })} className={field} /></EditorField>
+            <EditorField label="Embalaje"><Input value={draft.pack} maxLength={PRICE_LIST_LIMITS.pack} placeholder="Caja · 2 u." onChange={event => set({ pack: event.target.value })} className={field} /></EditorField>
+            <EditorField label="Sector"><Input required list="price-sectors" value={draft.sector} maxLength={PRICE_LIST_LIMITS.sector} onChange={event => set({ sector: event.target.value })} className={field} /></EditorField>
+            <EditorField label="Familia"><Input required list="price-families" value={draft.family} maxLength={PRICE_LIST_LIMITS.family} onChange={event => set({ family: event.target.value })} className={field} /></EditorField>
             <div className="grid gap-1.5 text-xs font-medium text-muted-foreground sm:col-span-2">Foto
               <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" className="h-10" disabled={admin.isSaving} onClick={() => photoInput.current?.click()}>
-                  <ImagePlus className="mr-2 h-4 w-4" />{draft.image ? 'Cambiar foto' : 'Subir foto'}
+                <Button type="button" variant="outline" className="h-10" disabled={busy} onClick={() => photoInput.current?.click()}>
+                  <ImagePlus className="mr-2 h-4 w-4" />{isUploading ? 'Subiendo…' : draft.image ? 'Cambiar foto' : 'Subir foto'}
                 </Button>
-                {draft.image && <Button type="button" variant="ghost" className="h-10 text-muted-foreground" onClick={() => set({ image: '' })}>Quitar</Button>}
+                {draft.image && <Button type="button" variant="ghost" className="h-10 text-muted-foreground" disabled={busy} onClick={() => set({ image: '' })}>Quitar</Button>}
                 <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-label="Elegir foto"
                   onChange={event => { void uploadPhoto(event.target.files?.[0]); event.target.value = ''; }} />
               </div>
@@ -323,13 +369,13 @@ function ItemEditor({ item, items, onClose, admin }: { item: (PriceListDraft & {
         <DialogFooter className="flex-row items-center gap-2 border-t bg-muted/40 px-6 py-4 sm:justify-between">
           {existing != null ? (confirmDelete
             ? <div className="flex items-center gap-2">
-                <Button type="button" variant="destructive" size="sm" disabled={admin.isSaving} onClick={() => { void remove(); }}>Sí, eliminar</Button>
+                <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => { void remove(); }}>Sí, eliminar</Button>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>No</Button>
               </div>
-            : <Button type="button" variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(true)}><Trash2 className="mr-1.5 h-4 w-4" />Eliminar</Button>) : <span />}
+            : <Button type="button" variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" disabled={busy} onClick={() => setConfirmDelete(true)}><Trash2 className="mr-1.5 h-4 w-4" />Eliminar</Button>) : <span />}
           <div className="ml-auto flex gap-2">
-            <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-            <Button type="submit" disabled={admin.isSaving || price === undefined}>{admin.isSaving ? 'Guardando…' : 'Guardar'}</Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancelar</Button>
+            <Button type="submit" disabled={busy || price === undefined}>{admin.isSaving ? 'Guardando…' : 'Guardar'}</Button>
           </div>
         </DialogFooter>
       </form>
@@ -363,11 +409,10 @@ function LinksCard({ admin }: { admin: Admin }) {
   const create = async (event: FormEvent) => {
     event.preventDefault();
     if (!label.trim()) return;
-    try {
-      const link = await admin.createLink(label);
-      setLabel('');
-      await copy(link.token);
-    } catch { /* reported */ }
+    const result = await admin.createLink(label);
+    if (!result.ok) return;
+    setLabel('');
+    await copy(result.value.token);
   };
 
   return <Card>
@@ -378,7 +423,7 @@ function LinksCard({ admin }: { admin: Admin }) {
     <CardContent className="space-y-3">
       <form onSubmit={create} className="flex gap-2">
         <Label htmlFor="link-label" className="sr-only">Nombre del cliente</Label>
-        <Input id="link-label" value={label} maxLength={120} onChange={event => setLabel(event.target.value)} placeholder="Nombre del cliente" />
+        <Input id="link-label" value={label} maxLength={PRICE_LIST_LIMITS.linkLabel} onChange={event => setLabel(event.target.value)} placeholder="Nombre del cliente" />
         <Button type="submit" disabled={!label.trim() || admin.isSaving} className="shrink-0"><Plus className="mr-1.5 h-4 w-4" />Crear</Button>
       </form>
       {admin.links.isError && <p role="alert" className="text-sm text-destructive">No se pudieron cargar los links.</p>}
@@ -397,7 +442,7 @@ function LinksCard({ admin }: { admin: Admin }) {
             </div>
             {active && <div className="flex">
               <Button type="button" variant="ghost" size="icon" className="h-8 w-8" asChild>
-                <a href={`https://wa.me/?text=${encodeURIComponent(shareMessage(urlOf(link.token)))}`} target="_blank" rel="noopener noreferrer" aria-label={`Enviar a ${link.label} por WhatsApp`} title="Enviar por WhatsApp"><WhatsAppIcon className="h-4 w-4 text-[#25D366]" /></a>
+                <a href={whatsappUrl('', shareMessage(urlOf(link.token)))} target="_blank" rel="noopener noreferrer" aria-label={`Enviar a ${link.label} por WhatsApp`} title="Enviar por WhatsApp"><WhatsAppIcon className="h-4 w-4 text-[#25D366]" /></a>
               </Button>
               <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={`Copiar link de ${link.label}`} title="Copiar link" onClick={() => { void copy(link.token); }}><Copy className="h-4 w-4" /></Button>
               <Button type="button" variant="ghost" size="icon" className="h-8 w-8" asChild>
@@ -407,7 +452,7 @@ function LinksCard({ admin }: { admin: Admin }) {
             {!active && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" disabled={admin.isSaving}
               aria-label={`Borrar link de ${link.label}`} title="Borrar" onClick={() => setRemoving({ id: link.id, label: link.label })}><Trash2 className="h-4 w-4" /></Button>}
             <Switch checked={active} disabled={admin.isSaving} aria-label={`Link de ${link.label} activo`} className="scale-90 data-[state=unchecked]:bg-muted-foreground/30"
-              onCheckedChange={checked => { void admin.setLinkRevoked(link.id, !checked).catch(() => {}); }} />
+              onCheckedChange={checked => { void admin.setLinkRevoked(link.id, !checked); }} />
           </li>;
         })}
       </ul>}
@@ -420,7 +465,7 @@ function LinksCard({ admin }: { admin: Admin }) {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => { if (removing) void admin.deleteLink(removing.id).catch(() => {}); }}>Borrar</AlertDialogAction>
+              onClick={() => { if (removing) void admin.deleteLink(removing.id); }}>Borrar</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

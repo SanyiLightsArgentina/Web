@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useBackend } from '@/hooks/use-backend'
-import { queryKeys, SUPABASE_GC_TIME_MS, SUPABASE_STALE_TIME_MS } from '@/lib/query-keys'
+import { queryKeys, SUPABASE_GC_TIME_MS, SUPABASE_STALE_TIME_MS } from '@/lib/queries'
 import { useSiteSettings } from '@/hooks/use-site-settings'
 import { joinCatalog, orderCategories, type CatalogProduct, type Category } from '@/lib/catalog'
 

@@ -1,9 +1,12 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BackendProvider } from '@/hooks/use-backend'
 import { QuoteListProvider } from '@/hooks/use-quote-list'
 import type { CatalogProduct } from '@/lib/catalog'
+import { testBackend } from '@/test/backend'
 import Products from './Products'
 import ProductDetail from './ProductDetail'
 
@@ -18,13 +21,14 @@ function LocationProbe() {
   return <><output data-testid="location">{location.pathname + location.search}</output><button onClick={() => navigate(-1)}>Browser Back</button></>
 }
 function app(entry: string) {
-  return <MemoryRouter initialEntries={[entry]}><QuoteListProvider>
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return <BackendProvider backend={testBackend({})}><QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[entry]}><QuoteListProvider>
     <LocationProbe />
     <Routes>
       <Route path="/productos" element={<Products />} />
       <Route path="/producto/:model" element={<ProductDetail />} />
     </Routes>
-  </QuoteListProvider></MemoryRouter>
+  </QuoteListProvider></MemoryRouter></QueryClientProvider></BackendProvider>
 }
 
 beforeEach(() => {

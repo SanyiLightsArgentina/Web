@@ -12,10 +12,11 @@ import { applyCatalogQuery } from '@/lib/catalog-query';
 import { presentProduct } from '@/lib/product-presentation';
 import { productDownloads } from '@/lib/product-downloads';
 import { consoleProfiles } from '@/lib/support-resources';
-import { openWhatsApp } from '@/lib/contact';
+import { useWhatsAppContact } from '@/hooks/use-contact';
 
 export default function Support() {
   useSEO({ title: 'Soporte y centro de descargas', description: 'Descargá manuales, documentación técnica y perfiles para consolas de iluminación Sanyi Lights.' });
+  const { openWhatsApp } = useWhatsAppContact();
   const { products, categories, isLoaded, error, refetch } = useCatalog();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');

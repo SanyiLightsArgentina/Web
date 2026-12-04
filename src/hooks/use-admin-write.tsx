@@ -1,12 +1,16 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useToast } from '@/hooks/use-toast'
-import { invalidateAfterWrite, type WriteKind } from '@/lib/query-invalidation'
+import { invalidateAfterWrite, type WriteKind } from '@/lib/queries'
+
+export type WriteResult<T> = { ok: true; value: T } | { ok: false }
 
 export interface AdminWriteSession {
   isSaving: boolean
   lastSaved: Date | null
   run<T>(kind: WriteKind, success: string, action: () => Promise<T>): Promise<T>
+  /** Serialized, non-throwing write for UI callers: ignores double-submits and reports failures via toast. */
+  tryRun<T>(kind: WriteKind, success: string, action: () => Promise<T>): Promise<WriteResult<T>>
 }
 
 function messageOf(error: unknown): string {
@@ -19,6 +23,7 @@ function useAdminWriteSession(): AdminWriteSession {
   // A counter, not a boolean: overlapping writes must not clear the flag early.
   const [pending, setPending] = useState(0)
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
+  const locked = useRef(false)
 
   const run = async <T,>(kind: WriteKind, success: string, action: () => Promise<T>): Promise<T> => {
     setPending(count => count + 1)
@@ -40,7 +45,20 @@ function useAdminWriteSession(): AdminWriteSession {
     }
   }
 
-  return { isSaving: pending > 0, lastSaved, run }
+  const tryRun = async <T,>(kind: WriteKind, success: string, action: () => Promise<T>): Promise<WriteResult<T>> => {
+    if (locked.current) return { ok: false }
+    locked.current = true
+    try {
+      const value = await run(kind, success, action)
+      return { ok: true, value }
+    } catch {
+      return { ok: false }
+    } finally {
+      locked.current = false
+    }
+  }
+
+  return { isSaving: pending > 0, lastSaved, run, tryRun }
 }
 
 const AdminWriteContext = createContext<AdminWriteSession | null>(null)

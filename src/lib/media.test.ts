@@ -38,6 +38,11 @@ describe('media paths', () => {
       .toBe('site/hero/id5.webm')
     expect(mediaDestination({ kind: 'client-logo', clientId: 'client 1' }, image, 'id6').path)
       .toBe('clients/client_1/id6.png')
+    expect(mediaDestination({ kind: 'price-list-image' }, image, 'id7')).toEqual({
+      bucket: 'product-images',
+      path: 'price-list/id7.webp',
+      cacheControl: '31536000',
+    })
   })
 
   it('maps mp4 names to the right content type', () => {
@@ -94,6 +99,7 @@ describe('managed media namespaces', () => {
     expect(isManagedMediaObject({ bucket: 'product-content', path: 'products/A/content/documents/x.pdf' })).toBe(true)
     expect(isManagedMediaObject({ bucket: 'product-videos', path: 'site/hero/x.mp4' })).toBe(true)
     expect(isManagedMediaObject({ bucket: 'product-images', path: 'clients/1/x.png' })).toBe(true)
+    expect(isManagedMediaObject({ bucket: 'product-images', path: 'price-list/abc.webp' })).toBe(true)
     expect(isManagedMediaObject({ bucket: 'product-images', path: 'site/hero/x.mp4' })).toBe(false)
     expect(isManagedMediaObject({ bucket: 'product-videos', path: 'manual/intro.mp4' })).toBe(false)
     expect(isManagedMediaObject({ bucket: 'other', path: 'products/A/x.png' })).toBe(false)

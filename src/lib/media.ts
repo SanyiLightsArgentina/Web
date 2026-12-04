@@ -17,6 +17,7 @@ export type MediaTarget =
   | { kind: 'product-video'; model: string }
   | { kind: 'site-video'; section: 'hero' | 'videos' }
   | { kind: 'client-logo'; clientId: string }
+  | { kind: 'price-list-image' }
 
 export interface MediaDestination {
   bucket: string
@@ -61,7 +62,7 @@ export function validateMedia(target: MediaTarget, file: File): string | null {
     if (file.size > MAX_CLIENT_LOGO_BYTES) return 'Usá una imagen de hasta 10 MB.'
     return null
   }
-  if (target.kind === 'product-image') {
+  if (target.kind === 'product-image' || target.kind === 'price-list-image') {
     return isStaticImage(file) ? null : STATIC_IMAGE_REQUIRED
   }
   if (target.kind === 'product-video' || target.kind === 'site-video') {
@@ -109,6 +110,12 @@ export function mediaDestination(
         path: `clients/${sanitizePathSegment(target.clientId)}/${id}.${logoExtension(file)}`,
         cacheControl: '3600',
       }
+    case 'price-list-image':
+      return {
+        bucket: PRODUCT_IMAGE_BUCKET,
+        path: `price-list/${id}.webp`,
+        cacheControl: '31536000',
+      }
   }
 }
 
@@ -120,7 +127,8 @@ export function mediaDestination(
 export function isManagedMediaObject({ bucket, path }: MediaObject): boolean {
   if (path.startsWith('products/')) return ['product-images', 'product-content', 'product-videos'].includes(bucket)
   if (path.startsWith('site/')) return bucket === 'product-videos'
-  if (path.startsWith('clients/')) return bucket === 'product-images'
+  if (path.startsWith('clients/')) return bucket === PRODUCT_IMAGE_BUCKET
+  if (path.startsWith('price-list/')) return bucket === PRODUCT_IMAGE_BUCKET
   return false
 }
 
@@ -179,7 +187,7 @@ export function createMediaUploadSession(
   return async (file: File, target: MediaTarget): Promise<string> => {
     const problem = validateMedia(target, file)
     if (problem) throw new Error(problem)
-    const identity = 'model' in target ? target.model : 'section' in target ? target.section : target.clientId
+    const identity = 'model' in target ? target.model : 'section' in target ? target.section : 'clientId' in target ? target.clientId : 'price-list'
     const key = `${target.kind}:${identity}`
     let targets = files.get(file)
     if (!targets) { targets = new Map(); files.set(file, targets) }
@@ -200,6 +208,12 @@ export function createMediaUploadSession(
       return url
     }
     const run = async () => {
+      if (target.kind === 'price-list-image') {
+        const existing = completed.get(destination.path)
+        if (existing) return existing
+        const resized = await resize(file, 'card')
+        return put(destination.path, new File([resized], 'card.webp', { type: 'image/webp' }))
+      }
       if (target.kind !== 'product-image') return put(destination.path, file)
       // Variants upload together, so detail can finish while another failed:
       // only skip the work once every variant is stored.

@@ -4,7 +4,7 @@ import {
 } from './media'
 
 /**
- * Lifetime of uploaded media for any owner (a Product, a Site section).
+ * Lifetime of uploaded media for any owner (a Product, a Site section, a Price list).
  * Uploads are staged until a write publishes them; whatever the write stops
  * referencing, and whatever was uploaded but never published, is retired once
  * nothing else in the catalog references it.
@@ -72,21 +72,42 @@ export function createMediaPublication(
   return {
     start() {
       const staged = new Map<string, MediaObject>()
-      const upload = createMediaUploadSession(store, resize, object => staged.set(mediaObjectKey(object), object))
+      const rawUpload = createMediaUploadSession(store, resize, object => staged.set(mediaObjectKey(object), object))
+      const inFlight = new Set<Promise<unknown>>()
       let ambiguousWrite = false
+
+      const track = <T,>(work: Promise<T>): Promise<T> => {
+        inFlight.add(work)
+        const settled = work.finally(() => { inFlight.delete(work) })
+        // Prevent unhandled rejection on the cleanup tracker; callers await `work`.
+        settled.catch(() => undefined)
+        return work
+      }
+
       return {
-        upload,
-        async publish(previousUrls, write) {
-          let after: readonly string[]
-          try {
-            after = await write()
-          } catch (error) {
-            ambiguousWrite = true
-            throw error
-          }
-          await finish(previousUrls, after, staged, ambiguousWrite)
+        upload(file, target) {
+          return track(rawUpload(file, target))
         },
-        discard: () => finish([], [], staged, ambiguousWrite),
+        publish(previousUrls, write) {
+          return track((async () => {
+            let after: readonly string[]
+            try {
+              after = await write()
+            } catch (error) {
+              ambiguousWrite = true
+              throw error
+            }
+            await finish(previousUrls, after, staged, ambiguousWrite)
+          })())
+        },
+        async discard() {
+          // Wait for any in-flight uploads (including resizing) and publish to settle
+          // so we neither delete a file about to be committed nor miss a late upload.
+          while (inFlight.size > 0) {
+            await Promise.allSettled(Array.from(inFlight))
+          }
+          await finish([], [], staged, ambiguousWrite)
+        },
       }
     },
     async remove(previousUrls, write) {

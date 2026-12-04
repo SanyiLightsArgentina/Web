@@ -1,7 +1,9 @@
 import { useCallback, useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 import { useBackend } from '@/hooks/use-backend'
 import { useQuoteList } from '@/hooks/use-quote-list'
+import { queryKeys } from '@/lib/queries'
 import { channelFor, normalizeSearch, pageFor, startsVisit, type EventSource, type SiteEvent } from '@/lib/site-metrics'
 
 /** Records a site event without waiting for it; tracking never blocks or breaks a page. */
@@ -49,4 +51,10 @@ export function useTrackPageViews(): void {
     track({ kind: 'page_view', page, channel })
     // Only a change of page counts, not a change of filters on the same page.
   }, [pathname, track])
+}
+
+/** Admin metrics report for the given day window. */
+export function useSiteMetrics(days: number) {
+  const metrics = useBackend().metrics
+  return useQuery({ queryKey: queryKeys.siteMetrics(days), queryFn: () => metrics.load(days), staleTime: 60_000 })
 }

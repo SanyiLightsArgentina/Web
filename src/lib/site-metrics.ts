@@ -1,7 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /** Where an event happened: the public site or a client's price list. */
-export type EventSource = 'site' | 'price_list'
+export const SITE_EVENT_SOURCES = ['site', 'price_list'] as const
+export type EventSource = typeof SITE_EVENT_SOURCES[number]
+
+/** Event kinds accepted by track_site_event (price_list_view is recorded by get_price_list). */
+export const TRACKED_EVENT_KINDS = ['page_view', 'product_view', 'price_item_view', 'search', 'whatsapp_click', 'quote_add'] as const
+export const SITE_EVENT_KINDS = [...TRACKED_EVENT_KINDS, 'price_list_view'] as const
 
 /** What the public site records. Price-list opens are recorded by get_price_list itself. */
 export type SiteEvent = { source?: EventSource } & (
@@ -16,10 +21,12 @@ export type SiteEvent = { source?: EventSource } & (
 interface Ranked { label: string; views: number }
 
 /** The site's sections, as the panel groups them. Product pages count as one section. */
-export type SitePage = 'home' | 'catalog' | 'product' | 'about' | 'videos' | 'support' | 'price_list' | 'other'
+export const SITE_PAGES = ['home', 'catalog', 'product', 'about', 'videos', 'support', 'price_list', 'other'] as const
+export type SitePage = typeof SITE_PAGES[number]
 
 /** Where a visit came from, recorded on its first page only. */
-export type Channel = 'direct' | 'google' | 'search' | 'instagram' | 'facebook' | 'whatsapp' | 'youtube' | 'price_list' | 'other'
+export const CHANNELS = ['direct', 'google', 'search', 'instagram', 'facebook', 'whatsapp', 'youtube', 'price_list', 'other'] as const
+export type Channel = typeof CHANNELS[number]
 
 const PAGES: [RegExp, SitePage][] = [
   [/^\/$/, 'home'],
@@ -40,7 +47,7 @@ export function pageFor(pathname: string): SitePage | null {
   return PAGES.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'other'
 }
 
-const CHANNELS: [RegExp, Channel][] = [
+const CHANNEL_PATTERNS: [RegExp, Channel][] = [
   [/(^|\.)google\./, 'google'],
   [/(^|\.)(bing\.com|duckduckgo\.com|yahoo\.|ecosia\.org)/, 'search'],
   [/(^|\.)(instagram\.com|l\.instagram\.com)$/, 'instagram'],
@@ -69,7 +76,7 @@ export function channelFor({ pathname, search, referrer, origin }: { pathname: s
   } catch {
     return 'direct'
   }
-  return CHANNELS.find(([pattern]) => pattern.test(host))?.[1] ?? 'other'
+  return CHANNEL_PATTERNS.find(([pattern]) => pattern.test(host))?.[1] ?? 'other'
 }
 
 export interface SiteMetrics {
@@ -162,12 +169,26 @@ export function startsVisit(): boolean {
   }, false)
 }
 
-const MAX_QUERY_LENGTH = 80
+export const MAX_QUERY_LENGTH = 80
+
+/** Derived totals and merged search ranking shown on the admin metrics board. */
+export function summarizeMetrics(data: SiteMetrics) {
+  const toSite = data.links.reduce((sum, link) => sum + link.product_views, 0)
+  const visits = data.channels.reduce((sum, row) => sum + row.visits, 0)
+  const empty = new Set(data.empty_searches.map(row => row.query))
+  const seen = new Set(data.top_searches.map(row => row.query))
+  const searched = [
+    ...data.top_searches.map(row => ({ label: row.query, value: row.count, alert: row.results === 0 || empty.has(row.query) })),
+    ...data.empty_searches.filter(row => !seen.has(row.query)).map(row => ({ label: row.query, value: row.count, alert: true })),
+  ].sort((a, b) => b.value - a.value).slice(0, 8)
+  return { toSite, visits, searched }
+}
 
 /** The search worth recording: trimmed, lowercase, at least two characters; otherwise null. */
 export function normalizeSearch(query: string): string | null {
-  const text = query.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, MAX_QUERY_LENGTH)
-  return text.length >= 2 ? text : null
+  const chars = Array.from(query.trim().toLowerCase().replace(/\s+/g, ' '))
+  const text = chars.slice(0, MAX_QUERY_LENGTH).join('')
+  return chars.length >= 2 ? text : null
 }
 
 export function createSupabaseSiteMetrics(client: SupabaseClient): SiteMetricsStore {

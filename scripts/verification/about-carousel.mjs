@@ -1,7 +1,6 @@
 // Run: ego-browser nodejs < scripts/verification/about-carousel.mjs
 const task = await taskSpace('Sanyi about carousel verification');
 const page = task.page('p1');
-const titles = ['Iluminación Profesional', 'Tecnología Avanzada', 'Solicita Asesoramiento', 'Distribuidor Oficial'];
 
 await page.cdp('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false });
 await page.goto('http://127.0.0.1:8080/about');

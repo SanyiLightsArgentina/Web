@@ -1,7 +1,29 @@
-import type { QueryClient } from '@tanstack/react-query'
-import { queryKeys } from '@/lib/query-keys'
+import { QueryClient } from '@tanstack/react-query'
 
-/** Which reads each admin write makes stale. Kept next to the keys it names. */
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+    },
+  },
+})
+
+export const queryKeys = {
+  products: ['products'] as const,
+  categories: ['categories'] as const,
+  siteSettings: ['site-settings'] as const,
+  priceList: (token: string) => ['price-list', token] as const,
+  priceListItems: ['price-list-items'] as const,
+  priceListSettings: ['price-list-settings'] as const,
+  priceListLinks: ['price-list-links'] as const,
+  siteMetrics: (days: number) => ['site-metrics', days] as const,
+}
+
+export const SUPABASE_STALE_TIME_MS = 5 * 60 * 1000
+export const SUPABASE_GC_TIME_MS = 30 * 60 * 1000
+export const SITE_SETTINGS_STALE_TIME_MS = 60 * 1000
+
+/** Which reads each admin write makes stale. */
 export type WriteKind = 'product' | 'category' | 'category-order' | 'site-section' | 'price-list' | 'price-link'
 
 const dependents: Record<WriteKind, readonly (readonly string[])[]> = {

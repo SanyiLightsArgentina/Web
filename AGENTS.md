@@ -1,4 +1,4 @@
-- Catalog, Product media, admin, and Site section changes → [README task map](README.md#mapa-de-tareas) for entry points and verification.
+- Catalog, Product media, admin, Site section, Price list, and Site metrics changes → [README task map](README.md#mapa-de-tareas) for entry points and verification.
 - Run `npm run check` before opening a PR.
 - Seeing admin or price-list UI in a browser → `npm run dev:mock` ([README](README.md#probar-sin-tocar-producción)).
 - Changing `scripts/*.sql` → add a check to `scripts/sql-test/` and run `npm run test:sql`.

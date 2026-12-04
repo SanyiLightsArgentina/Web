@@ -10,12 +10,13 @@ import { useCatalog } from '@/hooks/use-catalog';
 import { findProductByModel } from '@/lib/catalog';
 import logo from '@/assets/logo.png';
 import { useQuoteList } from '@/hooks/use-quote-list';
-import { openWhatsAppForModels } from '@/lib/contact';
+import { useWhatsAppContact } from '@/hooks/use-contact';
 
 export const Navigation = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isQuoteOpen, setIsQuoteOpen] = useState(false);
   const { items, remove, clear } = useQuoteList();
+  const { openWhatsAppForModels } = useWhatsAppContact();
   const { products } = useCatalog();
   const scrollToContact = (event: MouseEvent) => {
     event.preventDefault();

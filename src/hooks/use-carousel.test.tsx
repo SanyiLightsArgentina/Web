@@ -20,10 +20,10 @@ describe('useCarousel', () => {
   it('autoplays at the configured interval and cleans up', () => {
     vi.useFakeTimers()
     const { result, unmount } = renderHook(() => useCarousel(3, 5_000))
-    act(() => vi.advanceTimersByTime(5_000))
+    act(() => { vi.advanceTimersByTime(5_000) })
     expect(result.current.index).toBe(1)
     act(() => result.current.goTo(2))
-    act(() => vi.advanceTimersByTime(5_000))
+    act(() => { vi.advanceTimersByTime(5_000) })
     expect(result.current.index).toBe(0)
     unmount()
     expect(vi.getTimerCount()).toBe(0)

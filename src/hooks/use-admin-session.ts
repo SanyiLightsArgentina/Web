@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react'
-import {
-  authenticateUser,
-  getSessionAdmin,
-  observeAdminSession,
-  signOutAdmin,
-  type AdminUser,
-} from '@/lib/auth'
+import { useBackend } from '@/hooks/use-backend'
+import type { AdminUser } from '@/lib/auth'
 
 export type AdminSessionStatus = 'loading' | 'signed-out' | 'signed-in'
 
@@ -22,13 +17,14 @@ export interface AdminSession {
  * admin page only reads `status` and renders one of two screens.
  */
 export function useAdminSession(): AdminSession {
+  const auth = useBackend().auth
   const [status, setStatus] = useState<AdminSessionStatus>('loading')
   const [user, setUser] = useState<AdminUser | null>(null)
   const [isLoggingIn, setIsLoggingIn] = useState(false)
 
   useEffect(() => {
     let active = true
-    getSessionAdmin()
+    auth.getSession()
       .then(admin => {
         if (!active) return
         setUser(admin)
@@ -38,7 +34,7 @@ export function useAdminSession(): AdminSession {
         if (active) setStatus('signed-out')
       })
 
-    const unsubscribe = observeAdminSession(admin => {
+    const unsubscribe = auth.observe(admin => {
       setUser(admin)
       setStatus(admin ? 'signed-in' : 'signed-out')
     })
@@ -47,12 +43,12 @@ export function useAdminSession(): AdminSession {
       active = false
       unsubscribe()
     }
-  }, [])
+  }, [auth])
 
   const login = async (username: string, password: string) => {
     setIsLoggingIn(true)
     try {
-      const admin = await authenticateUser(username, password)
+      const admin = await auth.authenticate(username, password)
       setUser(admin)
       setStatus('signed-in')
     } finally {
@@ -61,7 +57,7 @@ export function useAdminSession(): AdminSession {
   }
 
   const logout = async () => {
-    await signOutAdmin()
+    await auth.signOut()
     setUser(null)
     setStatus('signed-out')
   }

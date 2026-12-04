@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { createSupabaseAdminAuth, type AdminAuthStore } from './auth'
 import { createSupabaseCatalogStore, type CatalogReadStore } from './catalog-store'
 import { createSupabaseCatalogWrites, type CatalogWriteStore } from './catalog-writes'
 import { createSupabaseMediaStore } from './media'
@@ -15,6 +16,7 @@ import type { SiteSectionUpdate } from './site-settings'
  * provide in-memory adapters for the parts they exercise.
  */
 export interface Backend {
+  auth: AdminAuthStore
   catalog: CatalogReadStore
   writes: CatalogWriteStore
   siteSections: { save(update: SiteSectionUpdate): Promise<SiteSectionUpdate> }
@@ -25,19 +27,28 @@ export interface Backend {
 
 export function createSupabaseBackend(client: SupabaseClient, storageOrigin: string): Backend {
   const catalog = createSupabaseCatalogStore(client)
+  const priceList = createSupabasePriceListStore(client)
+  const readReferencedMediaUrls = async () => {
+    const [catalogUrls, priceListUrls] = await Promise.all([
+      catalog.loadReferencedMediaUrls(),
+      priceList.loadItemImages(),
+    ])
+    return [...catalogUrls, ...priceListUrls]
+  }
   return {
+    auth: createSupabaseAdminAuth(client),
     catalog,
     writes: createSupabaseCatalogWrites(client),
     siteSections: createSiteSectionStore(client),
-    media: createMediaPublication(createSupabaseMediaStore(client), storageOrigin, catalog.loadReferencedMediaUrls),
-    priceList: createSupabasePriceListStore(client),
+    media: createMediaPublication(createSupabaseMediaStore(client), storageOrigin, readReferencedMediaUrls),
+    priceList,
     metrics: createSupabaseSiteMetrics(client),
   }
 }
 
 let supabaseBackend: Backend | undefined
 
-/** The production Backend: Supabase for data, Storage and references. Created on first use. */
+/** The production Backend: Supabase for data, Storage, auth and references. Created on first use. */
 export function getSupabaseBackend(): Backend {
   supabaseBackend ??= createSupabaseBackend(supabase, new URL(import.meta.env.VITE_PUBLIC_SUPABASE_URL).origin)
   return supabaseBackend

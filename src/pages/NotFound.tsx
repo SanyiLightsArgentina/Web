@@ -3,11 +3,12 @@ import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Home, Search, Lightbulb, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
-import { openWhatsApp } from '@/lib/contact';
+import { useWhatsAppContact } from '@/hooks/use-contact';
 import { useSEO } from "@/hooks/useSEO";
 
 const NotFound = () => {
   const location = useLocation();
+  const { openWhatsApp } = useWhatsAppContact();
 
   useSEO({
     title: "Página no encontrada",

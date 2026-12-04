@@ -1,5 +1,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { PRODUCT_IMAGE_BUCKET, resizeProductImage } from './product-images'
+
+/** Limits mirrored by scripts/price-list-and-metrics.sql. */
+export const PRICE_LIST_LIMITS = {
+  maxItems: 2000,
+  sector: 60,
+  family: 60,
+  name: 160,
+  model: 80,
+  unit: 60,
+  pack: 80,
+  linkLabel: 120,
+} as const
 
 /** One line of the price list. A null price is shown as "Consultar". */
 export interface PriceListItem {
@@ -184,7 +195,19 @@ export function parsePriceListCsv(text: string): CsvImport {
   const missing = (['sector', 'familia', 'nombre', 'precio'] as const).filter(name => column[name] < 0)
   if (missing.length) return { items: [], errors: [`Faltan columnas: ${missing.join(', ')}.`] }
   const items: PriceListDraft[] = []
-  rows.slice(1).forEach((cells, index) => {
+  const dataRows = rows.slice(1)
+  if (dataRows.length > PRICE_LIST_LIMITS.maxItems) {
+    errors.push(`La lista no puede tener más de ${PRICE_LIST_LIMITS.maxItems} equipos.`)
+  }
+  const lengthRules: readonly [keyof Pick<PriceListDraft, 'sector' | 'family' | 'name' | 'model' | 'unit' | 'pack'>, string, number][] = [
+    ['sector', 'sector', PRICE_LIST_LIMITS.sector],
+    ['family', 'familia', PRICE_LIST_LIMITS.family],
+    ['name', 'nombre', PRICE_LIST_LIMITS.name],
+    ['model', 'modelo', PRICE_LIST_LIMITS.model],
+    ['unit', 'unidad', PRICE_LIST_LIMITS.unit],
+    ['pack', 'embalaje', PRICE_LIST_LIMITS.pack],
+  ]
+  dataRows.forEach((cells, index) => {
     const line = index + 2
     const get = (name: typeof CSV_COLUMNS[number]) => (column[name] >= 0 ? cells[column[name]] ?? '' : '').trim()
     const price = parsePrice(get('precio'))
@@ -195,6 +218,9 @@ export function parsePriceListCsv(text: string): CsvImport {
       is_new: /^(si|sí|s|1|x|true|nuevo)$/i.test(get('nuevo')), image,
     }
     if (!draft.sector || !draft.family || !draft.name) errors.push(`Fila ${line}: sector, familia y nombre son obligatorios.`)
+    for (const [field, label, max] of lengthRules) {
+      if (Array.from(draft[field]).length > max) errors.push(`Fila ${line}: ${label} supera los ${max} caracteres.`)
+    }
     if (price === undefined) errors.push(`Fila ${line}: el precio "${get('precio')}" no es un número.`)
     if (image && !/^(https:\/\/|\/)/.test(image)) errors.push(`Fila ${line}: la imagen debe ser una URL https o una ruta del sitio.`)
     items.push(draft)
@@ -258,8 +284,7 @@ export interface PriceListStore {
   createLink(label: string): Promise<PriceListLink>
   setLinkRevoked(id: string, revoked: boolean): Promise<void>
   deleteLink(id: string): Promise<void>
-  /** Stores an item photo in Supabase Storage and returns its public URL. */
-  uploadImage(file: File): Promise<string>
+  loadItemImages(): Promise<string[]>
 }
 
 function fail(message: string): never {
@@ -268,7 +293,7 @@ function fail(message: string): never {
 
 const ITEM_COLUMNS = 'id, sector, family, name, model, price, unit, pack, is_new, image'
 
-export function createSupabasePriceListStore(client: SupabaseClient): PriceListStore {
+export function createSupabasePriceListStore(client: SupabaseClient) {
   return {
     async loadByToken(token, session) {
       const { data, error } = await client.rpc('get_price_list', { p_token: token, p_session: session })
@@ -334,13 +359,30 @@ export function createSupabasePriceListStore(client: SupabaseClient): PriceListS
       if (error) fail('No se pudo borrar el enlace')
     },
 
-    async uploadImage(file) {
-      // Price-list photos live outside the catalog's managed folders, so catalog cleanup never removes them.
-      const image = await resizeProductImage(file, 'card')
-      const path = `price-list/${crypto.randomUUID()}.webp`
-      const { error } = await client.storage.from(PRODUCT_IMAGE_BUCKET).upload(path, image, { cacheControl: '31536000', contentType: 'image/webp', upsert: false })
-      if (error) fail('No se pudo subir la foto')
-      return client.storage.from(PRODUCT_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl
+    /** Every image URL referenced by price-list items, paged for safe media retirement. */
+    async loadItemImages(): Promise<string[]> {
+      const PAGE_SIZE = 1000
+      const urls: string[] = []
+      let total: number | null = null
+      let loaded = 0
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, count, error } = await client
+          .from('price_list_items')
+          .select('image', { count: 'exact' })
+          .order('id', { ascending: true })
+          .range(from, from + PAGE_SIZE - 1)
+        if (error || !data || count == null) {
+          fail('No se pudieron verificar los archivos en uso')
+        }
+        total ??= count
+        for (const row of data) {
+          if (row.image) urls.push(row.image)
+        }
+        loaded += data.length
+        if (loaded >= total || data.length === 0) break
+      }
+      if (loaded !== total) fail('No se pudieron verificar los archivos en uso')
+      return urls
     },
-  }
+  } satisfies PriceListStore & { loadItemImages(): Promise<string[]> }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { QueryClient } from '@tanstack/react-query'
-import { invalidateAfterWrite } from './query-invalidation'
+import { invalidateAfterWrite } from './queries'
 
 function fakeClient() {
   return { invalidateQueries: vi.fn(async () => undefined) } as unknown as QueryClient
@@ -26,5 +26,16 @@ describe('invalidateAfterWrite', () => {
       await invalidateAfterWrite(client, kind)
       expect(client.invalidateQueries).toHaveBeenCalledExactlyOnceWith({ queryKey: ['site-settings'] })
     }
+  })
+
+  it('refreshes price-list items and settings on a price-list write, and links on a price-link write', async () => {
+    const listClient = fakeClient()
+    await invalidateAfterWrite(listClient, 'price-list')
+    expect(listClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['price-list-items'] })
+    expect(listClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['price-list-settings'] })
+
+    const linkClient = fakeClient()
+    await invalidateAfterWrite(linkClient, 'price-link')
+    expect(linkClient.invalidateQueries).toHaveBeenCalledExactlyOnceWith({ queryKey: ['price-list-links'] })
   })
 })
