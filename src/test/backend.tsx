@@ -12,6 +12,8 @@ export function testBackend(parts: Partial<Backend>): Backend {
     writes: missing('writes'),
     siteSections: missing('siteSections'),
     media: missing('media'),
+    priceList: missing('priceList'),
+    metrics: { track: async () => {}, load: async () => { throw new Error('test Backend: metrics.load was not provided') } },
     ...parts,
   } as Backend
 }

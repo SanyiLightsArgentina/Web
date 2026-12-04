@@ -12,6 +12,7 @@ import { openWhatsApp } from "./lib/contact";
 import { QuoteListProvider } from "@/hooks/use-quote-list";
 import { BackendProvider } from "@/hooks/use-backend";
 import { getSupabaseBackend } from "@/lib/backend";
+import { useTrackPageViews } from "@/hooks/use-track";
 
 // Lazy load pages to reduce initial bundle and improve TTI
 const Products = lazy(() => import("./pages/Products"));
@@ -21,6 +22,7 @@ const About = lazy(() => import("./pages/About"));
 const Videos = lazy(() => import("./pages/Videos"));
 const Support = lazy(() => import("./pages/Support"));
 const Admin = lazy(() => import("./pages/Admin"));
+const PriceList = lazy(() => import("./pages/PriceList"));
 
 function PageLoader() {
   return (
@@ -34,9 +36,11 @@ function PageLoader() {
 const WhatsAppButton = () => {
   const location = useLocation();
   const isAdminPage = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
-  
-  if (isAdminPage) {
-    return null; // No mostrar el botón en la página de admin
+  // La lista de precios tiene su propio botón de WhatsApp, que registra el sector de origen.
+  const isPriceList = location.pathname.startsWith('/lista/');
+
+  if (isAdminPage || isPriceList) {
+    return null;
   }
   
   return (
@@ -53,6 +57,11 @@ const WhatsAppButton = () => {
   );
 };
 
+function PageViews() {
+  useTrackPageViews();
+  return null;
+}
+
 function App() {
   return (
     <BackendProvider backend={getSupabaseBackend()}>
@@ -60,6 +69,7 @@ function App() {
       <TooltipProvider>
         <Toaster />
         <BrowserRouter>
+          <PageViews />
           <QuoteListProvider>
           <Suspense fallback={<PageLoader />}>
             <Routes>
@@ -72,6 +82,7 @@ function App() {
               <Route path="/soporte" element={<Support />} />
               <Route path="/download-center" element={<Navigate to="/soporte" replace />} />
               <Route path="/admin" element={<Admin />} />
+              <Route path="/lista/:token" element={<PriceList />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

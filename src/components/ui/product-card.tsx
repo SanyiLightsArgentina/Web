@@ -3,13 +3,13 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Eye } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { useQuoteList } from "@/hooks/use-quote-list";
+import { useQuoteToggle } from "@/hooks/use-track";
 import type { ProductPresentation } from "@/lib/product-presentation";
 import { productNavigation } from '@/lib/catalog-location';
 
 export const ProductCard = ({ product, onNavigate }: { product: ProductPresentation; onNavigate?: () => void }) => {
   const location = useLocation();
-  const { has, toggle } = useQuoteList();
+  const { has, toggle } = useQuoteToggle();
 
   return (
     <Link
@@ -59,7 +59,7 @@ export const ProductCard = ({ product, onNavigate }: { product: ProductPresentat
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    toggle(product.model);
+                    toggle(product);
                   }}
                 >
                   {has(product.model) ? "Quitar de Cotización" : "Agregar a Cotización"}
@@ -81,7 +81,7 @@ export const ProductCard = ({ product, onNavigate }: { product: ProductPresentat
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    toggle(product.model);
+                    toggle(product);
                   }}
                 >
                   {has(product.model) ? "Quitar" : "Cotizar"}

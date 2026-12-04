@@ -1,0 +1,342 @@
+-- Private price list and site metrics. Safe to re-run.
+--
+-- Prices and price-list links are admin-only tables. Clients never read them
+-- directly: /lista/<token> calls get_price_list, which returns prices only for
+-- an active link. Site metrics are written through track_site_event (validated,
+-- capped) and read by admins through site_metrics.
+begin;
+
+-- Price list ---------------------------------------------------------------
+-- Its own list, not the site catalog: it carries packs, units and items the
+-- site does not show. Prices never go to the repository (it is public).
+create table if not exists public.price_list_items (
+  id bigint generated always as identity primary key,
+  sort integer not null default 0,
+  sector text not null check (length(btrim(sector)) between 1 and 60),
+  family text not null check (length(btrim(family)) between 1 and 60),
+  name text not null check (length(btrim(name)) between 1 and 160),
+  model text not null default '' check (length(model) <= 80),
+  price numeric(12,2) check (price is null or price >= 0),
+  unit text not null default '' check (length(unit) <= 60),
+  pack text not null default '' check (length(pack) <= 80),
+  is_new boolean not null default false,
+  image text not null default '' check (image = '' or image ~ '^(https://|/)'),
+  updated_at timestamptz not null default now()
+);
+alter table public.price_list_items enable row level security;
+revoke all on public.price_list_items from anon, authenticated;
+grant select, insert, update, delete on public.price_list_items to authenticated;
+drop policy if exists "Admin price items" on public.price_list_items;
+create policy "Admin price items" on public.price_list_items for all to authenticated
+using (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'))
+with check (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+
+-- One row: the date printed as "actualizado al" and the order of sectors.
+create table if not exists public.price_list_settings (
+  id integer primary key default 1 check (id = 1),
+  updated_on date not null default current_date,
+  sectors text[] not null default '{}'
+);
+insert into public.price_list_settings (id) values (1) on conflict (id) do nothing;
+alter table public.price_list_settings enable row level security;
+revoke all on public.price_list_settings from anon, authenticated;
+grant select, insert, update on public.price_list_settings to authenticated;
+drop policy if exists "Admin price settings" on public.price_list_settings;
+create policy "Admin price settings" on public.price_list_settings for all to authenticated
+using (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'))
+with check (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+
+-- Replaces the whole list in one transaction (the admin CSV import).
+create or replace function public.replace_price_list(p_items jsonb, p_updated_on date, p_sectors text[])
+returns integer language plpgsql security invoker set search_path = '' as $$
+declare v_count integer;
+begin
+  if auth.uid() is null or coalesce(auth.jwt()->'app_metadata'->>'role', '') <> 'admin' then
+    raise exception 'Admin session required' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) > 2000 then
+    raise exception 'Invalid price list';
+  end if;
+  delete from public.price_list_items where true;
+  insert into public.price_list_items (sort, sector, family, name, model, price, unit, pack, is_new, image)
+  select ordinality, btrim(i->>'sector'), btrim(i->>'family'), btrim(i->>'name'), coalesce(btrim(i->>'model'), ''),
+    (i->>'price')::numeric, coalesce(btrim(i->>'unit'), ''), coalesce(btrim(i->>'pack'), ''),
+    coalesce((i->>'is_new')::boolean, false), coalesce(btrim(i->>'image'), '')
+  from jsonb_array_elements(p_items) with ordinality as t(i, ordinality);
+  get diagnostics v_count = row_count;
+  update public.price_list_settings set updated_on = coalesce(p_updated_on, current_date), sectors = coalesce(p_sectors, sectors) where id = 1;
+  return v_count;
+end;
+$$;
+revoke all on function public.replace_price_list(jsonb, date, text[]) from public;
+grant execute on function public.replace_price_list(jsonb, date, text[]) to authenticated;
+
+-- Links: one per client, so each link can be revoked and measured on its own.
+create table if not exists public.price_list_links (
+  id uuid primary key default gen_random_uuid(),
+  token text not null unique default translate(encode(extensions.gen_random_bytes(12), 'base64'), '+/', '-_'),
+  label text not null check (length(btrim(label)) between 1 and 120),
+  created_at timestamptz not null default now(),
+  revoked_at timestamptz
+);
+alter table public.price_list_links enable row level security;
+revoke all on public.price_list_links from anon, authenticated;
+grant select, insert, update, delete on public.price_list_links to authenticated;
+drop policy if exists "Admin price links" on public.price_list_links;
+create policy "Admin price links" on public.price_list_links for all to authenticated
+using (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'))
+with check (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+
+-- Events -------------------------------------------------------------------
+create table if not exists public.site_events (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  kind text not null,
+  source text not null default 'site' check (source in ('site', 'price_list')),
+  product_id bigint,
+  item_id bigint,
+  query text check (length(query) <= 80),
+  results integer,
+  link_id uuid references public.price_list_links(id) on delete set null,
+  session_id text check (length(session_id) <= 64)
+);
+-- Whole-site traffic: which section was opened and, on a visit's first page,
+-- where the visitor came from.
+alter table public.site_events add column if not exists page text;
+alter table public.site_events add column if not exists channel text;
+alter table public.site_events drop constraint if exists site_events_kind_check;
+alter table public.site_events add constraint site_events_kind_check
+  check (kind in ('page_view', 'product_view', 'search', 'price_list_view', 'price_item_view', 'whatsapp_click', 'quote_add'));
+alter table public.site_events drop constraint if exists site_events_page_check;
+alter table public.site_events add constraint site_events_page_check
+  check (page is null or page in ('home', 'catalog', 'product', 'about', 'videos', 'support', 'price_list', 'other'));
+alter table public.site_events drop constraint if exists site_events_channel_check;
+alter table public.site_events add constraint site_events_channel_check
+  check (channel is null or channel in ('direct', 'google', 'search', 'instagram', 'facebook', 'whatsapp', 'youtube', 'price_list', 'other'));
+create index if not exists site_events_created_at on public.site_events (created_at);
+alter table public.site_events enable row level security;
+revoke all on public.site_events from anon, authenticated;
+grant select, delete on public.site_events to authenticated;
+drop policy if exists "Admin events" on public.site_events;
+create policy "Admin events" on public.site_events for all to authenticated
+using (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+
+-- Resolves an active link; null for unknown or revoked tokens.
+create or replace function public.price_list_link_id(p_token text)
+returns uuid language sql stable security definer set search_path = '' as $$
+  select id from public.price_list_links
+  where p_token is not null and length(p_token) <= 64 and token = p_token and revoked_at is null
+$$;
+revoke all on function public.price_list_link_id(text) from public, anon, authenticated;
+
+-- The only public read of prices. Returns null when the link is not active.
+create or replace function public.get_price_list(p_token text, p_session text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_link uuid := public.price_list_link_id(p_token);
+begin
+  if v_link is null then return null; end if;
+  if (select count(*) from public.site_events where created_at > now() - interval '1 hour') < 5000 then
+    insert into public.site_events (kind, source, link_id, session_id) values ('price_list_view', 'price_list', v_link, left(p_session, 64));
+  end if;
+  return jsonb_build_object(
+    'updated_on', (select updated_on from public.price_list_settings where id = 1),
+    'sectors', (select to_jsonb(sectors) from public.price_list_settings where id = 1),
+    'items', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', id, 'sector', sector, 'family', family, 'name', name, 'model', model,
+        'price', price, 'unit', unit, 'pack', pack, 'is_new', is_new, 'image', image
+      ) order by sort, id)
+      from public.price_list_items
+    ), '[]'::jsonb)
+  );
+end;
+$$;
+revoke all on function public.get_price_list(text, text) from public;
+grant execute on function public.get_price_list(text, text) to anon, authenticated;
+
+-- The only public write of events. Invalid input is ignored rather than raised,
+-- so tracking never breaks a page. The hourly cap protects free-tier storage.
+drop function if exists public.track_site_event(text, text, bigint, bigint, text, integer, text, text);
+create or replace function public.track_site_event(
+  p_kind text, p_source text default 'site', p_product_id bigint default null, p_item_id bigint default null,
+  p_query text default null, p_results integer default null, p_session text default null, p_token text default null,
+  p_page text default null, p_channel text default null
+) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_query text := nullif(lower(btrim(left(p_query, 80))), '');
+  v_link uuid := public.price_list_link_id(p_token);
+begin
+  if p_kind is null or p_kind not in ('page_view', 'product_view', 'price_item_view', 'search', 'whatsapp_click', 'quote_add') then return; end if;
+  if p_kind = 'page_view' and (p_page is null or p_page not in ('home', 'catalog', 'product', 'about', 'videos', 'support', 'price_list', 'other')) then return; end if;
+  if p_source is null or p_source not in ('site', 'price_list') then return; end if;
+  -- Price-list activity only counts when it comes from an active link.
+  if (p_source = 'price_list' or p_kind = 'price_item_view') and v_link is null then return; end if;
+  if p_kind in ('product_view', 'quote_add') and not exists (select 1 from public.products where id = p_product_id) then return; end if;
+  if p_kind = 'price_item_view' and not exists (select 1 from public.price_list_items where id = p_item_id) then return; end if;
+  if p_kind = 'search' and (v_query is null or length(v_query) < 2) then return; end if;
+  if (select count(*) from public.site_events where created_at > now() - interval '1 hour') >= 5000 then return; end if;
+  insert into public.site_events (kind, source, product_id, item_id, query, results, link_id, session_id, page, channel)
+  values (
+    p_kind, p_source,
+    case when p_kind in ('product_view', 'quote_add') then p_product_id end,
+    case when p_kind = 'price_item_view' then p_item_id end,
+    case when p_kind = 'search' then v_query end,
+    case when p_kind = 'search' then greatest(0, least(p_results, 10000)) end,
+    v_link,
+    left(p_session, 64),
+    case when p_kind = 'page_view' then p_page end,
+    case when p_kind = 'page_view' and p_channel in ('direct', 'google', 'search', 'instagram', 'facebook', 'whatsapp', 'youtube', 'price_list', 'other') then p_channel end
+  );
+end;
+$$;
+revoke all on function public.track_site_event(text, text, bigint, bigint, text, integer, text, text, text, text) from public;
+grant execute on function public.track_site_event(text, text, bigint, bigint, text, integer, text, text, text, text) to anon, authenticated;
+
+-- Admin report, aggregated in the database so the panel never downloads raw events.
+create or replace function public.site_metrics(p_days integer default 30)
+returns jsonb language plpgsql stable security invoker set search_path = '' as $$
+declare
+  v_since timestamptz := now() - make_interval(days => greatest(1, least(coalesce(p_days, 30), 365)));
+begin
+  if auth.uid() is null or coalesce(auth.jwt()->'app_metadata'->>'role', '') <> 'admin' then
+    raise exception 'Admin session required' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'totals', (
+      select jsonb_build_object(
+        'product_views', count(*) filter (where kind = 'product_view'),
+        'price_item_views', count(*) filter (where kind = 'price_item_view'),
+        'searches', count(*) filter (where kind = 'search'),
+        'price_list_views', count(*) filter (where kind = 'price_list_view'),
+        'whatsapp_clicks', count(*) filter (where kind = 'whatsapp_click'),
+        'quote_adds', count(*) filter (where kind = 'quote_add'),
+        'page_views', count(*) filter (where kind = 'page_view'),
+        'visits', count(*) filter (where kind = 'page_view' and channel is not null),
+        'visitors', count(distinct session_id)
+      ) from public.site_events where created_at >= v_since
+    ),
+    'daily', coalesce((
+      select jsonb_agg(jsonb_build_object('day', day, 'views', views, 'visitors', visitors) order by day)
+      from (
+        select (created_at at time zone 'America/Argentina/Buenos_Aires')::date as day,
+          count(*) filter (where kind in ('page_view', 'price_list_view')) as views,
+          count(distinct session_id) as visitors
+        from public.site_events where created_at >= v_since group by 1
+      ) d
+    ), '[]'::jsonb),
+    'top_products', coalesce((
+      select jsonb_agg(jsonb_build_object('label', p.model, 'views', e.views, 'quote_adds', e.adds) order by e.views desc, e.adds desc)
+      from (
+        select product_id, count(*) filter (where kind = 'product_view') as views, count(*) filter (where kind = 'quote_add') as adds
+        from public.site_events
+        where created_at >= v_since and kind in ('product_view', 'quote_add') and product_id is not null
+        group by product_id order by views desc, adds desc limit 15
+      ) e join public.products p on p.id = e.product_id
+    ), '[]'::jsonb),
+    'pages', coalesce((
+      select jsonb_agg(jsonb_build_object('page', page, 'views', n) order by n desc)
+      from (
+        select page, count(*) as n from public.site_events
+        where created_at >= v_since and kind = 'page_view' and page is not null
+        group by page
+      ) pg
+    ), '[]'::jsonb),
+    'channels', coalesce((
+      select jsonb_agg(jsonb_build_object('channel', channel, 'visits', n) order by n desc)
+      from (
+        select channel, count(*) as n from public.site_events
+        where created_at >= v_since and kind = 'page_view' and channel is not null
+        group by channel
+      ) ch
+    ), '[]'::jsonb),
+    'top_categories', coalesce((
+      select jsonb_agg(jsonb_build_object('label', c.name, 'views', e.views) order by e.views desc)
+      from (
+        select p.category_id, count(*) as views
+        from public.site_events e join public.products p on p.id = e.product_id
+        where e.created_at >= v_since and e.kind = 'product_view' and p.category_id is not null
+        group by p.category_id order by views desc limit 10
+      ) e join public.categories c on c.id = e.category_id
+    ), '[]'::jsonb),
+    'top_price_items', coalesce((
+      select jsonb_agg(jsonb_build_object('label', i.name, 'model', i.model, 'views', e.views) order by e.views desc)
+      from (
+        select item_id, count(*) as views
+        from public.site_events
+        where created_at >= v_since and kind = 'price_item_view' and item_id is not null
+        group by item_id order by views desc limit 15
+      ) e join public.price_list_items i on i.id = e.item_id
+    ), '[]'::jsonb),
+    'top_searches', coalesce((
+      select jsonb_agg(jsonb_build_object('query', query, 'count', n, 'results', results) order by n desc)
+      from (
+        select query, count(*) as n, min(results) as results
+        from public.site_events where created_at >= v_since and kind = 'search'
+        group by query order by n desc limit 15
+      ) s
+    ), '[]'::jsonb),
+    'empty_searches', coalesce((
+      select jsonb_agg(jsonb_build_object('query', query, 'count', n) order by n desc)
+      from (
+        select query, count(*) as n
+        from public.site_events where created_at >= v_since and kind = 'search' and results = 0
+        group by query order by n desc limit 15
+      ) s
+    ), '[]'::jsonb),
+    'links', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'link_id', l.link_id, 'opens', l.opens, 'visitors', l.visitors, 'item_views', l.item_views,
+        'product_views', l.product_views, 'whatsapp_clicks', l.clicks, 'last_seen', l.last_seen,
+        'top_items', coalesce((
+          select jsonb_agg(jsonb_build_object('label', label, 'source', source, 'views', views) order by views desc)
+          from (
+            select label, source, sum(views)::integer as views from (
+              select i.name as label, 'lista' as source, count(*) as views
+              from public.site_events e join public.price_list_items i on i.id = e.item_id
+              where e.created_at >= v_since and e.link_id = l.link_id and e.kind = 'price_item_view' and e.item_id is not null
+              group by i.name
+              union all
+              select p.model as label, 'web' as source, count(*) as views
+              from public.site_events e join public.products p on p.id = e.product_id
+              where e.created_at >= v_since and e.link_id = l.link_id and e.kind = 'product_view' and e.product_id is not null
+              group by p.model
+            ) viewed group by label, source order by views desc limit 8
+          ) ti
+        ), '[]'::jsonb),
+        'searches', coalesce((
+          select jsonb_agg(jsonb_build_object('query', query, 'count', n) order by n desc)
+          from (
+            select query, count(*) as n
+            from public.site_events
+            where created_at >= v_since and link_id = l.link_id and kind = 'search' and query is not null
+            group by query order by n desc limit 8
+          ) ls
+        ), '[]'::jsonb)
+      ) order by l.opens desc)
+      from (
+        select link_id,
+          count(*) filter (where kind = 'price_list_view') as opens,
+          count(distinct session_id) as visitors,
+          count(*) filter (where kind = 'price_item_view') as item_views,
+          count(*) filter (where kind = 'product_view') as product_views,
+          count(*) filter (where kind = 'whatsapp_click') as clicks,
+          max(created_at) as last_seen
+        from public.site_events where created_at >= v_since and link_id is not null group by link_id
+      ) l
+    ), '[]'::jsonb)
+  );
+end;
+$$;
+revoke all on function public.site_metrics(integer) from public;
+grant execute on function public.site_metrics(integer) to authenticated;
+
+-- Retention: run when storage gets tight, or schedule it with pg_cron.
+create or replace function public.prune_site_events(p_keep_days integer default 365)
+returns bigint language sql security invoker set search_path = '' as $$
+  with gone as (delete from public.site_events where created_at < now() - make_interval(days => greatest(30, p_keep_days)) returning 1)
+  select count(*) from gone
+$$;
+revoke all on function public.prune_site_events(integer) from public;
+grant execute on function public.prune_site_events(integer) to authenticated;
+commit;
