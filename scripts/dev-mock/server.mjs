@@ -252,7 +252,7 @@ server.listen(PORT, '127.0.0.1', () => {
     const stop = code => { vite.kill(); server.close(); process.exit(code ?? 0) }
     process.on('SIGINT', () => stop(0))
     process.on('SIGTERM', () => stop(0))
-    vite.on('exit', code => stop(code))
+    vite.on('exit', (code, signal) => stop(signal ? 1 : code))
     vite.on('error', error => { console.error('[dev-mock] could not start Vite:', error.message); stop(1) })
   }
 })
