@@ -99,7 +99,7 @@ function panelUsers(body) {
     .toLowerCase()
   const seller = sellers.find((entry) => entry.username === username)
   if (body.action === 'list') {
-    return [200, sellers]
+    return [200, [...sellers].sort((a, b) => a.username.localeCompare(b.username))]
   }
   if (!/^[a-z0-9_-]{2,40}$/.test(username)) {
     return [
