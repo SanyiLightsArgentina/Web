@@ -7,7 +7,22 @@ import { ClientLogo } from '@/components/ui/client-logo'
 // Up to 4 logos fit across on desktop; with more, the row scrolls on its own.
 const VISIBLE = 4
 
-function ClientItem({ client, copy }: { client: SiteClient; copy: boolean }) {
+// Marquee slots are sized against the strip's width; a still row wraps and centers instead.
+const SLOT = {
+  moving:
+    'shrink-0 pr-4 sm:pr-6 w-[calc((100cqw+1rem)/2.4)] sm:w-[calc((100cqw+1.5rem)/3)] lg:w-[calc((100cqw+1.5rem)/4)]',
+  still: 'w-1/2 sm:w-1/3 lg:w-1/4 px-2 sm:px-3',
+}
+
+function ClientItem({
+  client,
+  copy,
+  slot,
+}: {
+  client: SiteClient
+  copy: boolean
+  slot: keyof typeof SLOT
+}) {
   const linked = isWebUrl(client.link)
   const tile = (
     <>
@@ -23,7 +38,7 @@ function ClientItem({ client, copy }: { client: SiteClient; copy: boolean }) {
   return (
     <li
       aria-hidden={copy || undefined}
-      className={`shrink-0 pr-4 sm:pr-6 w-[calc((100cqw+1rem)/2.4)] sm:w-[calc((100cqw+1.5rem)/3)] lg:w-[calc((100cqw+1.5rem)/4)] ${copy ? 'motion-reduce:hidden' : ''}`}
+      className={`${SLOT[slot]} ${copy ? 'motion-reduce:hidden' : ''}`}
     >
       {linked ? (
         <a
@@ -67,28 +82,34 @@ export function ClientsSection() {
           </p>
         </div>
         <div
-          className={`group/marquee [container-type:inline-size] overflow-x-auto py-2 ${
+          className={
             moving
-              ? // With reduced motion the row stands still: keep the scrollbar so it reads as scrollable.
-                'motion-safe:overflow-hidden motion-safe:[mask-image:linear-gradient(to_right,transparent,#000_10%,#000_90%,transparent)]'
-              : '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
-          }`}
+              ? // overflow-clip (not hidden) so tabbing to an offscreen link can't scroll the strip.
+                // With reduced motion the row stands still and keeps its scrollbar.
+                'group/marquee [container-type:inline-size] overflow-x-auto py-2 motion-safe:overflow-clip motion-safe:[mask-image:linear-gradient(to_right,transparent,#000_10%,#000_90%,transparent)]'
+              : 'py-2'
+          }
         >
           <ul
             aria-label="Clientes"
             className={
               moving
                 ? 'flex w-max motion-safe:animate-marquee group-hover/marquee:[animation-play-state:paused] group-focus-within/marquee:[animation-play-state:paused]'
-                : 'flex w-max mx-auto'
+                : 'flex flex-wrap justify-center gap-y-8'
             }
             style={moving ? { animationDuration: `${clients.length * 3.5}s` } : undefined}
           >
             {clients.map((client) => (
-              <ClientItem key={client.id} client={client} copy={false} />
+              <ClientItem
+                key={client.id}
+                client={client}
+                copy={false}
+                slot={moving ? 'moving' : 'still'}
+              />
             ))}
             {moving &&
               clients.map((client) => (
-                <ClientItem key={`copy-${client.id}`} client={client} copy={true} />
+                <ClientItem key={`copy-${client.id}`} client={client} copy={true} slot="moving" />
               ))}
           </ul>
         </div>
