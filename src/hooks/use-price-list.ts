@@ -27,7 +27,7 @@ export function usePriceListLinks() {
 /** Everything the admin Price list tab reads and writes. */
 export function usePriceListAdmin() {
   const { priceList: store, media } = useBackend()
-  const { run, isSaving } = useAdminWrite()
+  const { run } = useAdminWrite()
   const items = useQuery({ queryKey: queryKeys.priceListItems, queryFn: () => store.loadItems() })
   const settings = useQuery({
     queryKey: queryKeys.priceListSettings,
@@ -38,7 +38,6 @@ export function usePriceListAdmin() {
     items,
     settings,
     links,
-    isSaving,
     saveItem: (item: PriceListItem) =>
       run('price-list', 'Equipo guardado', () => store.saveItem(item)),
     // New items sort last; the page groups by sector and family, so they still land in their family.

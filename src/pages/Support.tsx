@@ -55,7 +55,10 @@ export default function Support() {
     downloadable,
     { text: search, categoryId: category === 'all' ? null : Number(category), onlyNew },
     categories,
-  ).map((product) => ({ ...presentProduct(product), files: downloadsByProduct.get(product) }))
+  ).map((product) => ({
+    ...presentProduct(product),
+    files: downloadsByProduct.get(product) ?? [],
+  }))
   const reset = () => {
     setSearch('')
     setCategory('all')

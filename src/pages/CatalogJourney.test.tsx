@@ -26,6 +26,14 @@ function makeProducts(): Array<CatalogProduct> {
   }))
 }
 
+function closestLink(element: Element): HTMLAnchorElement {
+  const link = element.closest('a')
+  if (!link) {
+    throw new Error('Expected the product card to be a link')
+  }
+  return link
+}
+
 function LocationProbe() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -106,7 +114,7 @@ describe('catalog → Product → catalog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Ver Detalles' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Lamp 00' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver a Productos' })).toHaveAttribute('href', origin)
-    await user.click(screen.getByRole('heading', { name: 'Lamp 01' }).closest('a'))
+    await user.click(closestLink(screen.getByRole('heading', { name: 'Lamp 01' })))
     expect(screen.getByRole('heading', { level: 1, name: 'Lamp 01' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Volver a Productos' }))
     expect(screen.getByTestId('location')).toHaveTextContent(origin)
@@ -121,7 +129,7 @@ describe('catalog → Product → catalog', () => {
     const origin = '/productos?categoria=Lights&pagina=2'
     renderJourney(origin)
     const lamp20 = await screen.findByRole('heading', { name: 'Lamp 20' })
-    await user.click(lamp20.closest('a'))
+    await user.click(closestLink(lamp20))
     expect(screen.getByRole('link', { name: 'Volver a Productos' })).toHaveAttribute('href', origin)
     await user.click(screen.getByRole('button', { name: 'Browser Back' }))
     expect(screen.getByTestId('location')).toHaveTextContent(origin)
@@ -141,7 +149,7 @@ describe('catalog → Product → catalog', () => {
     const origin = '/productos?categoria=Lights&pagina=2'
     const { setProducts } = renderJourney(origin)
     const lamp20 = await screen.findByRole('heading', { name: 'Lamp 20' })
-    await user.click(lamp20.closest('a'))
+    await user.click(closestLink(lamp20))
     await setProducts([])
     expect(
       await screen.findByRole('heading', { name: 'Producto no encontrado' }),
@@ -166,7 +174,7 @@ describe('catalog → Product → catalog', () => {
     const lamp20 = await screen.findByRole('heading', { name: 'Lamp 20' })
     Object.defineProperty(window, 'scrollY', { value: 920 })
     fireEvent.scroll(window)
-    await user.click(lamp20.closest('a'))
+    await user.click(closestLink(lamp20))
     deferReload = true
     await act(async () => {
       queryClient.removeQueries({ queryKey: ['products'] })

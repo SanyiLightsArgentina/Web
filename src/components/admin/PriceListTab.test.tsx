@@ -28,7 +28,7 @@ describe('PriceListTab upload', () => {
     const backend = testBackend({
       priceList: {
         loadItems: async () => [],
-        loadSettings: async () => ({ updated_on: null, sectors: [] }),
+        loadSettings: async () => ({ updated_on: '2026-12-01', sectors: [] }),
         loadLinks: async () => links,
         loadItemImages: async () => [],
         replaceAll,

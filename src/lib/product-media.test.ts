@@ -128,6 +128,9 @@ describe('Product media publishing', () => {
     const draft = productMedia()
     draft.images = [{ type: 'file', value: new File(['image'], 'lamp.png', { type: 'image/png' }) }]
     const upload = store.upload.getMockImplementation()
+    if (!upload) {
+      throw new Error('missing upload mock implementation')
+    }
     store.upload.mockImplementation(async (bucket, path) => {
       if (path.endsWith('card.webp') && store.upload.mock.calls.length === 2) {
         throw new Error('offline')
@@ -165,7 +168,8 @@ describe('Product media publishing', () => {
     await expect(
       edit.publish(details, draft, async (saved) => {
         // The request reported failure even though another Product now references this object.
-        references.mockResolvedValueOnce([saved.contents[0] + '?shared=1'])
+        const [shared] = saved.contents ?? []
+        references.mockResolvedValueOnce([`${shared}?shared=1`])
         throw new Error('lost response')
       }),
     ).rejects.toThrow('lost response')

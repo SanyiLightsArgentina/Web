@@ -4,9 +4,9 @@ export interface Product {
   description: string
   technical_description?: string
   category_id: number
-  images?: Array<string>
-  contents?: Array<string>
-  videos?: Array<string>
+  images?: Array<string> | null
+  contents?: Array<string> | null
+  videos?: Array<string> | null
   new: boolean
   created_at?: string
   updated_at?: string
