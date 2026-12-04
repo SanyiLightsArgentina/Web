@@ -138,7 +138,7 @@ let user = { role: 'admin', username: 'demo' }
 const isActive = (link) =>
   !link.revoked_at && (!link.expires_at || new Date(link.expires_at) > new Date())
 const visibleLinks = () =>
-  user.role === 'admin' ? links : links.filter((link) => link.created_by === SELLER_ID)
+  user.role === 'admin' ? links : links.filter((link) => link.seller === user.username)
 const linkRow = ({ created_by, ...row }) => row
 const uploads = new Map()
 const events = []
