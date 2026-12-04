@@ -1,13 +1,19 @@
+export interface ProductDownload {
+  readonly href: string
+  readonly kind: 'pdf' | 'image' | 'file'
+  readonly format: string
+}
+
 /** Published Product documents that can be opened from either public page. */
-export function productDownloads(contents?: readonly string[] | null) {
-  return (contents ?? []).flatMap(href => {
+export function productDownloads(contents?: ReadonlyArray<string> | null): Array<ProductDownload> {
+  return (contents ?? []).flatMap((href): Array<ProductDownload> => {
     let url: URL
     try {
       url = new URL(href)
     } catch {
       return []
     }
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return []
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {return []}
 
     const path = url.pathname.split('/').pop() ?? ''
     let filename = path
@@ -21,6 +27,6 @@ export function productDownloads(contents?: readonly string[] | null) {
     const kind = extension === 'pdf' ? 'pdf'
       : extension && ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(extension) ? 'image'
       : 'file'
-    return [{ href, kind, format: extension?.toUpperCase() ?? 'ARCHIVO' }] as const
+    return [{ href, kind, format: extension?.toUpperCase() ?? 'ARCHIVO' }]
   })
 }

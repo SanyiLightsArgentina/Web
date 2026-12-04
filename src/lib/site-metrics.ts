@@ -28,7 +28,7 @@ export type SitePage = typeof SITE_PAGES[number]
 export const CHANNELS = ['direct', 'google', 'search', 'instagram', 'facebook', 'whatsapp', 'youtube', 'price_list', 'other'] as const
 export type Channel = typeof CHANNELS[number]
 
-const PAGES: [RegExp, SitePage][] = [
+const PAGES: Array<[RegExp, SitePage]> = [
   [/^\/$/, 'home'],
   [/^\/productos\/?$/, 'catalog'],
   [/^\/producto\//, 'product'],
@@ -43,11 +43,11 @@ const REDIRECTS = /^\/(products|download-center)\/?$/
 
 /** The section a path belongs to; null for pages that are not measured (the admin, redirects). */
 export function pageFor(pathname: string): SitePage | null {
-  if (pathname.startsWith('/admin') || REDIRECTS.test(pathname)) return null
+  if (pathname.startsWith('/admin') || REDIRECTS.test(pathname)) {return null}
   return PAGES.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'other'
 }
 
-const CHANNEL_PATTERNS: [RegExp, Channel][] = [
+const CHANNEL_PATTERNS: Array<[RegExp, Channel]> = [
   [/(^|\.)google\./, 'google'],
   [/(^|\.)(bing\.com|duckduckgo\.com|yahoo\.|ecosia\.org)/, 'search'],
   [/(^|\.)(instagram\.com|l\.instagram\.com)$/, 'instagram'],
@@ -61,17 +61,17 @@ const CHANNEL_PATTERNS: [RegExp, Channel][] = [
  * Messaging apps usually send no referrer, so those visits read as direct.
  */
 export function channelFor({ pathname, search, referrer, origin }: { pathname: string; search: string; referrer: string; origin: string }): Channel {
-  if (pathname.startsWith('/lista/')) return 'price_list'
+  if (pathname.startsWith('/lista/')) {return 'price_list'}
   const tag = new URLSearchParams(search).get('utm_source')?.toLowerCase()
   if (tag) {
     const tagged = (['google', 'instagram', 'facebook', 'whatsapp', 'youtube'] as const).find(channel => tag.includes(channel))
     return tagged ?? (tag === 'ig' ? 'instagram' : tag === 'fb' ? 'facebook' : tag === 'wa' ? 'whatsapp' : 'other')
   }
-  if (!referrer) return 'direct'
+  if (!referrer) {return 'direct'}
   let host: string
   try {
     const url = new URL(referrer)
-    if (url.origin === origin) return 'direct'
+    if (url.origin === origin) {return 'direct'}
     host = url.hostname.replace(/^www\./, '')
   } catch {
     return 'direct'
@@ -91,15 +91,15 @@ export interface SiteMetrics {
     visits: number
     visitors: number
   }
-  daily: { day: string; views: number; visitors: number }[]
-  pages: { page: SitePage; views: number }[]
-  channels: { channel: Channel; visits: number }[]
-  top_categories: Ranked[]
-  top_products: (Ranked & { quote_adds: number })[]
-  top_price_items: Ranked[]
-  top_searches: { query: string; count: number; results: number | null }[]
-  empty_searches: { query: string; count: number }[]
-  links: {
+  daily: Array<{ day: string; views: number; visitors: number }>
+  pages: Array<{ page: SitePage; views: number }>
+  channels: Array<{ channel: Channel; visits: number }>
+  top_categories: Array<Ranked>
+  top_products: Array<Ranked & { quote_adds: number }>
+  top_price_items: Array<Ranked>
+  top_searches: Array<{ query: string; count: number; results: number | null }>
+  empty_searches: Array<{ query: string; count: number }>
+  links: Array<{
     link_id: string
     opens: number
     visitors: number
@@ -107,9 +107,9 @@ export interface SiteMetrics {
     product_views: number
     whatsapp_clicks: number
     last_seen: string
-    top_items?: { label: string; source: 'lista' | 'web'; views: number }[]
-    searches?: { query: string; count: number }[]
-  }[]
+    top_items?: Array<{ label: string; source: 'lista' | 'web'; views: number }>
+    searches?: Array<{ query: string; count: number }>
+  }>
 }
 
 export interface SiteMetricsStore {
@@ -163,7 +163,7 @@ export function rememberedPriceLink(): string | null {
 /** True once per browser tab session: the first page of a visit, which carries its channel. */
 export function startsVisit(): boolean {
   return safely(() => {
-    if (sessionStorage.getItem(VISIT_KEY)) return false
+    if (sessionStorage.getItem(VISIT_KEY)) {return false}
     sessionStorage.setItem(VISIT_KEY, '1')
     return true
   }, false)
@@ -186,17 +186,21 @@ export function summarizeMetrics(data: SiteMetrics) {
 
 /** The search worth recording: trimmed, lowercase, at least two characters; otherwise null. */
 export function normalizeSearch(query: string): string | null {
-  const chars = Array.from(query.trim().toLowerCase().replace(/\s+/g, ' '))
+  const chars = Array.from(query.trim().toLowerCase().replaceAll(/\s+/g, ' '))
   const text = chars.slice(0, MAX_QUERY_LENGTH).join('')
   return chars.length >= 2 ? text : null
+}
+
+function isSiteMetrics(value: unknown): value is SiteMetrics {
+  return typeof value === 'object' && value !== null && 'totals' in value && 'daily' in value
 }
 
 export function createSupabaseSiteMetrics(client: SupabaseClient): SiteMetricsStore {
   return {
     async track(event) {
-      if (isTrackingOptedOut()) return
+      if (isTrackingOptedOut()) {return}
       const query = event.kind === 'search' ? normalizeSearch(event.query) : null
-      if (event.kind === 'search' && !query) return
+      if (event.kind === 'search' && !query) {return}
       // Tracking must never break a page: failures are dropped.
       await client.rpc('track_site_event', {
         p_kind: event.kind,
@@ -213,9 +217,10 @@ export function createSupabaseSiteMetrics(client: SupabaseClient): SiteMetricsSt
     },
 
     async load(days) {
-      const { data, error } = await client.rpc('site_metrics', { p_days: days })
-      if (error || !data) throw new Error('No se pudieron cargar las métricas')
-      return data as SiteMetrics
+      const response = await client.rpc('site_metrics', { p_days: days })
+      const raw: unknown = response.data
+      if (response.error || !isSiteMetrics(raw)) {throw new Error('No se pudieron cargar las métricas')}
+      return raw
     },
   }
 }

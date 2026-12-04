@@ -1,7 +1,7 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { expect, it, vi } from 'vitest'
 import { createSiteSectionStore } from './site-section-store'
-import { defaultSettings, type SiteSectionUpdate } from './site-settings'
+import { defaultSettings } from './site-settings';
+import type { SiteSectionUpdate } from './site-settings';
 
 function fixture() {
   const rows = new Map<string, unknown>()
@@ -9,12 +9,12 @@ function fixture() {
     rows.set(args.p_key, args.p_value)
     return { error: null }
   })
-  const client = {
+  const client: any = {
     rpc,
     from: () => ({
       select: async () => ({ data: Array.from(rows, ([key, value]) => ({ key, value })), error: null }),
     }),
-  } as unknown as SupabaseClient
+  }
   return { store: createSiteSectionStore(client), rpc }
 }
 

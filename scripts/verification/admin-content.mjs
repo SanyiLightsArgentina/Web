@@ -8,25 +8,25 @@ const mock = () => {
   const values = JSON.parse(sessionStorage.getItem('sanyi-test-settings') || '{}');
   window.__settingsTest = values;
   window.fetch = async (input, options) => {
-    const url = String(input instanceof Request ? input.url : input);
+    const url = String(typeof input === 'object' && input !== null && 'url' in input ? input.url : input);
     if (url.includes('/auth/v1/')) {
       const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'test-admin@panel.sanyilights.invalid', app_metadata: { role: 'admin', username: 'test-admin' }, user_metadata: {}, created_at: new Date().toISOString() };
       const payload = { sub: user.id, aud: 'authenticated', role: 'authenticated', exp: Math.floor(Date.now()/1000)+3600, iat: Math.floor(Date.now()/1000), app_metadata: user.app_metadata };
-      const encode = value => btoa(JSON.stringify(value)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+      const encode = value => btoa(JSON.stringify(value)).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
       const token = `${encode({alg:'HS256',typ:'JWT'})}.${encode(payload)}.dGVzdA`;
       return new Response(JSON.stringify(url.includes('/logout') ? {} : url.includes('/user') ? user : { access_token: token, refresh_token: 'test-refresh', expires_in: 3600, expires_at: payload.exp, token_type: 'bearer', user }), { headers: { 'Content-Type': 'application/json' } });
     }
 
-    if (url.includes('/rest/v1/categories?')) return new Response(JSON.stringify([{id:1,name:'Effect Series'},{id:2,name:'Moving Head'}]), {headers:{'Content-Type':'application/json'}});
-    if (url.includes('/rest/v1/products?')) return new Response(JSON.stringify([{id:1,model:'SPL-TEST',description:'Fixture',category_id:1,new:true,images:[],contents:[],videos:[]}]), {headers:{'Content-Type':'application/json'}});
-    if (url.includes('/storage/v1/object/') && options?.method === 'POST') return new Response(JSON.stringify({Key: url.split('/object/')[1],Id:'test-video'}), { headers: { 'Content-Type': 'application/json' } });
+    if (url.includes('/rest/v1/categories?')) {return new Response(JSON.stringify([{id:1,name:'Effect Series'},{id:2,name:'Moving Head'}]), {headers:{'Content-Type':'application/json'}});}
+    if (url.includes('/rest/v1/products?')) {return new Response(JSON.stringify([{id:1,model:'SPL-TEST',description:'Fixture',category_id:1,new:true,images:[],contents:[],videos:[]}]), {headers:{'Content-Type':'application/json'}});}
+    if (url.includes('/storage/v1/object/') && options?.method === 'POST') {return new Response(JSON.stringify({Key: url.split('/object/')[1],Id:'test-video'}), { headers: { 'Content-Type': 'application/json' } });}
     if (url.includes('/rest/v1/rpc/save_site_section')) {
       const body = JSON.parse(options.body);
       values[body.p_key] = body.p_value;
       sessionStorage.setItem('sanyi-test-settings', JSON.stringify(values));
       return new Response(null, { status: 204 });
     }
-    if (url.includes('/rest/v1/site_settings')) return new Response(JSON.stringify(Object.entries(values).map(([key,value]) => ({ key,value }))), { headers: { 'Content-Type': 'application/json' } });
+    if (url.includes('/rest/v1/site_settings')) {return new Response(JSON.stringify(Object.entries(values).map(([key,value]) => ({ key,value }))), { headers: { 'Content-Type': 'application/json' } });}
     return original(input, options);
   };
 };
@@ -69,7 +69,7 @@ await page.goto('http://127.0.0.1:8080/videos');
 await page.waitForFunction(() => document.body.textContent.includes('Video de prueba'));
 await page.waitForSelector('video');
 const mp4 = await page.evaluate(() => document.querySelector('video').getAttribute('src'));
-if (!mp4.includes('/storage/v1/object/public/product-videos/') || !mp4.endsWith('.mp4')) throw new Error('La página de videos no muestra el MP4 guardado');
+if (!mp4.includes('/storage/v1/object/public/product-videos/') || !mp4.endsWith('.mp4')) {throw new Error('La página de videos no muestra el MP4 guardado');}
 console.log('PASS: subir y guardar un MP4 desde Videos muestra un reproductor con su URL pública');
 console.log('PASS: el sitio público muestra los cambios de hero, contacto y videos');
 await page.evaluate(() => { window.__testPopup = { location: { href: '' }, opener: null }; window.open = () => window.__testPopup; });

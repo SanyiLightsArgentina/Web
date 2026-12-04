@@ -24,7 +24,7 @@ export function useWhatsAppContact() {
   const open = useCallback(async (message: string) => {
     track({ kind: 'whatsapp_click' })
     const popup = window.open('about:blank', '_blank')
-    if (popup) popup.opener = null
+    if (popup) {popup.opener = null}
     try {
       const { contact } = await queryClient.fetchQuery({
         queryKey: queryKeys.siteSettings,
@@ -32,8 +32,8 @@ export function useWhatsAppContact() {
         staleTime: SITE_SETTINGS_STALE_TIME_MS,
       })
       const url = whatsappUrl(contact.phone, message)
-      if (popup) popup.location.href = url
-      else window.location.assign(url)
+      if (popup) {popup.location.href = url}
+      else {window.location.assign(url)}
     } catch {
       popup?.close()
       toast({ title: 'No se pudo cargar el contacto', description: 'Volvé a intentar.', variant: 'destructive' })
@@ -43,6 +43,6 @@ export function useWhatsAppContact() {
   return {
     openWhatsApp: useCallback(() => { void open(GENERAL_WHATSAPP_MESSAGE) }, [open]),
     openWhatsAppForModel: useCallback((model: string) => { void open(modelWhatsAppMessage(model)) }, [open]),
-    openWhatsAppForModels: useCallback((models: readonly string[]) => { void open(modelsWhatsAppMessage(models)) }, [open]),
+    openWhatsAppForModels: useCallback((models: ReadonlyArray<string>) => { void open(modelsWhatsAppMessage(models)) }, [open]),
   }
 }

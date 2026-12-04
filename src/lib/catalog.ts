@@ -18,24 +18,24 @@ export interface CatalogProduct extends Product {
  * category that is not in the order list. Does not mutate the query snapshot.
  */
 export function orderCategories(
-  categories: readonly Category[],
-  categoryOrder: readonly number[] = []
-): Category[] {
+  categories: ReadonlyArray<Category>,
+  categoryOrder: ReadonlyArray<number> = []
+): Array<Category> {
   const position = new Map(categoryOrder.map((id, index) => [id, index]))
   return [...categories].sort((a, b) => {
     const aIndex = position.get(a.id)
     const bIndex = position.get(b.id)
-    if (aIndex === undefined && bIndex === undefined) return a.name.localeCompare(b.name)
-    if (aIndex === undefined) return 1
-    if (bIndex === undefined) return -1
+    if (aIndex === undefined && bIndex === undefined) {return a.name.localeCompare(b.name)}
+    if (aIndex === undefined) {return 1}
+    if (bIndex === undefined) {return -1}
     return aIndex - bIndex
   })
 }
 
 export function joinCatalog(
-  products: readonly Product[],
-  categories: readonly Category[]
-): CatalogProduct[] {
+  products: ReadonlyArray<Product>,
+  categories: ReadonlyArray<Category>
+): Array<CatalogProduct> {
   const nameById = new Map(categories.map(category => [category.id, category.name]))
   return products.map(product => ({
     ...product,
@@ -44,7 +44,7 @@ export function joinCatalog(
 }
 
 export function findProductByModel(
-  products: readonly CatalogProduct[],
+  products: ReadonlyArray<CatalogProduct>,
   model: string
 ): CatalogProduct | undefined {
   let decoded = model

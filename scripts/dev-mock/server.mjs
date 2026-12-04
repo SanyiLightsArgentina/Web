@@ -20,7 +20,7 @@ const DAY = 86_400_000
 function readEnvLocal() {
   try {
     const text = fs.readFileSync(new URL('../../.env.local', import.meta.url), 'utf8')
-    const get = key => text.match(new RegExp(`^${key}=(.+)$`, 'm'))?.[1].trim().replace(/^["']|["']$/g, '')
+    const get = key => text.match(new RegExp(`^${key}=(.+)$`, 'm'))?.[1].trim().replaceAll(/^["']|["']$/g, '')
     return { url: get('VITE_PUBLIC_SUPABASE_URL'), key: get('VITE_PUBLIC_SUPABASE_ANON_KEY') }
   } catch {
     return {}
@@ -56,12 +56,14 @@ const toRow = ({ sort, ...row }) => row
 const sorted = () => [...items].sort((a, b) => a.sort - b.sort || a.id - b.id)
 const idFilter = url => (url.searchParams.get('id') ?? '').replace(/^eq\./, '')
 
+const countEvents = kind => events.filter(event => event.p_kind === kind).length
+const encodeBase64Url = value => Buffer.from(JSON.stringify(value)).toString('base64url')
+
 // Metrics: fixed sample numbers plus whatever was tracked since the mock started.
 function metrics(days = 30) {
-  const count = kind => events.filter(event => event.p_kind === kind).length
   const daily = Array.from({ length: Math.min(Math.max(Number(days) || 30, 1), 90) }, (_, back) => {
     const views = Math.round(48 + 18 * Math.sin(back / 3) + ((back * 7) % 11))
-    return { day: new Date(Date.now() - back * DAY).toLocaleDateString('en-CA'), views: views + (back === 0 ? count('page_view') : 0), visitors: Math.round(views * 0.45) }
+    return { day: new Date(Date.now() - back * DAY).toLocaleDateString('en-CA'), views: views + (back === 0 ? countEvents('page_view') : 0), visitors: Math.round(views * 0.45) }
   }).reverse()
   const searches = new Map([['beam 260', { query: 'beam 260', count: 14, results: 3 }], ['par led ip65', { query: 'par led ip65', count: 9, results: 6 }]])
   for (const event of events.filter(event => event.p_kind === 'search' && event.p_query)) {
@@ -70,9 +72,9 @@ function metrics(days = 30) {
   }
   return {
     totals: {
-      product_views: 142 + count('product_view'), price_item_views: 89 + count('price_item_view'), searches: 48 + count('search'),
-      price_list_views: 31 + count('price_list_view'), whatsapp_clicks: 19 + count('whatsapp_click'), quote_adds: 27 + count('quote_add'),
-      page_views: 1460 + count('page_view'), visits: 412, visitors: 318,
+      product_views: 142 + countEvents('product_view'), price_item_views: 89 + countEvents('price_item_view'), searches: 48 + countEvents('search'),
+      price_list_views: 31 + countEvents('price_list_view'), whatsapp_clicks: 19 + countEvents('whatsapp_click'), quote_adds: 27 + countEvents('quote_add'),
+      page_views: 1460 + countEvents('page_view'), visits: 412, visitors: 318,
     },
     daily,
     pages: [{ page: 'product', views: 612 }, { page: 'catalog', views: 401 }, { page: 'home', views: 286 }, { page: 'price_list', views: 74 }, { page: 'videos', views: 41 }],
@@ -93,13 +95,12 @@ function metrics(days = 30) {
 
 // Auth: a fake admin session. supabase-js only stores and replays it.
 function session() {
-  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
   const user = {
     id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'demo@panel.sanyilights.invalid',
     app_metadata: { role: 'admin', username: 'demo' }, user_metadata: {}, created_at: new Date().toISOString(),
   }
   const expiresAt = Math.floor(Date.now() / 1000) + 24 * 3600
-  const accessToken = [encode({ alg: 'HS256', typ: 'JWT' }), encode({ sub: user.id, role: 'authenticated', app_metadata: user.app_metadata, exp: expiresAt }), 'mock'].join('.')
+  const accessToken = [encodeBase64Url({ alg: 'HS256', typ: 'JWT' }), encodeBase64Url({ sub: user.id, role: 'authenticated', app_metadata: user.app_metadata, exp: expiresAt }), 'mock'].join('.')
   return { access_token: accessToken, token_type: 'bearer', expires_in: 24 * 3600, expires_at: expiresAt, refresh_token: 'mock-refresh', user }
 }
 
@@ -121,9 +122,9 @@ const readJson = async req => JSON.parse((await readBody(req)).toString('utf8') 
 // supabase-js uploads a Blob as multipart/form-data; keep only the file part.
 function fileFrom(body, contentType) {
   const boundary = /boundary=(.+)$/.exec(contentType ?? '')?.[1]
-  if (!boundary) return { type: contentType || 'application/octet-stream', data: body }
+  if (!boundary) {return { type: contentType || 'application/octet-stream', data: body }}
   const part = body.toString('latin1').split(`--${boundary}`).find(chunk => /content-type: image\//i.test(chunk))
-  if (!part) return { type: 'application/octet-stream', data: Buffer.alloc(0) }
+  if (!part) {return { type: 'application/octet-stream', data: Buffer.alloc(0) }}
   const start = part.indexOf('\r\n\r\n') + 4
   return { type: /content-type: ([^\r\n]+)/i.exec(part)[1], data: Buffer.from(part.slice(start, part.length - 2), 'latin1') }
 }
@@ -132,33 +133,33 @@ async function handle(req, res, url) {
   const { pathname: path } = url
   const method = req.method ?? 'GET'
 
-  if (path === '/auth/v1/token' && method === 'POST') return send(res, 200, session())
-  if (path === '/auth/v1/user') return send(res, 200, session().user)
-  if (path === '/auth/v1/logout') return send(res, 204)
+  if (path === '/auth/v1/token' && method === 'POST') {return send(res, 200, session())}
+  if (path === '/auth/v1/user') {return send(res, 200, session().user)}
+  if (path === '/auth/v1/logout') {return send(res, 204)}
 
   if (path === '/rest/v1/rpc/get_price_list' && method === 'POST') {
     const body = await readJson(req)
     const link = links.find(entry => entry.token === body.p_token && !entry.revoked_at)
-    if (!link) return send(res, 200, null)
+    if (!link) {return send(res, 200, null)}
     events.push({ p_kind: 'price_list_view', p_token: link.token })
     return send(res, 200, { ...settings, items: sorted().map(toRow) })
   }
   if (path === '/rest/v1/rpc/replace_price_list' && method === 'POST') {
     const body = await readJson(req)
-    items = (body.p_items ?? []).map((item, index) => ({ ...item, id: index + 1, sort: index + 1, price: item.price == null ? null : Number(item.price) }))
+    items = (body.p_items ?? []).map((item, index) => ({ ...item, id: index + 1, sort: index + 1, price: item.price === null || item.price === undefined ? null : Number(item.price) }))
     nextItemId = items.length + 1
-    if (body.p_updated_on) settings.updated_on = body.p_updated_on
-    if (Array.isArray(body.p_sectors)) settings.sectors = body.p_sectors
+    if (body.p_updated_on) {settings.updated_on = body.p_updated_on}
+    if (Array.isArray(body.p_sectors)) {settings.sectors = body.p_sectors}
     return send(res, 200, items.length)
   }
   if (path === '/rest/v1/rpc/track_site_event' && method === 'POST') {
     events.push(await readJson(req))
     return send(res, 200, null)
   }
-  if (path === '/rest/v1/rpc/site_metrics' && method === 'POST') return send(res, 200, metrics((await readJson(req)).p_days))
+  if (path === '/rest/v1/rpc/site_metrics' && method === 'POST') {return send(res, 200, metrics((await readJson(req)).p_days))}
 
   if (path === '/rest/v1/price_list_items') {
-    if (method === 'GET') return send(res, 200, sorted().map(toRow))
+    if (method === 'GET') {return send(res, 200, sorted().map(toRow))}
     if (method === 'POST') {
       for (const row of [await readJson(req)].flat()) { const id = nextItemId++; items.push({ ...row, id, sort: row.sort ?? id }) }
       return send(res, 201, null)
@@ -174,12 +175,12 @@ async function handle(req, res, url) {
     }
   }
   if (path === '/rest/v1/price_list_settings') {
-    if (method === 'GET') return send(res, 200, settings)
+    if (method === 'GET') {return send(res, 200, settings)}
     Object.assign(settings, [await readJson(req)].flat()[0])
     return send(res, 200, settings)
   }
   if (path === '/rest/v1/price_list_links') {
-    if (method === 'GET') return send(res, 200, [...links].sort((a, b) => b.created_at.localeCompare(a.created_at)))
+    if (method === 'GET') {return send(res, 200, [...links].sort((a, b) => b.created_at.localeCompare(a.created_at)))}
     if (method === 'POST') {
       const row = [await readJson(req)].flat()[0]
       const link = { id: crypto.randomUUID(), token: crypto.randomBytes(12).toString('base64url'), label: String(row?.label ?? '').trim(), created_at: new Date().toISOString(), revoked_at: null }
@@ -213,32 +214,37 @@ async function handle(req, res, url) {
 
 async function forward(req, res, url) {
   // Read-only: the anon key can still call production RPCs that write (track_site_event).
-  if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 403, { message: `El mock no escribe en producción (${req.method} ${url.pathname}).` })
-  if (!UPSTREAM || !UPSTREAM_KEY) return send(res, 502, { message: 'Sin proyecto real: completá .env.local o SUPABASE_UPSTREAM_URL/_ANON_KEY.' })
+  if (req.method !== 'GET' && req.method !== 'HEAD') {return send(res, 403, { message: `El mock no escribe en producción (${req.method} ${url.pathname}).` })}
+  if (!UPSTREAM || !UPSTREAM_KEY) {return send(res, 502, { message: 'Sin proyecto real: completá .env.local o SUPABASE_UPSTREAM_URL/_ANON_KEY.' })}
   const headers = { ...req.headers, apikey: UPSTREAM_KEY, authorization: `Bearer ${UPSTREAM_KEY}` }
-  for (const name of ['host', 'origin', 'referer', 'accept-encoding', 'content-length']) delete headers[name]
+  for (const name of ['host', 'origin', 'referer', 'accept-encoding', 'content-length']) {delete headers[name]}
   const body = method => method === 'GET' || method === 'HEAD' ? undefined : readBody(req)
   const upstream = await fetch(`${UPSTREAM}${url.pathname}${url.search}`, { method: req.method, headers, body: await body(req.method) })
   const responseHeaders = {}
   upstream.headers.forEach((value, name) => {
-    if (!['access-control-allow-origin', 'content-encoding', 'transfer-encoding', 'content-length'].includes(name)) responseHeaders[name] = value
+    if (!['access-control-allow-origin', 'content-encoding', 'transfer-encoding', 'content-length'].includes(name)) {responseHeaders[name] = value}
   })
   res.writeHead(upstream.status, responseHeaders)
   res.end(Buffer.from(await upstream.arrayBuffer()))
 }
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', '*')
   res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Content-Type')
-  if (req.method === 'OPTIONS') return send(res, 204)
-  try {
-    await handle(req, res, new URL(req.url ?? '/', ORIGIN))
-  } catch (error) {
-    console.error('[dev-mock]', error)
-    send(res, 500, { message: String(error) })
+  if (req.method === 'OPTIONS') {
+    send(res, 204)
+    return
   }
+  void (async () => {
+    try {
+      await handle(req, res, new URL(req.url ?? '/', ORIGIN))
+    } catch (error) {
+      console.error('[dev-mock]', error)
+      send(res, 500, { message: String(error) })
+    }
+  })()
 })
 
 server.listen(PORT, '127.0.0.1', () => {

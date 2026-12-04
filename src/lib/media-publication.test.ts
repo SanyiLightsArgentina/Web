@@ -5,8 +5,8 @@ import type { MediaStore } from './media'
 const ORIGIN = 'https://project.supabase.co'
 
 function memoryMediaStore() {
-  const uploaded: string[] = []
-  const removed: string[] = []
+  const uploaded: Array<string> = []
+  const removed: Array<string> = []
   const store: MediaStore = {
     async upload(bucket, path) {
       uploaded.push(`${bucket}/${path}`)
@@ -68,7 +68,7 @@ describe('MediaPublication for price-list images', () => {
     const url = await session.upload(jpeg(), { kind: 'price-list-image' })
 
     let finishWrite!: () => void
-    const write = new Promise<string[]>(resolve => { finishWrite = () => resolve([url]) })
+    const write = new Promise<Array<string>>(resolve => { finishWrite = () => resolve([url]) })
     const publishing = session.publish([], () => write)
     const discarding = session.discard()
 

@@ -25,8 +25,8 @@ export function NavigationLinks({ layout, onNavigate, onContact }: {
       const linkClass = mobile
         ? `flex items-center px-3 py-2 text-lg font-medium rounded-md transition-colors ${selected ? 'bg-primary text-white' : 'hover:bg-muted'}`
         : `transition-all duration-300 px-4 py-2 rounded-md ${selected ? 'bg-primary text-white' : 'text-white hover:bg-white/20'}`
-      if (entry.path === '#contacto') return <a key={entry.path} href={entry.path} className={linkClass} onClick={event => { onContact(event); onNavigate?.() }}>{entry.label}</a>
-      if (entry.path !== '/productos') return <Link key={entry.path} to={entry.path} className={linkClass} onClick={onNavigate}>{entry.label}</Link>
+      if (entry.path === '#contacto') {return <a key={entry.path} href={entry.path} className={linkClass} onClick={event => { onContact(event); onNavigate?.() }}>{entry.label}</a>}
+      if (entry.path !== '/productos') {return <Link key={entry.path} to={entry.path} className={linkClass} onClick={onNavigate}>{entry.label}</Link>}
       return <div key={entry.path} className={mobile ? 'flex flex-col gap-2' : 'group relative'}>
         {mobile ? <div className={`px-3 py-2 text-lg font-medium ${selected ? 'text-primary' : 'text-muted-foreground'}`}>{entry.label}</div> : <Button variant="ghost" className={`${linkClass} flex items-center gap-1`}>{entry.label}<ChevronDown data-icon="inline-end" /></Button>}
         <div className={mobile ? 'flex flex-col gap-1' : 'absolute top-full left-0 mt-1 w-48 bg-white rounded-md shadow-lg border border-gray-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-200'}>

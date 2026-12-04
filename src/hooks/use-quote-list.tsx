@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 type QuoteListContextValue = {
-  items: string[];
+  items: Array<string>;
   has: (model: string) => boolean;
   add: (model: string) => void;
   remove: (model: string) => void;
@@ -13,25 +13,24 @@ const QuoteListContext = createContext<QuoteListContextValue | undefined>(undefi
 
 const STORAGE_KEY = "quote_list_models";
 
-function readStoredItems(): string[] {
+function readStoredItems(): Array<string> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
-  } catch (err) {
-    console.warn("Failed to read quote list from storage", err);
+  } catch {
     return [];
   }
 }
 
 export const QuoteListProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [items, setItems] = useState<string[]>(readStoredItems);
+  const [items, setItems] = useState<Array<string>>(readStoredItems);
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch (err) {
-      console.warn("Failed to write quote list to storage", err);
+    } catch {
+      // Storage may be unavailable in private browsing modes.
     }
   }, [items]);
 
@@ -49,6 +48,6 @@ export const QuoteListProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
 export const useQuoteList = (): QuoteListContextValue => {
   const ctx = useContext(QuoteListContext);
-  if (!ctx) throw new Error("useQuoteList must be used within a QuoteListProvider");
+  if (!ctx) {throw new Error("useQuoteList must be used within a QuoteListProvider");}
   return ctx;
 };

@@ -1,11 +1,6 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it } from 'vitest'
-import {
-  CatalogWriteError,
-  createSupabaseCatalogWrites,
-  productWritePayload,
-  type ProductDraft,
-} from './catalog-writes'
+import { CatalogWriteError, createSupabaseCatalogWrites, productWritePayload } from './catalog-writes';
+import type { ProductDraft } from './catalog-writes';
 
 // Shaped like a row read back from the database, including server-managed fields.
 const draft = {
@@ -21,16 +16,18 @@ const draft = {
   new: true,
 } as ProductDraft & { created_at: string; updated_at: string }
 
-type Response = { data?: unknown[] | null; error?: { message: string } | null }
+type Response = { data?: Array<unknown> | null; error?: { message: string } | null }
 
-function fakeClient(response: Response): SupabaseClient {
-  return {
+function fakeWrites(response: Response) {
+  const select = () => Object.assign(Promise.resolve(response), { returns: () => Promise.resolve(response) })
+  const client: any = {
     from: () => ({
-      insert: () => ({ select: async () => response }),
-      update: () => ({ eq: () => ({ select: async () => response }) }),
+      insert: () => ({ select }),
+      update: () => ({ eq: () => ({ select }) }),
       delete: () => ({ eq: async () => response }),
     }),
-  } as unknown as SupabaseClient
+  }
+  return createSupabaseCatalogWrites(client)
 }
 
 describe('productWritePayload', () => {
@@ -54,23 +51,23 @@ describe('productWritePayload', () => {
 describe('Supabase catalog store', () => {
   it('returns the inserted row', async () => {
     const row = { id: 8, model: 'SPL-LED-800' }
-    const store = createSupabaseCatalogWrites(fakeClient({ data: [row], error: null }))
+    const store = fakeWrites({ data: [row], error: null })
     await expect(store.insertProduct(draft)).resolves.toEqual(row)
   })
 
   it('normalizes insert failures into one error type', async () => {
-    const store = createSupabaseCatalogWrites(fakeClient({ error: { message: 'boom' } }))
+    const store = fakeWrites({ error: { message: 'boom' } })
     await expect(store.insertProduct(draft)).rejects.toBeInstanceOf(CatalogWriteError)
     await expect(store.insertProduct(draft)).rejects.toThrow('No se pudo agregar el producto: boom')
   })
 
   it('deletes by id without returning a row', async () => {
-    const store = createSupabaseCatalogWrites(fakeClient({ error: null }))
+    const store = fakeWrites({ error: null })
     await expect(store.deleteProduct(8)).resolves.toBeUndefined()
   })
 
   it('reports category write failures through the same type', async () => {
-    const store = createSupabaseCatalogWrites(fakeClient({ error: { message: 'duplicate' } }))
+    const store = fakeWrites({ error: { message: 'duplicate' } })
     await expect(store.insertCategory('Laser')).rejects.toBeInstanceOf(CatalogWriteError)
   })
 })

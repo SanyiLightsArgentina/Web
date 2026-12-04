@@ -12,9 +12,11 @@ import {
 
 import logo from "@/assets/logo.png";
 
+const CURRENT_YEAR = new Date().getFullYear();
+
 export const Footer = () => {
   const { settings: { contact } } = useSiteSettings();
-  const currentYear = new Date().getFullYear();
+  const currentYear = CURRENT_YEAR;
 
   return (
     <footer id="contacto" className="bg-gray-900 text-white">

@@ -9,7 +9,7 @@ export function modelWhatsAppMessage(model: string): string {
   return `Hola! Quisiera cotizar el modelo: ${model}\n\nMuchas gracias!`
 }
 
-export function modelsWhatsAppMessage(models: readonly string[]): string {
+export function modelsWhatsAppMessage(models: ReadonlyArray<string>): string {
   const pretty = models.map((model, index) => `${index + 1}. ${model}`).join('\n')
   return `Hola! Quisiera cotizar los siguientes modelos:\n\n${pretty}\n\nMuchas gracias!`
 }

@@ -3,15 +3,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PRICE_LIST_LIMITS, parsePriceListCsv } from './price-list'
-import {
-  CHANNELS,
-  MAX_QUERY_LENGTH,
-  SITE_EVENT_KINDS,
-  SITE_EVENT_SOURCES,
-  SITE_PAGES,
-  TRACKED_EVENT_KINDS,
-  type SiteEvent,
-} from './site-metrics'
+import { CHANNELS, MAX_QUERY_LENGTH, SITE_EVENT_KINDS, SITE_EVENT_SOURCES, SITE_PAGES, TRACKED_EVENT_KINDS } from './site-metrics';
+import type { SiteEvent } from './site-metrics';
 
 // Compile-time guard: SiteEvent['kind'] and TRACKED_EVENT_KINDS cannot drift apart.
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never
@@ -22,15 +15,15 @@ void _trackedKindsMatchSiteEvent
 // These checks fail when one side changes without the other.
 const sql = readFileSync(resolve(process.cwd(), 'scripts/price-list-and-metrics.sql'), 'utf8')
 
-function extractQuotedList(pattern: RegExp): string[] {
+function extractQuotedList(pattern: RegExp): Array<string> {
   const match = sql.match(pattern)
-  if (!match) throw new Error(`SQL pattern not found: ${pattern}`)
+  if (!match) {throw new Error(`SQL pattern not found: ${pattern}`)}
   return Array.from(match[1].matchAll(/'([^']+)'/g), entry => entry[1]).sort()
 }
 
 function extractLimit(pattern: RegExp): number {
   const match = sql.match(pattern)
-  if (!match) throw new Error(`SQL limit pattern not found: ${pattern}`)
+  if (!match) {throw new Error(`SQL limit pattern not found: ${pattern}`)}
   return Number(match[1])
 }
 

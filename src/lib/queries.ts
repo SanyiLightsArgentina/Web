@@ -26,7 +26,7 @@ export const SITE_SETTINGS_STALE_TIME_MS = 60 * 1000
 /** Which reads each admin write makes stale. */
 export type WriteKind = 'product' | 'category' | 'category-order' | 'site-section' | 'price-list' | 'price-link'
 
-const dependents: Record<WriteKind, readonly (readonly string[])[]> = {
+const dependents: Record<WriteKind, ReadonlyArray<ReadonlyArray<string>>> = {
   product: [queryKeys.products],
   // Renaming or removing a Category changes the label stored on every Product.
   category: [queryKeys.products, queryKeys.categories],

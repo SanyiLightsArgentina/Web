@@ -10,8 +10,10 @@ export interface AdminUser {
 export function getAdminUser(
   user: Pick<User, 'id' | 'app_metadata'> | null,
 ): AdminUser | null {
-  if (!user || user.app_metadata?.role !== 'admin') return null
-  return { id: user.id, username: user.app_metadata.username || 'admin', role: 'admin' }
+  if (!user || user.app_metadata?.role !== 'admin') {return null}
+  const rawUsername: unknown = user.app_metadata.username
+  const username = typeof rawUsername === 'string' && rawUsername ? rawUsername : 'admin'
+  return { id: user.id, username, role: 'admin' }
 }
 
 /** Admin session authentication and observation, behind the Backend seam. */
@@ -26,13 +28,13 @@ export function createSupabaseAdminAuth(client: SupabaseClient): AdminAuthStore 
   return {
     async authenticate(username, password) {
       const normalized = username.trim().toLowerCase()
-      if (!/^[a-z0-9_-]+$/.test(normalized)) throw new Error('Credenciales incorrectas')
+      if (!/^[a-z0-9_-]+$/.test(normalized)) {throw new Error('Credenciales incorrectas')}
       // Internal Auth identifier; the admin keeps using their username.
       const { data, error } = await client.auth.signInWithPassword({
         email: `${normalized}@panel.sanyilights.invalid`,
         password,
       })
-      if (error) throw new Error('Credenciales incorrectas')
+      if (error) {throw new Error('Credenciales incorrectas')}
       const admin = getAdminUser(data.user)
       if (!admin) {
         await client.auth.signOut()
@@ -48,7 +50,7 @@ export function createSupabaseAdminAuth(client: SupabaseClient): AdminAuthStore 
 
     async signOut() {
       const { error } = await client.auth.signOut()
-      if (error) throw new Error('No se pudo cerrar la sesión')
+      if (error) {throw new Error('No se pudo cerrar la sesión')}
     },
 
     observe(onChange) {

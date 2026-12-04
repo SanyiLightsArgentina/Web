@@ -6,7 +6,7 @@ export type VideoSource =
   | { kind: 'direct' | 'unsupported'; url: string }
 
 function startSeconds(value: string): number {
-  if (/^\d+$/.test(value)) return Number(value)
+  if (/^\d+$/.test(value)) {return Number(value)}
   const time = value.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/)
   return time ? Number(time[1] ?? 0) * 3600 + Number(time[2] ?? 0) * 60 + Number(time[3] ?? 0) : 0
 }
@@ -15,7 +15,7 @@ function startSeconds(value: string): number {
 export function parseVideoSource(value: string): VideoSource {
   try {
     const url = new URL(value)
-    if (!['http:', 'https:'].includes(url.protocol)) return { kind: 'unsupported', url: value }
+    if (!['http:', 'https:'].includes(url.protocol)) {return { kind: 'unsupported', url: value }}
     const host = url.hostname.replace(/^www\./, '')
     const id = host === 'youtu.be' ? url.pathname.slice(1) :
       ['youtube.com', 'm.youtube.com', 'youtube-nocookie.com'].includes(host)

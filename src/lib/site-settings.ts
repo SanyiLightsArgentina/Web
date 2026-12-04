@@ -15,11 +15,11 @@ export interface ContactSettings {
 }
 export interface SiteClient { id: string; company: string; logo: string; link: string }
 export interface SiteSettings {
-  clients: SiteClient[];
-  hero: HeroSlide[];
-  videos: { items: SiteVideo[]; channelUrl: string };
+  clients: Array<SiteClient>;
+  hero: Array<HeroSlide>;
+  videos: { items: Array<SiteVideo>; channelUrl: string };
   contact: ContactSettings;
-  category_order: number[];
+  category_order: Array<number>;
 }
 /**
  * Limits every Site section save must respect. save_site_section
@@ -29,18 +29,18 @@ export interface SiteSettings {
 export const SITE_SECTION_LIMITS = {
   maxClients: 100,
   maxCompanyLength: 160,
-  maxSectionBytes: 262144,
+  maxSectionBytes: 262_144,
 } as const
 
 /** Category IDs are positive integers (serial keys). */
-export const isCategoryId = (id: unknown): id is number => Number.isInteger(id) && (id as number) > 0
+export const isCategoryId = (id: unknown): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0
 
 export type SiteSectionUpdate = {
   [K in keyof SiteSettings]: { key: K; value: SiteSettings[K] }
 }[keyof SiteSettings]
 
 /** Media URLs one Site section references; sections without media reference none. */
-export function siteSectionMediaUrls(update: SiteSectionUpdate): string[] {
+export function siteSectionMediaUrls(update: SiteSectionUpdate): Array<string> {
   switch (update.key) {
     case 'hero': return update.value.map(slide => slide.src)
     case 'videos': return update.value.items.map(video => video.url)
@@ -50,9 +50,12 @@ export function siteSectionMediaUrls(update: SiteSectionUpdate): string[] {
 }
 
 /** Media URLs every Site section references. */
-export function siteMediaUrls(settings: SiteSettings): string[] {
-  return (Object.keys(settings) as (keyof SiteSettings)[])
-    .flatMap(key => siteSectionMediaUrls({ key, value: settings[key] } as SiteSectionUpdate))
+export function siteMediaUrls(settings: SiteSettings): Array<string> {
+  return [
+    ...siteSectionMediaUrls({ key: 'hero', value: settings.hero }),
+    ...siteSectionMediaUrls({ key: 'videos', value: settings.videos }),
+    ...siteSectionMediaUrls({ key: 'clients', value: settings.clients }),
+  ]
 }
 
 /** Normalize and validate edits, without applying read-time defaults to invalid drafts. */
@@ -183,7 +186,8 @@ export interface SiteSettingsRow {
   value: unknown
 }
 
-type JsonRecord = Record<string, unknown>
+type JsonValue = string | number | boolean | null | undefined | ReadonlyArray<JsonValue> | { readonly [key: string]: JsonValue }
+type JsonRecord = { readonly [key: string]: JsonValue }
 
 const isRecord = (value: unknown): value is JsonRecord =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -196,10 +200,10 @@ const asBoolean = (value: unknown, fallback: boolean): boolean =>
 
 const clone = <T,>(value: T): T => structuredClone(value)
 
-function parseHero(value: unknown): HeroSlide[] {
-  if (!Array.isArray(value)) return clone(defaultSettings.hero)
-  const slides = value.flatMap((item): HeroSlide[] => {
-    if (!isRecord(item)) return []
+function parseHero(value: unknown): Array<HeroSlide> {
+  if (!Array.isArray(value)) {return clone(defaultSettings.hero)}
+  const slides = value.flatMap((item): Array<HeroSlide> => {
+    if (!isRecord(item)) {return []}
     const type = item.type === 'image' || item.type === 'video' ? item.type : null
     if (
       !type ||
@@ -207,7 +211,7 @@ function parseHero(value: unknown): HeroSlide[] {
       typeof item.title !== 'string' ||
       typeof item.subtitle !== 'string' ||
       typeof item.productRoute !== 'string'
-    ) return []
+    ) {return []}
     return [{
       type,
       src: item.src,
@@ -221,11 +225,11 @@ function parseHero(value: unknown): HeroSlide[] {
 }
 
 function parseVideos(value: unknown): SiteSettings['videos'] {
-  if (!isRecord(value)) return clone(defaultSettings.videos)
+  if (!isRecord(value)) {return clone(defaultSettings.videos)}
   const storedItems = value.items
   const items = Array.isArray(storedItems)
-    ? storedItems.flatMap((item): SiteVideo[] => {
-        if (!isRecord(item) || typeof item.id !== 'string' || typeof item.title !== 'string' || typeof item.url !== 'string') return []
+    ? storedItems.flatMap((item): Array<SiteVideo> => {
+        if (!isRecord(item) || typeof item.id !== 'string' || typeof item.title !== 'string' || typeof item.url !== 'string') {return []}
         return [{ id: item.id, title: item.title, url: item.url }]
       })
     : []
@@ -238,7 +242,7 @@ function parseVideos(value: unknown): SiteSettings['videos'] {
 }
 
 function parseContact(value: unknown): ContactSettings {
-  if (!isRecord(value)) return clone(defaultSettings.contact)
+  if (!isRecord(value)) {return clone(defaultSettings.contact)}
   return {
     phone: asString(value.phone, defaultSettings.contact.phone),
     phoneLabel: asString(value.phoneLabel, defaultSettings.contact.phoneLabel),
@@ -251,15 +255,15 @@ function parseContact(value: unknown): ContactSettings {
   }
 }
 
-function parseCategoryOrder(value: unknown): number[] {
-  if (!Array.isArray(value)) return clone(defaultSettings.category_order)
+function parseCategoryOrder(value: unknown): Array<number> {
+  if (!Array.isArray(value)) {return clone(defaultSettings.category_order)}
   return value.filter(isCategoryId)
 }
 
-function parseClients(value: unknown): SiteClient[] {
-  if (!Array.isArray(value)) return clone(defaultSettings.clients)
-  return value.flatMap((item): SiteClient[] => {
-    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.company !== 'string') return []
+function parseClients(value: unknown): Array<SiteClient> {
+  if (!Array.isArray(value)) {return clone(defaultSettings.clients)}
+  return value.flatMap((item): Array<SiteClient> => {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.company !== 'string') {return []}
     return [{
       id: item.id,
       company: item.company,
@@ -274,10 +278,10 @@ function parseClients(value: unknown): SiteClient[] {
  * parsed on its own, so a partial or invalid row falls back to that section's
  * defaults instead of replacing the whole object.
  */
-export function parseSiteSettings(rows: readonly SiteSettingsRow[] | null | undefined): SiteSettings {
+export function parseSiteSettings(rows: ReadonlyArray<SiteSettingsRow> | null | undefined): SiteSettings {
   const settings = clone(defaultSettings)
   for (const row of rows ?? []) {
-    if (!isRecord(row) || typeof row.key !== 'string') continue
+    if (!isRecord(row) || typeof row.key !== 'string') {continue}
     switch (row.key) {
       case 'hero':
         settings.hero = parseHero(row.value)

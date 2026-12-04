@@ -3,7 +3,7 @@ import { presentProduct } from "@/lib/product-presentation";
 import { ProductCard } from "@/components/ui/product-card";
 
 interface RelatedProductsProps {
-  relatedProducts: CatalogProduct[];
+  relatedProducts: Array<CatalogProduct>;
 }
 
 export const RelatedProducts = ({ relatedProducts }: RelatedProductsProps) => {

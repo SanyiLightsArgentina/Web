@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState } from 'react';
+import type { FormEvent } from 'react';
 import { Button } from './button'
 import { Input } from './input'
 import { Label } from './label'
@@ -7,12 +8,13 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import type { Product } from '@/data/products'
 import type { Category } from '@/lib/catalog'
 import { toast } from '@/hooks/use-toast'
-import { productMedia, productMediaFields, type ProductDetailsDraft, type ProductMedia } from '@/lib/product-media'
+import { productMedia, productMediaFields } from '@/lib/product-media';
+import type { ProductDetailsDraft, ProductMedia } from '@/lib/product-media';
 import { MediaField } from './media-field'
 
 interface ProductFormProps {
   product?: Product
-  categories: Category[]
+  categories: Array<Category>
   onSubmit: (details: ProductDetailsDraft, media: ProductMedia) => Promise<void>
   onCancel: () => void
   loading?: boolean
@@ -27,29 +29,27 @@ function productDetails(product?: Product) {
 }
 
 export function ProductForm({ product, categories, onSubmit, onCancel, loading = false }: ProductFormProps) {
+  const [prevProduct, setPrevProduct] = useState(product)
   const [formData, setFormData] = useState(() => productDetails(product))
   const [media, setMedia] = useState(() => productMedia(product))
 
-  useEffect(() => {
+  if (prevProduct !== product) {
+    setPrevProduct(product)
     setFormData(productDetails(product))
     setMedia(productMedia(product))
-  }, [product])
+  }
 
-  useEffect(() => {
-    if (categories.length && !product && formData.category_id === 0) {
-      setFormData(previous => ({ ...previous, category_id: categories[0].id }))
-    }
-  }, [categories, product, formData.category_id])
+  const effectiveCategoryId = formData.category_id || (!product && categories.length ? categories[0].id : 0)
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (loading) return
-    if (!formData.model.trim() || !formData.description.trim() || !formData.category_id) {
+    if (loading) {return}
+    if (!formData.model.trim() || !formData.description.trim() || !effectiveCategoryId) {
       toast({ title: 'No se pudo guardar', description: 'Completá el modelo, la descripción y la categoría.', variant: 'destructive' })
       return
     }
     try {
-      await onSubmit({ ...formData, id: product?.id }, media)
+      await onSubmit({ ...formData, category_id: effectiveCategoryId, id: product?.id }, media)
     } catch {
       // The publishing module reports the failure and retains progress for retry.
     }
@@ -68,7 +68,7 @@ export function ProductForm({ product, categories, onSubmit, onCancel, loading =
           <div className="flex flex-col gap-2">
             <Label htmlFor="category">Categoría *</Label>
             {!categories.length ? <div className="p-3 border border-red-200 rounded-md bg-red-50"><span className="text-sm text-red-600">No hay categorías disponibles. Por favor, crea algunas categorías primero.</span></div> :
-              <Select value={formData.category_id > 0 ? String(formData.category_id) : ''} onValueChange={value => setFormData(p => ({ ...p, category_id: Number(value) }))}>
+              <Select value={effectiveCategoryId > 0 ? String(effectiveCategoryId) : ''} onValueChange={value => setFormData(p => ({ ...p, category_id: Number(value) }))}>
                 <SelectTrigger id="category"><SelectValue placeholder="Selecciona una categoría" /></SelectTrigger>
                 <SelectContent><SelectGroup>{categories.map(category => <SelectItem key={category.id} value={String(category.id)}>{category.name}</SelectItem>)}</SelectGroup></SelectContent>
               </Select>}

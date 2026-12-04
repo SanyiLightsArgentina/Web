@@ -9,7 +9,7 @@ interface AdminHeaderProps {
 }
 
 export function AdminHeader({ onLogout, section }: AdminHeaderProps) {
-  const logout = () => onLogout().catch(error => toast({
+  const logout = () => onLogout().catch((error: unknown) => toast({
     variant: 'destructive',
     title: 'No se pudo cerrar la sesión',
     description: error instanceof Error ? error.message : 'Volvé a intentar.',

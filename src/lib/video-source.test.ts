@@ -9,7 +9,7 @@ describe('video source', () => {
   it.each([['90', 90], ['1m30s', 90], ['1h2m3s', 3723], ['2m', 120], ['9s', 9], ['bad', 0], ['-1', 0]])('parses t=%s as %i seconds', (time, seconds) => {
     const source = parseVideoSource(`https://youtu.be/${id}?t=${time}`)
     expect(source).toMatchObject({ kind: 'youtube', startSeconds: seconds })
-    if (source.kind === 'youtube') expect(new URL(source.heroEmbedUrl).searchParams.get('start')).toBe(String(seconds))
+    if (source.kind === 'youtube') {expect(new URL(source.heroEmbedUrl).searchParams.get('start')).toBe(String(seconds))}
   })
   it('preserves embed start parameters and signed direct file URLs', () => {
     expect(parseVideoSource(`https://youtube.com/embed/${id}?start=30`)).toMatchObject({ startSeconds: 30, embedUrl: `https://www.youtube.com/embed/${id}?start=30` })

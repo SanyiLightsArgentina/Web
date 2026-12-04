@@ -1,10 +1,9 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TouchEvent } from 'react'
 import { useCarousel } from './use-carousel'
 
 afterEach(() => vi.useRealTimers())
-const touch = (x: number) => ({ targetTouches: [{ clientX: x }] }) as unknown as TouchEvent
+const touch = (x: number): any => ({ targetTouches: [{ clientX: x }] })
 
 describe('useCarousel', () => {
   it('wraps and stays valid as the list shrinks or empties', () => {
@@ -19,11 +18,11 @@ describe('useCarousel', () => {
   })
   it('autoplays at the configured interval and cleans up', () => {
     vi.useFakeTimers()
-    const { result, unmount } = renderHook(() => useCarousel(3, 5_000))
-    act(() => { vi.advanceTimersByTime(5_000) })
+    const { result, unmount } = renderHook(() => useCarousel(3, 5000))
+    act(() => { vi.advanceTimersByTime(5000) })
     expect(result.current.index).toBe(1)
     act(() => result.current.goTo(2))
-    act(() => { vi.advanceTimersByTime(5_000) })
+    act(() => { vi.advanceTimersByTime(5000) })
     expect(result.current.index).toBe(0)
     unmount()
     expect(vi.getTimerCount()).toBe(0)

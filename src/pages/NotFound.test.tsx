@@ -12,8 +12,8 @@ vi.mock('@/hooks/useSEO', () => ({ useSEO: () => {} }))
 
 it('opens WhatsApp through the backend seam and tracks the click on the 404 page', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const popup = { opener: window, location: { href: '' }, close: vi.fn() }
-  vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window)
+  const popup: any = { opener: window, location: { href: '' }, close: vi.fn() }
+  vi.spyOn(window, 'open').mockReturnValue(popup)
 
   const track = vi.fn(async () => {})
   const backend = testBackend({

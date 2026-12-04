@@ -1,10 +1,12 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import { ChevronDown, Compass, Eye, LayoutGrid, Link2, MessageCircle, MousePointerClick, Search, Tags, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { usePriceListLinks } from '@/hooks/use-price-list';
 import { useSiteMetrics } from '@/hooks/use-track';
-import { summarizeMetrics, type Channel, type SiteMetrics, type SitePage } from '@/lib/site-metrics';
+import { summarizeMetrics } from '@/lib/site-metrics';
+import type { Channel, SiteMetrics, SitePage } from '@/lib/site-metrics';
 
 const RANGES = [7, 30, 90] as const;
 const number = new Intl.NumberFormat('es-AR');
@@ -17,10 +19,10 @@ function formatDay(day: string, style: 'short' | 'long' = 'short') {
 }
 
 function ago(iso: string) {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (minutes < 60) return 'hace un rato';
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 60) {return 'hace un rato';}
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `hace ${hours} h`;
+  if (hours < 24) {return `hace ${hours} h`;}
   const days = Math.round(hours / 24);
   return days === 1 ? 'ayer' : `hace ${days} días`;
 }
@@ -134,9 +136,9 @@ function ChannelsCard({ rows, total }: { rows: SiteMetrics['channels']; total: n
 
 // KPI with sparkline -----------------------------------------------------------
 
-function Sparkline({ values }: { values: number[] }) {
+function Sparkline({ values }: { values: Array<number> }) {
   const gradient = useId();
-  if (values.length < 2) return null;
+  if (values.length < 2) {return null;}
   const max = Math.max(1, ...values);
   const points = values.map((value, index) => [(index / (values.length - 1)) * 100, 30 - (value / max) * 26 - 2] as const);
   const line = points.map(([x, y], index) => `${index ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
@@ -147,7 +149,7 @@ function Sparkline({ values }: { values: number[] }) {
   </svg>;
 }
 
-function Kpi({ icon, label, value, series, footer }: { icon: ReactNode; label: string; value: number; series?: number[]; footer?: ReactNode }) {
+function Kpi({ icon, label, value, series, footer }: { icon: ReactNode; label: string; value: number; series?: Array<number>; footer?: ReactNode }) {
   return <Card className="overflow-hidden">
     <CardContent className="flex h-full flex-col p-5 pb-0">
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -175,7 +177,7 @@ function ActivityChart({ daily }: { daily: SiteMetrics['daily'] }) {
   const x = (index: number) => (daily.length < 2 ? W / 2 : (index / (daily.length - 1)) * W);
   const y = (value: number) => H - (value / top) * H;
   const line = values.map((value, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
-  const active = hover == null ? null : daily[hover];
+  const active = hover === null ? null : daily[hover];
   const total = values.reduce((sum, value) => sum + value, 0);
   const label = metric === 'views' ? 'páginas vistas' : 'visitantes';
 
@@ -207,9 +209,9 @@ function ActivityChart({ daily }: { daily: SiteMetrics['daily'] }) {
               <line x1="0" x2={W} y1={H} y2={H} stroke="hsl(var(--border))" vectorEffect="non-scaling-stroke" />
               <path d={`${line} L${W},${H} L0,${H} Z`} fill={`url(#${gradient})`} />
               <path d={line} fill="none" stroke="hsl(var(--primary))" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-              {hover != null && <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="hsl(var(--foreground))" strokeOpacity="0.25" vectorEffect="non-scaling-stroke" />}
+              {hover !== null && <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="hsl(var(--foreground))" strokeOpacity="0.25" vectorEffect="non-scaling-stroke" />}
             </svg>
-            {active && hover != null && <>
+            {active && hover !== null && <>
               <span className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary shadow" style={{ left: `${(x(hover) / W) * 100}%`, top: `${(y(values[hover]) / H) * 100}%` }} />
               <div className="pointer-events-none absolute top-0 z-10 rounded-lg border bg-popover px-3 py-2 text-xs shadow-md"
                 style={{ left: `${(x(hover) / W) * 100}%`, transform: `translateX(${hover > daily.length / 2 ? 'calc(-100% - 12px)' : '12px'})` }}>
@@ -235,7 +237,7 @@ function ActivityChart({ daily }: { daily: SiteMetrics['daily'] }) {
 
 // Rankings ---------------------------------------------------------------------
 
-function Ranking({ title, icon, empty, rows }: { title: string; icon: ReactNode; empty: string; rows: { label: string; value: number; tag?: string; alert?: boolean }[] }) {
+function Ranking({ title, icon, empty, rows }: { title: string; icon: ReactNode; empty: string; rows: Array<{ label: string; value: number; tag?: string; alert?: boolean }> }) {
   const max = Math.max(1, ...rows.map(row => row.value));
   return <Card>
     <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-lg"><span className="text-muted-foreground" aria-hidden="true">{icon}</span>{title}</CardTitle></CardHeader>

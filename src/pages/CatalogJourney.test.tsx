@@ -10,7 +10,7 @@ import { testBackend } from '@/test/backend'
 import Products from './Products'
 import ProductDetail from './ProductDetail'
 
-const catalog = vi.hoisted(() => ({ products: [] as CatalogProduct[], categories: [{ id: 1, name: 'Lights' }], isLoaded: true, error: null, refetch: vi.fn() }))
+const catalog = vi.hoisted(() => ({ products: [] as Array<CatalogProduct>, categories: [{ id: 1, name: 'Lights' }], isLoaded: true, error: null, refetch: vi.fn() }))
 vi.mock('@/hooks/use-catalog', () => ({ useCatalog: () => catalog }))
 vi.mock('@/hooks/useSEO', () => ({ useSEO: () => {} }))
 vi.mock('@/components/sections/Footer', () => ({ Footer: () => null }))
@@ -18,7 +18,7 @@ vi.mock('@/components/sections/Footer', () => ({ Footer: () => null }))
 function LocationProbe() {
   const location = useLocation()
   const navigate = useNavigate()
-  return <><output data-testid="location">{location.pathname + location.search}</output><button onClick={() => navigate(-1)}>Browser Back</button></>
+  return <><output data-testid="location">{location.pathname + location.search}</output><button type="button" onClick={() => navigate(-1)}>Browser Back</button></>
 }
 function app(entry: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -57,7 +57,7 @@ describe('catalog → Product → catalog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Ver Detalles' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Lamp 00' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver a Productos' })).toHaveAttribute('href', origin)
-    await user.click(screen.getByRole('heading', { name: 'Lamp 01' }).closest('a')!)
+    await user.click(screen.getByRole('heading', { name: 'Lamp 01' }).closest('a'))
     expect(screen.getByRole('heading', { level: 1, name: 'Lamp 01' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Volver a Productos' }))
     expect(screen.getByTestId('location')).toHaveTextContent(origin)
@@ -69,7 +69,7 @@ describe('catalog → Product → catalog', () => {
     const user = userEvent.setup()
     const origin = '/productos?categoria=Lights&pagina=2'
     render(app(origin))
-    await user.click(screen.getByRole('heading', { name: 'Lamp 20' }).closest('a')!)
+    await user.click(screen.getByRole('heading', { name: 'Lamp 20' }).closest('a'))
     expect(screen.getByRole('link', { name: 'Volver a Productos' })).toHaveAttribute('href', origin)
     await user.click(screen.getByRole('button', { name: 'Browser Back' }))
     expect(screen.getByTestId('location')).toHaveTextContent(origin)
@@ -85,7 +85,7 @@ describe('catalog → Product → catalog', () => {
     const user = userEvent.setup()
     const origin = '/productos?categoria=Lights&pagina=2'
     const view = render(app(origin))
-    await user.click(screen.getByRole('heading', { name: 'Lamp 20' }).closest('a')!)
+    await user.click(screen.getByRole('heading', { name: 'Lamp 20' }).closest('a'))
     catalog.products = []
     view.rerender(app(origin))
     expect(screen.getByRole('heading', { name: 'Producto no encontrado' })).toBeInTheDocument()
@@ -99,7 +99,7 @@ describe('catalog → Product → catalog', () => {
     const view = render(app(origin))
     Object.defineProperty(window, 'scrollY', { value: 920 })
     fireEvent.scroll(window)
-    await user.click(screen.getByRole('heading', { name: 'Lamp 20' }).closest('a')!)
+    await user.click(screen.getByRole('heading', { name: 'Lamp 20' }).closest('a'))
     catalog.isLoaded = false
     vi.mocked(window.scrollTo).mockClear()
     await user.click(screen.getByRole('link', { name: 'Volver a Productos' }))

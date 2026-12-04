@@ -1,14 +1,14 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FormEvent } from 'react'
 import { createMediaPublication } from '@/lib/media-publication'
-import { defaultSettings, type SiteSectionUpdate, type SiteSettings } from '@/lib/site-settings'
+import { defaultSettings } from '@/lib/site-settings';
+import type { SiteSectionUpdate, SiteSettings } from '@/lib/site-settings';
 import { backendWrapper } from '@/test/backend'
 import { useSiteDraft } from './use-site-draft'
 
 const save = vi.hoisted(() => ({ mutateAsync: vi.fn(), isPending: false }))
 vi.mock('./use-site-settings', () => ({ useSaveSiteSection: () => save }))
-const event = { preventDefault: () => {} } as FormEvent
+const event: any = { preventDefault: () => {} }
 
 const origin = 'https://project.supabase.co'
 const url = (bucket: string, path: string) => `${origin}/storage/v1/object/public/${bucket}/${path}`
@@ -18,11 +18,11 @@ function storage() {
     upload: vi.fn(async (bucket: string, path: string) => url(bucket, path)),
     remove: vi.fn(async (_bucket: string, _path: string) => {}),
   }
-  const references = vi.fn(async (): Promise<string[]> => [])
+  const references = vi.fn(async (): Promise<Array<string>> => [])
   return { store, references, publication: createMediaPublication(store, origin, references) }
 }
 const logo = (name: string) => new File(['png'], name, { type: 'image/png' })
-const withClients = (logos: string[]): SiteSettings =>
+const withClients = (logos: Array<string>): SiteSettings =>
   ({ ...defaultSettings, clients: logos.map((logo, index) => ({ id: String(index), company: 'Co', logo, link: '' })) })
 
 beforeEach(() => {
@@ -84,9 +84,11 @@ describe('site draft', () => {
     act(() => result.current.setDraft(d => ({ ...d, clients: [{ ...d.clients[0], logo: kept }] })))
     await act(async () => { await result.current.submit(event) })
 
-    expect(store.remove.mock.calls.map(([, path]) => path).sort()).toEqual([
-      'clients/0/old.png', expect.stringMatching(/^clients\/0\/.+\.png$/),
-    ].sort())
+    const removed = store.remove.mock.calls.map(([, path]) => path)
+    expect(removed).toHaveLength(2)
+    expect(removed).toEqual(expect.arrayContaining([
+      'clients/0/old.png', expect.stringMatching(/^clients\/0\/(?!old\.png$).+\.png$/),
+    ]))
     expect(store.remove).not.toHaveBeenCalledWith('product-images', new URL(kept).pathname.split('/product-images/')[1])
   })
 

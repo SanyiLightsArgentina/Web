@@ -26,12 +26,12 @@ export function useAdminSession(): AdminSession {
     let active = true
     auth.getSession()
       .then(admin => {
-        if (!active) return
+        if (!active) {return}
         setUser(admin)
         setStatus(admin ? 'signed-in' : 'signed-out')
       })
       .catch(() => {
-        if (active) setStatus('signed-out')
+        if (active) {setStatus('signed-out')}
       })
 
     const unsubscribe = auth.observe(admin => {

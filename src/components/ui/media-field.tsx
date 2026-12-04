@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, FileText, Image, Play, Plus, Video, X } from 'lucide-react'
 import { Button } from './button'
 import { Input } from './input'
@@ -19,25 +19,23 @@ const fields = {
 } as const
 
 function ItemPreview({ item, field, onPreview }: { item: MediaItem; field: keyof ProductMedia; onPreview: (url: string) => void }) {
-  const [objectUrl, setObjectUrl] = useState('')
+  const objectUrl = useMemo(() => (item.type === 'file' ? URL.createObjectURL(item.value) : ''), [item])
   useEffect(() => {
-    if (item.type !== 'file') return
-    const url = URL.createObjectURL(item.value)
-    setObjectUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [item])
+    if (!objectUrl) {return}
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [objectUrl])
   const src = item.type === 'url' ? item.value : objectUrl
   const isImage = field === 'images' || (item.type === 'file' ? item.value.type.startsWith('image/') : /\.(png|jpg|jpeg|gif|webp|svg)(?:[?#]|$)/i.test(src))
   // Published product images are served from their optimized variants; the uploaded original may be archived.
-  if (isImage) return <img src={(item.type === 'url' && field === 'images' ? productImageUrl(src, 'card') : src) || undefined} alt="Vista previa" className="size-full object-cover cursor-pointer" onClick={() => onPreview(item.type === 'url' && field === 'images' ? productImageUrl(src, 'detail') : src)} />
-  if (field === 'contents') return <FileText className="size-6 text-green-600" />
+  if (isImage) {return <img src={(item.type === 'url' && field === 'images' ? productImageUrl(src, 'card') : src) || undefined} alt="Vista previa" className="size-full object-cover cursor-pointer" onClick={() => onPreview(item.type === 'url' && field === 'images' ? productImageUrl(src, 'detail') : src)} />}
+  if (field === 'contents') {return <FileText className="size-6 text-green-600" />}
   const video = parseVideoSource(src)
-  if (item.type === 'url' && video.kind !== 'direct') return <div className="text-center"><Play className="size-12 mx-auto mb-2" /><p className="text-sm font-medium">{video.kind === 'youtube' ? 'YouTube Video' : 'URL de video'}</p><p className="text-xs truncate">{src}</p></div>
+  if (item.type === 'url' && video.kind !== 'direct') {return <div className="text-center"><Play className="size-12 mx-auto mb-2" /><p className="text-sm font-medium">{video.kind === 'youtube' ? 'YouTube Video' : 'URL de video'}</p><p className="text-xs truncate">{src}</p></div>}
   return <video src={src || undefined} className="size-full object-cover" controls preload="metadata" muted={item.type === 'file'} />
 }
 
 export function MediaField({ field, model, items, onChange, disabled }: {
-  field: keyof ProductMedia; model: string; items: MediaItem[]; onChange: (items: MediaItem[]) => void; disabled: boolean
+  field: keyof ProductMedia; model: string; items: Array<MediaItem>; onChange: (items: Array<MediaItem>) => void; disabled: boolean
 }) {
   const config = fields[field]
   const Icon = config.icon
@@ -45,13 +43,13 @@ export function MediaField({ field, model, items, onChange, disabled }: {
   const [url, setUrl] = useState('')
   const [preview, setPreview] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<MediaItem | null>(null)
-  const addFiles = (files: File[]) => {
-    if (disabled) return
-    const accepted: MediaItem[] = []
+  const addFiles = (files: Array<File>) => {
+    if (disabled) {return}
+    const accepted: Array<MediaItem> = []
     for (const file of files) {
       const problem = validateMedia({ kind: config.kind, model }, file)
-      if (problem) toast({ title: 'No se pudo agregar el archivo', description: problem, variant: 'destructive' })
-      else accepted.push({ type: 'file', value: file })
+      if (problem) {toast({ title: 'No se pudo agregar el archivo', description: problem, variant: 'destructive' })}
+      else {accepted.push({ type: 'file', value: file })}
     }
     onChange([...items, ...accepted])
   }
@@ -75,7 +73,7 @@ export function MediaField({ field, model, items, onChange, disabled }: {
         </div>)}
       </div></div>}
     </div>
-    <Dialog open={preview !== null} onOpenChange={open => { if (!open) setPreview(null) }}><DialogContent className="max-w-4xl"><DialogTitle className="sr-only">Vista previa completa</DialogTitle>{preview && <img src={preview} alt="Vista previa completa" className="w-full object-contain rounded-lg" />}</DialogContent></Dialog>
+    <Dialog open={preview !== null} onOpenChange={open => { if (!open) {setPreview(null)} }}><DialogContent className="max-w-4xl"><DialogTitle className="sr-only">Vista previa completa</DialogTitle>{preview && <img src={preview} alt="Vista previa completa" className="w-full object-contain rounded-lg" />}</DialogContent></Dialog>
     {deleting && <ResponsiveDeleteModal isOpen onClose={() => setDeleting(null)} onConfirm={() => { if (!disabled) { onChange(items.filter(item => item !== deleting)); setDeleting(null) } }} title="Confirmar eliminación" description={`¿Estás seguro de que quieres eliminar este ${config.singular}?`} itemType={config.singular} itemUrl={deleting.type === 'url' ? deleting.value : undefined} confirmText="Eliminar" />}
   </section>
 }

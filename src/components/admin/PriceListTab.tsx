@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { DragEvent, FormEvent, ReactNode } from 'react';
 import { WhatsAppIcon } from '@/components/ui/whatsapp-icon';
 import { ArrowRight, Copy, Download, ExternalLink, ImagePlus, Package, Plus, Search, Sparkles, Trash2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -13,10 +14,8 @@ import { usePriceListAdmin } from '@/hooks/use-price-list';
 import { useSiteMetrics } from '@/hooks/use-track';
 import { useToast } from '@/hooks/use-toast';
 import { whatsappUrl } from '@/lib/contact';
-import {
-  PRICE_LIST_LIMITS, comparePriceLists, formatPrice, formatUpdatedOn, parsePrice, parsePriceListCsv, priceListToCsv, priceListUrl, searchPriceList, shareMessage,
-  type CsvImport, type PriceListDiff, type PriceListDraft, type PriceListItem,
-} from '@/lib/price-list';
+import { PRICE_LIST_LIMITS, comparePriceLists, formatPrice, formatUpdatedOn, parsePrice, parsePriceListCsv, priceListToCsv, priceListUrl, searchPriceList, shareMessage } from '@/lib/price-list';
+import type { CsvImport, PriceListDiff, PriceListDraft, PriceListItem } from '@/lib/price-list';
 
 type Admin = ReturnType<typeof usePriceListAdmin>;
 type Pending = CsvImport & { source: string; diff: PriceListDiff };
@@ -29,45 +28,52 @@ function download(name: string, text: string) {
 }
 
 function isTyping(target: EventTarget | null) {
-  return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+  if (!target || typeof target !== 'object') {return false;}
+  const editable = 'isContentEditable' in target && Boolean(target.isContentEditable);
+  const tag = 'tagName' in target && typeof target.tagName === 'string' ? target.tagName : '';
+  return editable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
 }
+
+const urlOf = (token: string) => priceListUrl(window.location.origin, token);
 
 export function PriceListTab() {
   const admin = usePriceListAdmin();
   const items = useMemo(() => admin.items.data ?? [], [admin.items.data]);
   const [pending, setPending] = useState<Pending | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const publishing = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const load = (text: string, source: string) => {
-    if (publishing.current) return;
+    if (publishing.current) {return;}
     const parsed = parsePriceListCsv(text);
     setPending({ ...parsed, source, diff: comparePriceLists(items, parsed.items) });
   };
-  const readFile = async (file?: File) => { if (file && !publishing.current) load(await file.text(), file.name); };
+  const readFile = async (file?: File) => { if (file && !publishing.current) {load(await file.text(), file.name);} };
 
   // Pasting spreadsheet cells anywhere on the tab starts an upload.
-  const loadRef = useRef(load);
-  loadRef.current = load;
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
-      if (isTyping(event.target)) return;
+      if (isTyping(event.target) || publishing.current) {return;}
       const text = event.clipboardData?.getData('text') ?? '';
-      if (text.includes('\n')) { event.preventDefault(); loadRef.current(text, 'Celdas pegadas'); }
+      if (text.includes('\n')) {
+        event.preventDefault();
+        const parsed = parsePriceListCsv(text);
+        setPending({ ...parsed, source: 'Celdas pegadas', diff: comparePriceLists(items, parsed.items) });
+      }
     };
     document.addEventListener('paste', paste);
     return () => document.removeEventListener('paste', paste);
-  }, []);
+  }, [items]);
 
   const drop = (event: DragEvent) => {
     event.preventDefault();
     setDragging(false);
     void readFile(event.dataTransfer.files[0]);
   };
-  const [isPublishing, setIsPublishing] = useState(false);
-  const publishing = useRef(false);
   const publish = async () => {
-    if (!pending || pending.errors.length || publishing.current) return;
+    if (!pending || pending.errors.length || publishing.current) {return;}
     publishing.current = true;
     setIsPublishing(true);
     try {
@@ -80,7 +86,7 @@ export function PriceListTab() {
   };
   const updated = formatUpdatedOn(admin.settings.data?.updated_on ?? null);
 
-  return <div className="relative space-y-5" onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={event => { if (event.currentTarget === event.target) setDragging(false); }} onDrop={drop}>
+  return <div className="relative space-y-5" onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={event => { if (event.currentTarget === event.target) {setDragging(false);} }} onDrop={drop}>
     {dragging && <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-primary bg-primary/5 backdrop-blur-[1px]">
       <p className="flex items-center gap-2 rounded-full bg-background px-5 py-3 font-semibold shadow"><Upload className="h-5 w-5 text-primary" aria-hidden="true" />Soltá la planilla para subirla</p>
     </div>}
@@ -117,13 +123,13 @@ export function PriceListTab() {
 
 function UploadPreview({ pending, onPublish, onCancel, busy }: { pending: Pending; onPublish: () => void; onCancel: () => void; busy: boolean }) {
   const { diff, errors } = pending;
-  if (errors.length) return <Card className="border-destructive/40">
+  if (errors.length) {return <Card className="border-destructive/40">
     <CardContent role="alert" className="space-y-3 p-5">
       <p className="font-semibold">{pending.source}: hay que corregir {errors.length === 1 ? '1 fila' : `${errors.length} filas`}</p>
       <ul className="max-h-44 list-disc space-y-0.5 overflow-y-auto pl-5 text-sm text-destructive">{errors.slice(0, 20).map(error => <li key={error}>{error}</li>)}</ul>
       <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cerrar</Button>
     </CardContent>
-  </Card>;
+  </Card>;}
   return <Card className="border-primary/40 shadow-md">
     <CardContent role="status" className="grid gap-5 p-5 lg:grid-cols-[260px_minmax(0,1fr)]">
       <div className="flex flex-col gap-4">
@@ -167,14 +173,14 @@ function Stat({ value, label }: { value: number; label: string }) {
 const EMPTY: PriceListDraft = { sector: '', family: '', name: '', model: '', price: null, unit: '', pack: '', is_new: false, image: '' };
 const PAGE = 60;
 
-function ItemsCard({ admin, items }: { admin: Admin; items: PriceListItem[] }) {
+function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem> }) {
   const [query, setQuery] = useState('');
   const [sector, setSector] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const [editing, setEditing] = useState<PriceListDraft & { id?: number } | null>(null);
   const sectors = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const item of items) counts.set(item.sector, (counts.get(item.sector) ?? 0) + 1);
+    for (const item of items) {counts.set(item.sector, (counts.get(item.sector) ?? 0) + 1);}
     return [...counts];
   }, [items]);
   const shown = useMemo(() => searchPriceList(sector ? items.filter(item => item.sector === sector) : items, query), [items, sector, query]);
@@ -215,7 +221,7 @@ function ItemsCard({ admin, items }: { admin: Admin; items: PriceListItem[] }) {
           </thead>
           <tbody className="divide-y">
             {shown.slice(0, limit).map(item => <tr key={item.id} tabIndex={0} onClick={() => setEditing(item)}
-              onKeyDown={event => { if (event.key === 'Enter') setEditing(item); }}
+              onKeyDown={event => { if (event.key === 'Enter') {setEditing(item);} }}
               className="cursor-pointer hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none" aria-label={`Editar ${item.name}`}>
               <td className="py-2 pl-6 pr-3">
                 <div className="flex items-center gap-3">
@@ -229,7 +235,7 @@ function ItemsCard({ admin, items }: { admin: Admin; items: PriceListItem[] }) {
               <td className="hidden px-3 py-2 text-muted-foreground md:table-cell">{item.family}</td>
               <td className="hidden px-3 py-2 text-muted-foreground lg:table-cell">{item.pack || '—'}</td>
               <td className="py-2 pl-3 pr-6 text-right">
-                <p className={`font-semibold tabular-nums ${item.price == null ? 'text-muted-foreground' : ''}`}>{formatPrice(item.price) ?? 'Consultar'}</p>
+                <p className={`font-semibold tabular-nums ${item.price === null ? 'text-muted-foreground' : ''}`}>{formatPrice(item.price) ?? 'Consultar'}</p>
                 {item.unit && <p className="text-xs text-muted-foreground">{item.unit}</p>}
               </td>
             </tr>)}
@@ -243,12 +249,12 @@ function ItemsCard({ admin, items }: { admin: Admin; items: PriceListItem[] }) {
   </Card>;
 }
 
-function ItemEditor({ item, items, onClose, admin }: { item: PriceListDraft & { id?: number }; items: PriceListItem[]; onClose: () => void; admin: Admin }) {
+function ItemEditor({ item, items, onClose, admin }: { item: PriceListDraft & { id?: number }; items: Array<PriceListItem>; onClose: () => void; admin: Admin }) {
   const { media: publication } = useBackend();
   const { toast } = useToast();
   const [media] = useState(() => publication.start());
   const [draft, setDraft] = useState(item);
-  const [priceText, setPriceText] = useState(item.price == null ? '' : String(item.price).replace('.', ','));
+  const [priceText, setPriceText] = useState(item.price === null ? '' : String(item.price).replace('.', ','));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [uploads, setUploads] = useState(0);
   const submitting = useRef(false);
@@ -265,13 +271,13 @@ function ItemEditor({ item, items, onClose, admin }: { item: PriceListDraft & { 
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (price === undefined || busy || submitting.current) return;
+    if (price === undefined || busy || submitting.current) {return;}
     submitting.current = true;
     const fields = { ...draft, price, sector: draft.sector.trim(), family: draft.family.trim(), name: draft.name.trim(), model: draft.model.trim() };
     try {
       await media.publish(item.image ? [item.image] : [], async () => {
-        if (existing != null) await admin.saveItem({ ...fields, id: existing });
-        else await admin.addItem(fields);
+        if (existing !== undefined) {await admin.saveItem({ ...fields, id: existing });}
+        else {await admin.addItem(fields);}
         return fields.image ? [fields.image] : [];
       });
       onClose();
@@ -280,7 +286,7 @@ function ItemEditor({ item, items, onClose, admin }: { item: PriceListDraft & { 
     }
   };
   const uploadPhoto = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file) {return;}
     setUploads(count => count + 1);
     try {
       set({ image: await media.upload(file, { kind: 'price-list-image' }) });
@@ -295,7 +301,7 @@ function ItemEditor({ item, items, onClose, admin }: { item: PriceListDraft & { 
     }
   };
   const remove = async () => {
-    if (existing == null || busy || submitting.current) return;
+    if (existing === undefined || busy || submitting.current) {return;}
     submitting.current = true;
     try {
       await admin.deleteItem({ id: existing, image: item.image });
@@ -306,9 +312,9 @@ function ItemEditor({ item, items, onClose, admin }: { item: PriceListDraft & { 
   };
 
   const field = 'h-10 border-border bg-background shadow-none';
-  const preview = price == null ? 'Consultar' : `${formatPrice(price)}${draft.unit.trim() ? ` ${draft.unit.trim()}` : ''}`;
+  const preview = price === null || price === undefined ? 'Consultar' : `${formatPrice(price)}${draft.unit.trim() ? ` ${draft.unit.trim()}` : ''}`;
 
-  return <Dialog open onOpenChange={open => { if (!open && !submitting.current) onClose(); }}>
+  return <Dialog open onOpenChange={open => { if (!open && !submitting.current) {onClose();} }}>
     <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
       <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
         <DialogHeader className="flex-row items-center gap-4 space-y-0 border-b px-6 py-5 text-left">
@@ -316,7 +322,7 @@ function ItemEditor({ item, items, onClose, admin }: { item: PriceListDraft & { 
             {draft.image ? <img src={draft.image} alt="" className="h-full w-full object-contain p-1.5" /> : <Package className="h-6 w-6 text-muted-foreground" aria-hidden="true" />}
           </span>
           <div className="min-w-0 flex-1">
-            <DialogTitle className="truncate text-lg">{draft.name.trim() || (existing != null ? 'Editar equipo' : 'Nuevo equipo')}</DialogTitle>
+            <DialogTitle className="truncate text-lg">{draft.name.trim() || (existing !== undefined ? 'Editar equipo' : 'Nuevo equipo')}</DialogTitle>
             <DialogDescription className="mt-0.5 truncate">{[draft.model.trim(), draft.family.trim()].filter(Boolean).join(' · ') || 'Completá los datos del equipo'}</DialogDescription>
           </div>
           <button type="button" aria-pressed={draft.is_new} onClick={() => set({ is_new: !draft.is_new })}
@@ -367,7 +373,7 @@ function ItemEditor({ item, items, onClose, admin }: { item: PriceListDraft & { 
         </div>
 
         <DialogFooter className="flex-row items-center gap-2 border-t bg-muted/40 px-6 py-4 sm:justify-between">
-          {existing != null ? (confirmDelete
+          {existing !== undefined ? (confirmDelete
             ? <div className="flex items-center gap-2">
                 <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => { void remove(); }}>Sí, eliminar</Button>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>No</Button>
@@ -396,7 +402,6 @@ function LinksCard({ admin }: { admin: Admin }) {
   const metrics = useSiteMetrics(30);
   const usage = new Map((metrics.data?.links ?? []).map(link => [link.link_id, link]));
   const links = admin.links.data ?? [];
-  const urlOf = (token: string) => priceListUrl(window.location.origin, token);
 
   const copy = async (token: string) => {
     try {
@@ -408,9 +413,9 @@ function LinksCard({ admin }: { admin: Admin }) {
   };
   const create = async (event: FormEvent) => {
     event.preventDefault();
-    if (!label.trim()) return;
+    if (!label.trim()) {return;}
     const result = await admin.createLink(label);
-    if (!result.ok) return;
+    if (!result.ok) {return;}
     setLabel('');
     await copy(result.value.token);
   };
@@ -456,7 +461,7 @@ function LinksCard({ admin }: { admin: Admin }) {
           </li>;
         })}
       </ul>}
-      <AlertDialog open={removing != null} onOpenChange={open => { if (!open) setRemoving(null); }}>
+      <AlertDialog open={removing !== null} onOpenChange={open => { if (!open) {setRemoving(null);} }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>¿Borrar el link de {removing?.label}?</AlertDialogTitle>
@@ -465,7 +470,7 @@ function LinksCard({ admin }: { admin: Admin }) {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => { if (removing) void admin.deleteLink(removing.id); }}>Borrar</AlertDialogAction>
+              onClick={() => { if (removing) {void admin.deleteLink(removing.id);} }}>Borrar</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

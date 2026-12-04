@@ -1,5 +1,5 @@
 import { useSiteSettings } from '@/hooks/use-site-settings';
-import { type HeroSlide } from '@/lib/site-settings';
+import type { HeroSlide } from '@/lib/site-settings';
 import { parseVideoSource } from '@/lib/video-source';
 import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
@@ -9,6 +9,22 @@ import { useCatalog } from "@/hooks/use-catalog";
 import { findProductByModel } from "@/lib/catalog";
 import { modelFromRoute, productRoute as routeForModel } from "@/lib/catalog-query";
 
+
+const renderVideoContent = (video: HeroSlide) => {
+  if (video.type === 'image') {return <img src={video.src} alt={video.title} className="w-full h-full object-cover" />;}
+  const source = parseVideoSource(video.src);
+  if (source.kind !== 'youtube') {return <video key={video.src} src={video.src} autoPlay muted loop playsInline className="w-full h-full object-cover" />;}
+  return (
+    <iframe
+      key={video.src}
+      src={source.heroEmbedUrl}
+      title={video.title}
+      className="w-full h-full object-cover"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowFullScreen
+    />
+  );
+};
 
 export const HeroSection = () => {
   const { settings } = useSiteSettings();
@@ -29,22 +45,6 @@ export const HeroSection = () => {
   };
 
   const activeVideo = professionalVideos[activeIndex];
-
-  const renderVideoContent = (video: HeroSlide) => {
-    if (video.type === 'image') return <img src={video.src} alt={video.title} className="w-full h-full object-cover" />;
-    const source = parseVideoSource(video.src);
-    if (source.kind !== 'youtube') return <video key={video.src} src={video.src} autoPlay muted loop playsInline className="w-full h-full object-cover" />;
-    return (
-      <iframe
-        key={video.src}
-        src={source.heroEmbedUrl}
-        title={video.title}
-        className="w-full h-full object-cover"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowFullScreen
-      />
-    );
-  };
 
   return (
     <section className="relative h-screen w-full overflow-hidden">

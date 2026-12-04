@@ -47,7 +47,7 @@ describe('presentProduct', () => {
     const list = Array.from({ length: 600 }, (_, index) => row({ id: index, model: `M${index}`, images: [`${root}products/${index}.png`] }))
     const first = list.map(product => presentProduct(product))
     const NativeURL = globalThis.URL
-    const parse = vi.fn(function (source: string, base?: string | URL) { return new NativeURL(source, base) })
+    const parse = vi.fn((source: string, base?: string | URL) => { return new NativeURL(source, base) })
     vi.stubGlobal('URL', parse)
     try {
       const second = list.map(product => presentProduct(product))

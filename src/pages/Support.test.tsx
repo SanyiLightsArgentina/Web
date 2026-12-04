@@ -9,8 +9,8 @@ import Support from './Support'
 import { ProductSpecifications } from '@/components/product/ProductSpecifications'
 
 const catalog = vi.hoisted(() => ({
-  products: [] as CatalogProduct[],
-  categories: [] as Category[],
+  products: [] as Array<CatalogProduct>,
+  categories: [] as Array<Category>,
   isLoaded: true,
   error: null,
   refetch: vi.fn(),
@@ -32,7 +32,7 @@ it('refreshes searchable downloads and category buttons when the catalog changes
   }
   catalog.categories = [{ id: 1, name: 'Wash' }, { id: 2, name: 'Beam' }]
   // Older rows can have NULL in the database even though the local type is optional.
-  catalog.products = [product, { ...product, model: 'Legacy Lamp', contents: null as unknown as undefined }]
+  catalog.products = [product, { ...product, model: 'Legacy Lamp', contents: null }]
 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const backend = testBackend({})

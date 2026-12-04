@@ -46,12 +46,12 @@ const professionalImages = [
 ];
 
 const About = () => {
-  const { index: currentImageIndex, goTo: goToImage, touchHandlers } = useCarousel(professionalImages.length, 5_000);
-  const [loadedImages, setLoadedImages] = useState<number[]>([0]);
+  const { index: currentImageIndex, goTo: goToImage, touchHandlers } = useCarousel(professionalImages.length, 5000);
+  const [loadedImages, setLoadedImages] = useState<Array<number>>([0]);
   const preloadedAllRef = useRef(false);
 
   const loadRemainingImages = () => {
-    if (preloadedAllRef.current) return;
+    if (preloadedAllRef.current) {return;}
     preloadedAllRef.current = true;
     // The first slide is already visible; load the rest now that they no longer
     // compete with it for bandwidth on the initial page load.
@@ -68,9 +68,9 @@ const About = () => {
     window.scrollTo(0, 0);
   }, []);
 
-  useEffect(() => {
-    setLoadedImages(previous => previous.includes(currentImageIndex) ? previous : [...previous, currentImageIndex]);
-  }, [currentImageIndex]);
+  if (!loadedImages.includes(currentImageIndex)) {
+    setLoadedImages(previous => [...previous, currentImageIndex]);
+  }
 
   
   return (

@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCarousel } from '@/hooks/use-carousel';
 
 interface ProductImageGalleryProps {
-  images: string[];
+  images: Array<string>;
   productDescription: string;
 }
 

@@ -37,15 +37,15 @@ export function usePriceListAdmin() {
     deleteItem: (item: Pick<PriceListItem, 'id' | 'image'>) =>
       media.remove(item.image ? [item.image] : [], () => run('price-list', 'Equipo eliminado', () => store.deleteItem(item.id))),
     /** Publishes a new list, dated today, and retires any dropped managed photos. */
-    replaceAll: async (drafts: PriceListDraft[]) => {
+    replaceAll: async (drafts: Array<PriceListDraft>) => {
       const sectors = [...new Set(drafts.map(item => item.sector))]
       const today = new Date().toLocaleDateString('en-CA')
-      let previousImages: string[] = []
+      let previousImages: Array<string> = []
       await run('price-list', 'Lista publicada', async () => {
         previousImages = await store.loadItemImages()
         return store.replaceAll(drafts, today, sectors)
       })
-      await media.start().publish(previousImages, async () => drafts.map(draft => draft.image).filter(Boolean))
+      await media.start().publish(previousImages, async () => drafts.flatMap(draft => draft.image ? [draft.image] : []))
     },
     createLink: (label: string) => tryRun('price-link', 'Enlace creado', () => store.createLink(label)),
     setLinkRevoked: (id: string, revoked: boolean) =>

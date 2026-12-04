@@ -36,7 +36,7 @@ describe('productImageUrl', () => {
   it('reuses parsed results and evicts the oldest entry at the cache limit', async () => {
     const { productImageUrl } = await import('./product-images')
     const NativeURL = globalThis.URL
-    const parse = vi.fn(function (source: string, base?: string | URL) { return new NativeURL(source, base) })
+    const parse = vi.fn((source: string, base?: string | URL) => { return new NativeURL(source, base) })
     vi.stubGlobal('URL', parse)
     try {
       const first = `${root}${paths[0]}`
@@ -45,7 +45,7 @@ describe('productImageUrl', () => {
       parse.mockClear()
       expect(productImageUrl(first, 'card')).toBe(expected)
       expect(parse).not.toHaveBeenCalled()
-      for (let index = 0; index < 1024; index++) productImageUrl(`${root}unknown-${index}.png`, 'card')
+      for (let index = 0; index < 1024; index++) {productImageUrl(`${root}unknown-${index}.png`, 'card')}
       parse.mockClear()
       expect(productImageUrl(first, 'card')).toBe(expected)
       expect(parse).toHaveBeenCalled()
@@ -74,7 +74,7 @@ describe('Product image variant layout', () => {
   it('serves, and retires, exactly what an upload stores', async () => {
     const { productImageUrl, IMAGE_SIZES } = await import('./product-images')
     const { createMediaUploadSession, mediaObjectPaths } = await import('./media')
-    const stored: string[] = []
+    const stored: Array<string> = []
     const store = {
       remove: vi.fn(),
       upload: vi.fn(async (bucket: string, path: string) => {

@@ -1,9 +1,6 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it } from 'vitest'
-import {
-  groupPriceList, parsePrice, parsePriceListCsv, priceListToCsv, searchPriceList, siteModelFor, siteProductIndex,
-  formatPrice, formatUpdatedOn, comparePriceLists, createSupabasePriceListStore, type PriceListItem,
-} from './price-list'
+import { groupPriceList, parsePrice, parsePriceListCsv, priceListToCsv, searchPriceList, siteModelFor, siteProductIndex, formatPrice, formatUpdatedOn, comparePriceLists, createSupabasePriceListStore } from './price-list';
+import type { PriceListItem } from './price-list';
 
 const item = (id: number, fields: Partial<PriceListItem>): PriceListItem => ({
   id, sector: 'Iluminación', family: 'Beam', name: `Equipo ${id}`, model: `M-${id}`, price: 100, unit: '', pack: '', is_new: false, image: '', ...fields,
@@ -93,27 +90,33 @@ it('compares an upload with the current list', () => {
 
 it('pages through price-list image references beyond 1000 rows and rejects truncated counts', async () => {
   const rows = Array.from({ length: 1205 }, (_, i) => ({ image: i % 500 === 0 ? `https://cdn.example/p-${i}.webp` : '' }))
-  const makeClient = (reportedCount: number) => ({
-    from: () => ({
-      select: () => ({
-        order: () => ({
-          range: async (from: number, to: number) => ({
-            data: rows.slice(from, to + 1),
-            count: reportedCount,
-            error: null,
+  const makeStore = (reportedCount: number) => {
+    const client: any = {
+      from: () => ({
+        select: () => ({
+          order: () => ({
+            range: (from: number, to: number) => {
+              const res = Promise.resolve({
+                data: rows.slice(from, to + 1),
+                count: reportedCount,
+                error: null,
+              })
+              return Object.assign(res, { returns: () => res })
+            },
           }),
         }),
       }),
-    }),
-  }) as unknown as SupabaseClient
+    }
+    return createSupabasePriceListStore(client)
+  }
 
-  const complete = createSupabasePriceListStore(makeClient(1205))
+  const complete = makeStore(1205)
   await expect(complete.loadItemImages()).resolves.toEqual([
     'https://cdn.example/p-0.webp',
     'https://cdn.example/p-500.webp',
     'https://cdn.example/p-1000.webp',
   ])
 
-  const truncated = createSupabasePriceListStore(makeClient(1300))
+  const truncated = makeStore(1300)
   await expect(truncated.loadItemImages()).rejects.toThrow('verificar los archivos')
 })

@@ -1,9 +1,9 @@
 import { Button } from "@/components/ui/button";
 import { productDownloads } from "@/lib/product-downloads";
 
-export function ProductSpecifications({ contents }: { contents: string[] }) {
+export function ProductSpecifications({ contents }: { contents: Array<string> }) {
   const downloads = productDownloads(contents);
-  if (!downloads.length) return null;
+  if (!downloads.length) {return null;}
 
   return (
     <div className="space-y-4">

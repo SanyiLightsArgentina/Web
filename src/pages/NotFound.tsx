@@ -1,8 +1,6 @@
-import { useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { useLocation, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Home, Search, Lightbulb, Zap } from "lucide-react";
-import { Link } from "react-router-dom";
 import { useWhatsAppContact } from '@/hooks/use-contact';
 import { useSEO } from "@/hooks/useSEO";
 
@@ -15,13 +13,6 @@ const NotFound = () => {
     description: "La página que buscás no existe. Volvé al inicio o explorá nuestros productos.",
     noIndex: true,
   });
-
-  useEffect(() => {
-    console.error(
-      "404 Error: User attempted to access non-existent route:",
-      location.pathname
-    );
-  }, [location.pathname]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-black to-gray-900 relative overflow-hidden">

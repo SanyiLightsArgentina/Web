@@ -7,7 +7,7 @@ vi.mock('@/hooks/use-catalog', () => ({ useCatalog: () => ({ categories: [{ id: 
 function Location() {
   const location = useLocation()
   const navigate = useNavigate()
-  return <><output>{location.pathname + location.search}</output><button onClick={() => navigate(-1)}>Back</button></>
+  return <><output>{location.pathname + location.search}</output><button type="button" onClick={() => navigate(-1)}>Back</button></>
 }
 describe('category navigation', () => {
   it.each(['desktop', 'mobile'] as const)('uses shareable category links in %s layout', layout => {

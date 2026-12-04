@@ -15,7 +15,7 @@ await page.waitForURL('**/productos**');
 await page.waitForSelector('a[href^="/producto/"]');
 const after = await page.evaluate(() => ({y:window.scrollY, page2:document.body.textContent.includes('Página 2 de 4')}));
 console.log({before,after,pass:after.page2 && Math.abs(after.y-before.y)<60});
-if (!after.page2 || Math.abs(after.y-before.y)>=60) throw new Error('El regreso pierde la página o la posición del catálogo');
+if (!after.page2 || Math.abs(after.y-before.y)>=60) {throw new Error('El regreso pierde la página o la posición del catálogo');}
 
 await page.click(`a[href="${before.href}"]`);
 await page.waitForURL('**/producto/**');
@@ -23,5 +23,5 @@ await page.evaluate(() => history.back());
 await page.waitForFunction(url => location.pathname+location.search === url, before.url);
 await page.waitForSelector('a[href^="/producto/"]');
 const browserBack = await page.evaluate(() => ({y:window.scrollY, query:document.querySelector('input[placeholder="Buscar productos..."]').value}));
-if (Math.abs(browserBack.y-before.y)>=60 || browserBack.query !== 'SPL') throw new Error('Atrás pierde los filtros o el scroll');
+if (Math.abs(browserBack.y-before.y)>=60 || browserBack.query !== 'SPL') {throw new Error('Atrás pierde los filtros o el scroll');}
 console.log({browserBack, pass: true});

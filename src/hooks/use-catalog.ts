@@ -3,11 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useBackend } from '@/hooks/use-backend'
 import { queryKeys, SUPABASE_GC_TIME_MS, SUPABASE_STALE_TIME_MS } from '@/lib/queries'
 import { useSiteSettings } from '@/hooks/use-site-settings'
-import { joinCatalog, orderCategories, type CatalogProduct, type Category } from '@/lib/catalog'
+import { joinCatalog, orderCategories } from '@/lib/catalog';
+import type { CatalogProduct, Category } from '@/lib/catalog';
 
 export interface Catalog {
-  products: CatalogProduct[]
-  categories: Category[]
+  products: Array<CatalogProduct>
+  categories: Array<Category>
   isLoaded: boolean
   categoryOrderReady: boolean
   error: Error | null
@@ -54,7 +55,7 @@ export function useCatalog(): Catalog {
     isLoaded: !productsQuery.isLoading && !categoriesQuery.isLoading,
     categoryOrderReady: categoriesQuery.isSuccess && categoriesQuery.fetchStatus === 'idle'
       && settingsQuery.isSuccess && settingsQuery.fetchStatus === 'idle',
-    error: (productsQuery.error ?? categoriesQuery.error ?? settingsQuery.error) as Error | null,
+    error: (productsQuery.error ?? categoriesQuery.error ?? settingsQuery.error),
     refetch: () => {
       void productsQuery.refetch()
       void categoriesQuery.refetch()

@@ -32,7 +32,7 @@ function Editor() {
   const admin = useProductAdmin()
   return admin.isAddingProduct
     ? <ProductForm categories={admin.categories} onSubmit={admin.onSaveProduct} onCancel={admin.onCancelForm} loading={admin.isSaving} />
-    : <button onClick={admin.onAddProduct}>Agregar</button>
+    : <button type="button" onClick={admin.onAddProduct}>Agregar</button>
 }
 
 async function submitProductWithFile() {

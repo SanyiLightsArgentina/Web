@@ -6,26 +6,26 @@ const mock = () => {
   const values = JSON.parse(sessionStorage.getItem('sanyi-client-test-settings') || '{}');
   window.__settingsTest = values;
   window.fetch = async (input, options) => {
-    const url = String(input instanceof Request ? input.url : input);
+    const url = String(typeof input === 'object' && input !== null && 'url' in input ? input.url : input);
     if (url.includes('/auth/v1/')) {
       const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'test-admin@panel.sanyilights.invalid', app_metadata: { role: 'admin', username: 'test-admin' }, user_metadata: {}, created_at: new Date().toISOString() };
       const payload = { sub: user.id, aud: 'authenticated', role: 'authenticated', exp: Math.floor(Date.now()/1000)+3600, iat: Math.floor(Date.now()/1000), app_metadata: user.app_metadata };
-      const encode = value => btoa(JSON.stringify(value)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+      const encode = value => btoa(JSON.stringify(value)).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
       const token = `${encode({alg:'HS256',typ:'JWT'})}.${encode(payload)}.dGVzdA`;
       return new Response(JSON.stringify(url.includes('/logout') ? {} : url.includes('/user') ? user : { access_token: token, refresh_token: 'test-refresh', expires_in: 3600, expires_at: payload.exp, token_type: 'bearer', user }), { headers: { 'Content-Type': 'application/json' } });
     }
 
-    if (url.includes('/rest/v1/categories?')) return new Response(JSON.stringify([{id:1,name:'Effect Series'},{id:2,name:'Moving Head'}]), {headers:{'Content-Type':'application/json'}});
-    if (url.includes('/rest/v1/products?')) return new Response(JSON.stringify([{id:1,model:'SPL-TEST',description:'Fixture',category_id:1,new:true,images:[],contents:[],videos:[]}]), {headers:{'Content-Type':'application/json'}});
-    if (url.includes('/storage/v1/object/') && options?.method === 'POST') return new Response(JSON.stringify({Key: url.split('/object/')[1],Id:'test-video'}), { headers: { 'Content-Type': 'application/json' } });
+    if (url.includes('/rest/v1/categories?')) {return new Response(JSON.stringify([{id:1,name:'Effect Series'},{id:2,name:'Moving Head'}]), {headers:{'Content-Type':'application/json'}});}
+    if (url.includes('/rest/v1/products?')) {return new Response(JSON.stringify([{id:1,model:'SPL-TEST',description:'Fixture',category_id:1,new:true,images:[],contents:[],videos:[]}]), {headers:{'Content-Type':'application/json'}});}
+    if (url.includes('/storage/v1/object/') && options?.method === 'POST') {return new Response(JSON.stringify({Key: url.split('/object/')[1],Id:'test-video'}), { headers: { 'Content-Type': 'application/json' } });}
     if (url.includes('/rest/v1/rpc/save_site_section')) {
-      if (window.__rejectClientSave) return new Response(JSON.stringify({message:'Test save failure'}), {status:500,headers:{'Content-Type':'application/json'}});
+      if (window.__rejectClientSave) {return new Response(JSON.stringify({message:'Test save failure'}), {status:500,headers:{'Content-Type':'application/json'}});}
       const body = JSON.parse(options.body);
       values[body.p_key] = body.p_value;
       sessionStorage.setItem('sanyi-client-test-settings', JSON.stringify(values));
       return new Response(null, { status: 204 });
     }
-    if (url.includes('/rest/v1/site_settings')) return new Response(JSON.stringify(Object.entries(values).map(([key,value]) => ({ key,value }))), { headers: { 'Content-Type': 'application/json' } });
+    if (url.includes('/rest/v1/site_settings')) {return new Response(JSON.stringify(Object.entries(values).map(([key,value]) => ({ key,value }))), { headers: { 'Content-Type': 'application/json' } });}
     return original(input, options);
   };
 };
@@ -56,12 +56,12 @@ await page.evaluate(()=>{window.__rejectClientSave=true;});
 await page.fill('input[placeholder="Nombre de la empresa"] >> nth=0','Cambio sin guardar');
 await page.click('loc=role:button[name="Guardar clientes"]');
 await page.waitForFunction(()=>document.body.textContent.includes('No se pudieron guardar los clientes'));
-if(await page.evaluate(()=>window.__settingsTest.clients[0].company) !== 'Empresa de prueba B') throw new Error('Se modificó la lista ante un error de guardado');
+if(await page.evaluate(()=>window.__settingsTest.clients[0].company) !== 'Empresa de prueba B') {throw new Error('Se modificó la lista ante un error de guardado');}
 console.log('PASS: recargar conserva los datos; un fallo no borra los cambios del formulario');
 await page.goto('http://127.0.0.1:8080/');
 await page.waitForFunction(()=>document.querySelector('#clientes')?.textContent.includes('Empresa de prueba B'));
 const actual=await page.evaluate(()=>[...document.querySelectorAll('#clientes li a')].map(a=>({name:a.textContent.trim(),href:a.getAttribute('href'),rel:a.rel})));
-if(actual[0]?.name !== 'Empresa de prueba B' || actual[0]?.href !== 'https://example.com/cliente-b' || !actual[0]?.rel.includes('noopener')) throw new Error(JSON.stringify(actual));
+if(actual[0]?.name !== 'Empresa de prueba B' || actual[0]?.href !== 'https://example.com/cliente-b' || !actual[0]?.rel.includes('noopener')) {throw new Error(JSON.stringify(actual));}
 console.log('PASS: el inicio refleja el orden y los links configurados');
 await page.goto('http://127.0.0.1:8080/admin');
 await page.click('loc=role:tab[name="Clientes"]');
@@ -76,7 +76,7 @@ await page.waitForFunction(()=>!document.querySelector('#clientes'));
 await page.waitForSelector('footer');
 await page.evaluate(()=>document.querySelector('footer').scrollIntoView({behavior:'instant'}));
 const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
-if(overflow) throw new Error('Desbordamiento en móvil');
+if(overflow) {throw new Error('Desbordamiento en móvil');}
 console.log('PASS: eliminar todos oculta por completo la sección; móvil sin desbordamiento');
 console.log({screenshot:await page.screenshot({path:'/tmp/sanyi-clients-mobile.png'})});
 await page.evaluate(async()=>{const {supabase}=await import('/src/lib/supabase.ts');await supabase.auth.signOut({scope:'local'});});

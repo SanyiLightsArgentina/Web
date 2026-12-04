@@ -2,7 +2,8 @@ import { primaryProductImage } from '@/lib/product-images';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Menu, X } from 'lucide-react';
-import { useState, type MouseEvent } from 'react';
+import { useState } from 'react';
+import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { SearchDialog } from './search-dialog';
 import { NavigationLinks } from './navigation-links';
@@ -12,16 +13,17 @@ import logo from '@/assets/logo.png';
 import { useQuoteList } from '@/hooks/use-quote-list';
 import { useWhatsAppContact } from '@/hooks/use-contact';
 
+const scrollToContact = (event: MouseEvent) => {
+  event.preventDefault();
+  document.getElementById('contacto')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
 export const Navigation = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isQuoteOpen, setIsQuoteOpen] = useState(false);
   const { items, remove, clear } = useQuoteList();
   const { openWhatsAppForModels } = useWhatsAppContact();
   const { products } = useCatalog();
-  const scrollToContact = (event: MouseEvent) => {
-    event.preventDefault();
-    document.getElementById('contacto')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
   return <nav className="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-black backdrop-blur-md shadow-lg">
     <div className="container mx-auto px-4"><div className="flex items-center justify-between h-20">
       <Link to="/" className="flex items-center space-x-4 hover:opacity-80 transition-opacity">

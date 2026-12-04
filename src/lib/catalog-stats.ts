@@ -17,7 +17,7 @@ export interface CatalogSummary {
   describedProducts: number
   productsWithPrimaryImage: number
   productsWithContent: number
-  categoryStats: CategoryStat[]
+  categoryStats: Array<CategoryStat>
 }
 
 /**
@@ -26,8 +26,8 @@ export interface CatalogSummary {
  * per-category distribution.
  */
 export function summarizeCatalog(
-  products: readonly Product[],
-  categories: readonly Category[]
+  products: ReadonlyArray<Product>,
+  categories: ReadonlyArray<Category>
 ): CatalogSummary {
   const categoryCounts = new Map<number, number>()
   let newProducts = 0
@@ -40,15 +40,15 @@ export function summarizeCatalog(
 
   for (let index = 0; index < products.length; index += 1) {
     // Match Array#filter, which skips holes in sparse arrays.
-    if (!(index in products)) continue
+    if (!(index in products)) {continue}
     const facts = productFacts(products[index])
-    if (facts.isNew) newProducts += 1
-    if (facts.hasVideo) productsWithVideo += 1
-    if (facts.hasMultipleContents) productsWithMultipleContents += 1
-    if (facts.hasMultipleImages) productsWithMultipleImages += 1
-    if (facts.isDescribed) describedProducts += 1
-    if (facts.hasPrimaryImage) productsWithPrimaryImage += 1
-    if (facts.hasContent) productsWithContent += 1
+    if (facts.isNew) {newProducts += 1}
+    if (facts.hasVideo) {productsWithVideo += 1}
+    if (facts.hasMultipleContents) {productsWithMultipleContents += 1}
+    if (facts.hasMultipleImages) {productsWithMultipleImages += 1}
+    if (facts.isDescribed) {describedProducts += 1}
+    if (facts.hasPrimaryImage) {productsWithPrimaryImage += 1}
+    if (facts.hasContent) {productsWithContent += 1}
     const categoryId = products[index].category_id
     categoryCounts.set(categoryId, (categoryCounts.get(categoryId) ?? 0) + 1)
   }

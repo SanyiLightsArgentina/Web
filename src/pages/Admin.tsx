@@ -22,9 +22,9 @@ export default function AdminRoute() {
   useSEO({ title: 'Administración', description: 'Panel de administración', noIndex: true });
   const session = useAdminSession();
   // Visits from an admin's browser are not customer traffic.
-  useEffect(() => { if (session.status === 'signed-in') setTrackingOptOut(true); }, [session.status]);
-  if (session.status === 'loading') return <div role="status" className="min-h-screen grid place-items-center">Cargando sesión...</div>;
-  if (session.status === 'signed-out') return <LoginForm onAuthenticate={session.login} loading={session.isLoggingIn} />;
+  useEffect(() => { if (session.status === 'signed-in') {setTrackingOptOut(true);} }, [session.status]);
+  if (session.status === 'loading') {return <div role="status" className="min-h-screen grid place-items-center">Cargando sesión...</div>;}
+  if (session.status === 'signed-out') {return <LoginForm onAuthenticate={session.login} loading={session.isLoggingIn} />;}
   return <AdminWriteProvider><ProductAdminProvider><AdminWorkspace onLogout={session.logout} /></ProductAdminProvider></AdminWriteProvider>;
 }
 
@@ -37,7 +37,7 @@ function AdminWorkspace({ onLogout }: { onLogout: () => Promise<void> }) {
     return () => query.removeEventListener('change', update);
   }, []);
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = adminSections.some(s => s.value === searchParams.get('tab')) ? searchParams.get('tab')! : 'products';
+  const initialTab = adminSections.some(s => s.value === searchParams.get('tab')) ? searchParams.get('tab') : 'products';
   const [activeTab, setActiveTab] = useState(initialTab);
   const handleTabChange = (next: string) => {
     setActiveTab(next);

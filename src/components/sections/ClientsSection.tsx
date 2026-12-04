@@ -6,7 +6,7 @@ import { ClientLogo } from '@/components/ui/client-logo';
 export function ClientsSection() {
   const { settings } = useSiteSettings();
   const clients = settings.clients;
-  if (!clients.length) return null;
+  if (!clients.length) {return null;}
 
   return (
     <section id="clientes" aria-labelledby="clients-title" className="py-16 sm:py-20 bg-background">

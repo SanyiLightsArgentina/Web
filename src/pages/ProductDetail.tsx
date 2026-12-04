@@ -52,7 +52,7 @@ const ProductDetail = () => {
   const track = useTrack();
   const productId = product?.id;
   useEffect(() => {
-    if (productId != null) track({ kind: 'product_view', productId });
+    if (productId !== undefined) {track({ kind: 'product_view', productId });}
   }, [productId, track]);
 
   if (error) {
@@ -96,7 +96,7 @@ const ProductDetail = () => {
             <div className="text-center">
               <h1 className="text-2xl font-bold mb-4">Producto no encontrado</h1>
               <p className="text-muted-foreground mb-4">
-                El producto "{model}" no esta disponible.
+                El producto &ldquo;{model}&rdquo; no esta disponible.
               </p>
               <Button onClick={() => navigate(catalogReturnHref(location))}>
                 Volver a Productos

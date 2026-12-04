@@ -11,12 +11,12 @@ const product = (overrides: Partial<Product> & Pick<Product, 'model' | 'category
 
 describe('summarizeCatalog', () => {
   it('collects every overview metric and the category distribution in one pass', () => {
-    const categories: Category[] = [
+    const categories: Array<Category> = [
       { id: 1, name: 'Moving Heads' },
       { id: 2, name: 'Lasers' },
       { id: 3, name: 'Empty' },
     ]
-    const products: Product[] = [
+    const products: Array<Product> = [
       product({
         model: 'A',
         category_id: 1,
@@ -64,7 +64,7 @@ describe('summarizeCatalog', () => {
   })
 
   it('reports zero percentages for an empty catalog while keeping every category', () => {
-    const categories: Category[] = [{ id: 4, name: 'Only category' }]
+    const categories: Array<Category> = [{ id: 4, name: 'Only category' }]
 
     expect(summarizeCatalog([], categories)).toEqual({
       totalProducts: 0,
@@ -92,8 +92,8 @@ describe('summarizeCatalog', () => {
   })
 
   it('does not mutate the catalog or the category order', () => {
-    const categories: Category[] = [{ id: 2, name: 'Second' }, { id: 1, name: 'First' }]
-    const products: Product[] = [
+    const categories: Array<Category> = [{ id: 2, name: 'Second' }, { id: 1, name: 'First' }]
+    const products: Array<Product> = [
       product({ model: 'A', category_id: 1 }),
       product({ model: 'B', category_id: 2 }),
     ]

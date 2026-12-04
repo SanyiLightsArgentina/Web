@@ -34,8 +34,8 @@ describe('media upload session', () => {
   it('reports a failed variant only after its sibling uploads settle', async () => {
     let finishDetail!: () => void
     const store = { remove: vi.fn(), upload: vi.fn(async (_bucket: string, path: string) => {
-      if (path.endsWith('/card.webp')) throw new Error('offline')
-      if (path.endsWith('/detail.webp')) await new Promise<void>(resolve => { finishDetail = resolve })
+      if (path.endsWith('/card.webp')) {throw new Error('offline')}
+      if (path.endsWith('/detail.webp')) {await new Promise<void>(resolve => { finishDetail = resolve })}
       return `https://example.com/${path}`
     }) }
     let settled = false

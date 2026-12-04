@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { useCatalogPosition } from "@/hooks/use-catalog-position";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { Footer } from "@/components/sections/Footer";
-import { applyCatalogQuery, paginate, parseCatalogQuery, updateCatalogQuery, type CatalogQueryPatch } from '@/lib/catalog-query';
+import { applyCatalogQuery, paginate, parseCatalogQuery, updateCatalogQuery } from '@/lib/catalog-query';
+import type { CatalogQueryPatch } from '@/lib/catalog-query';
 import { presentProduct } from "@/lib/product-presentation";
 import { useCatalog } from "@/hooks/use-catalog";
 import { useSEO } from "@/hooks/useSEO";
@@ -212,7 +213,7 @@ const Products = () => {
                     {/* Números de página */}
                     <div className="flex items-center gap-1">
                       {Array.from({ length: Math.min(5, page.totalPages) }, (_, i) => {
-                        let pageNumber;
+                        let pageNumber: number;
                         if (page.totalPages <= 5) {
                           pageNumber = i + 1;
                         } else if (page.page <= 3) {

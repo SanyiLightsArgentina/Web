@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { channelFor, normalizeSearch, pageFor, summarizeMetrics, type SiteMetrics } from './site-metrics'
+import { channelFor, normalizeSearch, pageFor, summarizeMetrics } from './site-metrics';
+import type { SiteMetrics } from './site-metrics';
 
 describe('pageFor', () => {
   it('groups paths into site sections', () => {
@@ -20,10 +21,10 @@ describe('pageFor', () => {
   })
 })
 
-describe('channelFor', () => {
-  const visit = (referrer: string, extra: { pathname?: string; search?: string } = {}) =>
-    channelFor({ pathname: extra.pathname ?? '/', search: extra.search ?? '', referrer, origin: 'https://sanyi.com.ar' })
+const visit = (referrer: string, extra: { pathname?: string; search?: string } = {}) =>
+  channelFor({ pathname: extra.pathname ?? '/', search: extra.search ?? '', referrer, origin: 'https://sanyi.com.ar' })
 
+describe('channelFor', () => {
   it('reads the referring site', () => {
     expect(visit('https://www.google.com/')).toBe('google')
     expect(visit('https://www.google.com.ar/')).toBe('google')

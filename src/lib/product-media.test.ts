@@ -28,10 +28,10 @@ describe('product media', () => {
     draft.contents = [{ type: 'file', value: new File(['pdf'], 'd.pdf') }]
     let active = 0
     let peak = 0
-    const delays: Record<string, number> = { 'a.png': 15, 'b.png': 1, 'c.png': 5, 'd.pdf': 1 }
+    const delays = new Map([['a.png', 15], ['b.png', 1], ['c.png', 5], ['d.pdf', 1]])
     const upload = vi.fn(async (file: File) => {
       peak = Math.max(peak, ++active)
-      await new Promise(resolve => setTimeout(resolve, delays[file.name]))
+      await new Promise(resolve => { setTimeout(resolve, delays.get(file.name) ?? 0) })
       active -= 1
       return `uploaded-${file.name}`
     })
@@ -44,10 +44,10 @@ describe('product media', () => {
   it('stops starting uploads after a failure and reports the earliest failure in draft order', async () => {
     const draft = productMedia()
     draft.images = ['a', 'b', 'c', 'd'].map(name => ({ type: 'file' as const, value: new File([name], `${name}.png`, { type: 'image/png' }) }))
-    const settled: string[] = []
+    const settled: Array<string> = []
     const upload = vi.fn(async (file: File) => {
       // b fails first; a is still in flight and fails later.
-      await new Promise(resolve => setTimeout(resolve, file.name === 'a.png' ? 10 : 1))
+      await new Promise(resolve => { setTimeout(resolve, file.name === 'a.png' ? 10 : 1) })
       settled.push(file.name)
       throw new Error(`failed ${file.name}`)
     })
@@ -74,7 +74,7 @@ function publishing() {
     upload: vi.fn(async (bucket: string, path: string) => url(bucket, path)),
     remove: vi.fn(async (_bucket: string, _path: string) => {}),
   }
-  const references = vi.fn(async (): Promise<string[]> => [])
+  const references = vi.fn(async (): Promise<Array<string>> => [])
   const resize = vi.fn(async () => new Blob(['resized'], { type: 'image/webp' }))
   return { store, references, media: createProductMediaPublishing(createMediaPublication(store, origin, references, resize)) }
 }
@@ -84,9 +84,9 @@ describe('Product media publishing', () => {
     const { store, media } = publishing()
     const draft = productMedia()
     draft.images = [{ type: 'file', value: new File(['image'], 'lamp.png', { type: 'image/png' }) }]
-    const upload = store.upload.getMockImplementation()!
+    const upload = store.upload.getMockImplementation()
     store.upload.mockImplementation(async (bucket, path) => {
-      if (path.endsWith('card.webp') && store.upload.mock.calls.length === 2) throw new Error('offline')
+      if (path.endsWith('card.webp') && store.upload.mock.calls.length === 2) {throw new Error('offline')}
       return upload(bucket, path)
     })
     const write = vi.fn(async () => {})
@@ -110,7 +110,7 @@ describe('Product media publishing', () => {
     const edit = media.start()
     await expect(edit.publish(details, draft, async saved => {
       // The request reported failure even though another Product now references this object.
-      references.mockResolvedValueOnce([saved.contents![0] + '?shared=1'])
+      references.mockResolvedValueOnce([saved.contents[0] + '?shared=1'])
       throw new Error('lost response')
     })).rejects.toThrow('lost response')
 

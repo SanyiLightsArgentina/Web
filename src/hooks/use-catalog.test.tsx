@@ -3,7 +3,8 @@ import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { CatalogReadStore } from '@/lib/catalog-store'
-import { parseSiteSettings, type SiteSettings } from '@/lib/site-settings'
+import { parseSiteSettings } from '@/lib/site-settings';
+import type { SiteSettings } from '@/lib/site-settings';
 import { backendWrapper } from '@/test/backend'
 import { useCatalog } from './use-catalog'
 

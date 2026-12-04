@@ -14,8 +14,8 @@ export const CategoryManager: React.FC = () => {
     handleEditCategory, handleDeleteCategory, cancelDeleteCategory, confirmDeleteCategory, moveCategory,
   } = useCategoryAdmin();
 
-  if (error) return <div role="alert">No se pudieron cargar las categorías. <Button onClick={retry}>Reintentar</Button></div>;
-  if (!isLoaded) return <p role="status">Cargando categorías...</p>;
+  if (error) {return <div role="alert">No se pudieron cargar las categorías. <Button onClick={retry}>Reintentar</Button></div>;}
+  if (!isLoaded) {return <p role="status">Cargando categorías...</p>;}
 
   return (
     <Card>

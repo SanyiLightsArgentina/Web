@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { QueryClient } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
 import { invalidateAfterWrite } from './queries'
 
 function fakeClient() {
-  return { invalidateQueries: vi.fn(async () => undefined) } as unknown as QueryClient
+  const client = new QueryClient()
+  vi.spyOn(client, 'invalidateQueries').mockResolvedValue()
+  return client
 }
 
 describe('invalidateAfterWrite', () => {

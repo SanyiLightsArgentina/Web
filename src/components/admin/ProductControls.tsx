@@ -4,7 +4,7 @@ import { ChevronDown, Plus, Search } from 'lucide-react';
 import type { Category } from '@/lib/catalog';
 
 interface ProductControlsProps {
-  categories: Category[];
+  categories: Array<Category>;
   searchTerm: string;
   selectedCategoryId: number | null;
   onSearchChange: (value: string) => void;

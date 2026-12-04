@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 import { createSupabaseAdminAuth, getAdminUser } from './auth'
 
@@ -35,7 +34,8 @@ describe('getAdminUser', () => {
 describe('createSupabaseAdminAuth', () => {
   it('rejects invalid usernames before calling Supabase', async () => {
     const signInWithPassword = vi.fn()
-    const auth = createSupabaseAdminAuth({ auth: { signInWithPassword } } as unknown as SupabaseClient)
+    const client: any = { auth: { signInWithPassword } }
+    const auth = createSupabaseAdminAuth(client)
     await expect(auth.authenticate('bad user!', 'pw')).rejects.toThrow('Credenciales incorrectas')
     expect(signInWithPassword).not.toHaveBeenCalled()
   })
@@ -46,7 +46,8 @@ describe('createSupabaseAdminAuth', () => {
       data: { user: { id: 'u2', app_metadata: { role: 'viewer' } } },
       error: null,
     }))
-    const auth = createSupabaseAdminAuth({ auth: { signInWithPassword, signOut } } as unknown as SupabaseClient)
+    const client: any = { auth: { signInWithPassword, signOut } }
+    const auth = createSupabaseAdminAuth(client)
 
     await expect(auth.authenticate('  Admin_1 ', 'secret')).rejects.toThrow('Acceso denegado')
     expect(signInWithPassword).toHaveBeenCalledWith({
@@ -58,17 +59,17 @@ describe('createSupabaseAdminAuth', () => {
 
   it('observes auth state changes and unsubscribes cleanly', () => {
     const unsubscribe = vi.fn()
-    let listener: ((event: string, session: { user: { id: string; app_metadata: Record<string, unknown> } } | null) => void) | undefined
-    const client = {
+    let listener: ((event: string, session: { user: { id: string; app_metadata: { role?: string; username?: string } } } | null) => void) | undefined
+    const client: any = {
       auth: {
         onAuthStateChange: (cb: typeof listener) => {
           listener = cb
           return { data: { subscription: { unsubscribe } } }
         },
       },
-    } as unknown as SupabaseClient
+    }
     const auth = createSupabaseAdminAuth(client)
-    const seen: unknown[] = []
+    const seen: Array<unknown> = []
     const stop = auth.observe(user => seen.push(user))
 
     listener?.('SIGNED_IN', { user: { id: 'u1', app_metadata: { role: 'admin', username: 'sanyi' } } })

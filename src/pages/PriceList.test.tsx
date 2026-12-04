@@ -22,7 +22,7 @@ const list: PriceList = {
 function renderAt(token: string, loadByToken = vi.fn(async (value: string) => value === 'ok' ? list : null)) {
   const track = vi.fn(async () => {})
   const backend = testBackend({
-    priceList: { loadByToken } as never,
+    priceList: { loadByToken },
     metrics: { track, load: vi.fn() },
     catalog: {
       loadProducts: async () => [{ id: 9, model: 'SPL-380', description: '', category_id: 1, new: false }],

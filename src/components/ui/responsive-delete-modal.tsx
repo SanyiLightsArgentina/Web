@@ -70,7 +70,7 @@ export const ResponsiveDeleteModal: React.FC<ResponsiveDeleteModalProps> = ({
   };
 
   return (
-    <AlertDialog open={isOpen} onOpenChange={open => { if (!open && !loading) onClose(); }}>
+    <AlertDialog open={isOpen} onOpenChange={open => { if (!open && !loading) {onClose();} }}>
       <AlertDialogContent className="max-w-md sm:max-w-lg">
         <AlertDialogHeader className="space-y-4">
           <AlertDialogTitle className="flex items-center gap-3 text-red-600">
@@ -81,7 +81,7 @@ export const ResponsiveDeleteModal: React.FC<ResponsiveDeleteModalProps> = ({
             <p className="text-gray-700">
               {description}
               {itemName && (
-                <span className="font-semibold"> "{itemName}"</span>
+                <span className="font-semibold"> &ldquo;{itemName}&rdquo;</span>
               )}
               ?
             </p>
@@ -128,7 +128,7 @@ export const ResponsiveDeleteModal: React.FC<ResponsiveDeleteModalProps> = ({
             onClick={event => {
               // The workflow owns closing after success, including async confirmation.
               event.preventDefault();
-              if (!loading) onConfirm();
+              if (!loading) {onConfirm();}
             }}
             disabled={loading}
             className="bg-red-600 hover:bg-red-700 focus:ring-red-500"

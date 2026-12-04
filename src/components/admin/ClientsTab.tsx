@@ -8,25 +8,26 @@ import { ClientLogo } from '@/components/ui/client-logo';
 import { useSiteSettings } from '@/hooks/use-site-settings';
 import { useSiteDraft } from '@/hooks/use-site-draft';
 import { useToast } from '@/hooks/use-toast';
-import { SITE_SECTION_LIMITS, type SiteClient, type SiteSettings } from '@/lib/site-settings';
+import { SITE_SECTION_LIMITS } from '@/lib/site-settings';
+import type { SiteClient, SiteSettings } from '@/lib/site-settings';
 
 export function ClientsTab() {
   const { settings, isLoading, isError, refetch } = useSiteSettings();
-  if (isLoading) return <p role="status">Cargando clientes...</p>;
-  if (isError) return <div role="alert">No se pudieron cargar los clientes. <Button onClick={() => refetch()}>Reintentar</Button></div>;
+  if (isLoading) {return <p role="status">Cargando clientes...</p>;}
+  if (isError) {return <div role="alert">No se pudieron cargar los clientes. <Button onClick={() => refetch()}>Reintentar</Button></div>;}
   return <ClientsEditor initial={settings} />;
 }
 
 function ClientsEditor({ initial }: { initial: SiteSettings }) {
   const { draft, setDraft, submit, busy, isSaving, isUploading, upload, moved } = useSiteDraft(initial, 'clients');
   const clients = draft.clients;
-  const setClients = (action: SetStateAction<SiteClient[]>) => setDraft(previous => ({ ...previous, clients: typeof action === 'function' ? action(previous.clients) : action }));
+  const setClients = (action: SetStateAction<Array<SiteClient>>) => setDraft(previous => ({ ...previous, clients: typeof action === 'function' ? action(previous.clients) : action }));
   const { toast } = useToast();
   const update = (id: string, updates: Partial<SiteClient>) => setClients(items => items.map(item => item.id === id ? { ...item, ...updates } : item));
   const move = (index: number, direction: number) => setClients(items => moved(items, index, index + direction));
 
   const uploadLogo = async (id: string, file?: File) => {
-    if (!file || busy) return;
+    if (!file || busy) {return;}
     try {
       const logo = await upload(file, { kind: 'client-logo', clientId: id });
       update(id, { logo });

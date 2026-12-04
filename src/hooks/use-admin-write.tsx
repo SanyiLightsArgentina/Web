@@ -1,16 +1,18 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query'
 import { useToast } from '@/hooks/use-toast'
-import { invalidateAfterWrite, type WriteKind } from '@/lib/queries'
+import { invalidateAfterWrite } from '@/lib/queries';
+import type { WriteKind } from '@/lib/queries';
 
 export type WriteResult<T> = { ok: true; value: T } | { ok: false }
 
 export interface AdminWriteSession {
   isSaving: boolean
   lastSaved: Date | null
-  run<T>(kind: WriteKind, success: string, action: () => Promise<T>): Promise<T>
+  run: <T>(kind: WriteKind, success: string, action: () => Promise<T>) => Promise<T>
   /** Serialized, non-throwing write for UI callers: ignores double-submits and reports failures via toast. */
-  tryRun<T>(kind: WriteKind, success: string, action: () => Promise<T>): Promise<WriteResult<T>>
+  tryRun: <T>(kind: WriteKind, success: string, action: () => Promise<T>) => Promise<WriteResult<T>>
 }
 
 function messageOf(error: unknown): string {
@@ -46,7 +48,7 @@ function useAdminWriteSession(): AdminWriteSession {
   }
 
   const tryRun = async <T,>(kind: WriteKind, success: string, action: () => Promise<T>): Promise<WriteResult<T>> => {
-    if (locked.current) return { ok: false }
+    if (locked.current) {return { ok: false }}
     locked.current = true
     try {
       const value = await run(kind, success, action)
@@ -74,6 +76,6 @@ export function AdminWriteProvider({ children }: { children: ReactNode }) {
 
 export function useAdminWrite(): AdminWriteSession {
   const session = useContext(AdminWriteContext)
-  if (!session) throw new Error('AdminWriteProvider is required')
+  if (!session) {throw new Error('AdminWriteProvider is required')}
   return session
 }

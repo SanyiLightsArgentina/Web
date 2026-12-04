@@ -1,19 +1,19 @@
-import * as React from "react"
-import * as TooltipPrimitive from "@radix-ui/react-tooltip"
+import React from "react"
+import { Content as TooltipPrimitive_Content, Provider as TooltipPrimitive_Provider, Root as TooltipPrimitive_Root, Trigger as TooltipPrimitive_Trigger } from "@radix-ui/react-tooltip"
 
 import { cn } from "@/lib/utils"
 
-const TooltipProvider = TooltipPrimitive.Provider
+const TooltipProvider = TooltipPrimitive_Provider
 
-const Tooltip = TooltipPrimitive.Root
+const Tooltip = TooltipPrimitive_Root
 
-const TooltipTrigger = TooltipPrimitive.Trigger
+const TooltipTrigger = TooltipPrimitive_Trigger
 
 const TooltipContent = React.forwardRef<
-  React.ElementRef<typeof TooltipPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
+  React.ElementRef<typeof TooltipPrimitive_Content>,
+  React.ComponentPropsWithoutRef<typeof TooltipPrimitive_Content>
 >(({ className, sideOffset = 4, ...props }, ref) => (
-  <TooltipPrimitive.Content
+  <TooltipPrimitive_Content
     ref={ref}
     sideOffset={sideOffset}
     className={cn(
@@ -23,6 +23,6 @@ const TooltipContent = React.forwardRef<
     {...props}
   />
 ))
-TooltipContent.displayName = TooltipPrimitive.Content.displayName
+TooltipContent.displayName = TooltipPrimitive_Content.displayName
 
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }

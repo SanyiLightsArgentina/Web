@@ -1,15 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { DIRECT_VIDEO_FILE } from './video-source'
-import {
-  IMAGE_SIZES,
-  PRODUCT_IMAGE_BUCKET,
-  STATIC_IMAGE_REQUIRED,
-  isStaticImage,
-  originalOfVariant,
-  resizeProductImage,
-  variantPath,
-  type ImageSize,
-} from './product-images'
+import { IMAGE_SIZES, PRODUCT_IMAGE_BUCKET, STATIC_IMAGE_REQUIRED, isStaticImage, originalOfVariant, resizeProductImage, variantPath } from './product-images';
+import type { ImageSize } from './product-images';
 
 export type MediaTarget =
   | { kind: 'product-image'; model: string }
@@ -34,32 +26,32 @@ export interface MediaStore {
   remove(bucket: string, path: string): Promise<void>
 }
 
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp'])
 const MAX_CLIENT_LOGO_BYTES = 10 * 1024 * 1024
 
 export function sanitizePathSegment(value: string, fallback = 'archivo'): string {
   const normalized = value
     .normalize('NFKD')
-    .replace(/[^a-zA-Z0-9._-]/g, '_')
-    .replace(/^_+|_+$/g, '')
+    .replaceAll(/[^a-zA-Z0-9._-]/g, '_')
+    .replaceAll(/^_+|_+$/g, '')
   return normalized || fallback
 }
 
 function extensionOf(file: File, fallback: string): string {
-  return file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || fallback
+  return file.name.split('.').pop()?.toLowerCase().replaceAll(/[^a-z0-9]/g, '') || fallback
 }
 
 function logoExtension(file: File): string {
-  if (file.type === 'image/png') return 'png'
-  if (file.type === 'image/jpeg') return 'jpg'
+  if (file.type === 'image/png') {return 'png'}
+  if (file.type === 'image/jpeg') {return 'jpg'}
   return 'webp'
 }
 
 export function validateMedia(target: MediaTarget, file: File): string | null {
-  if (file.size === 0) return 'El archivo está vacío.'
+  if (file.size === 0) {return 'El archivo está vacío.'}
   if (target.kind === 'client-logo') {
-    if (!IMAGE_TYPES.includes(file.type)) return 'Usá una imagen PNG, JPG o WebP.'
-    if (file.size > MAX_CLIENT_LOGO_BYTES) return 'Usá una imagen de hasta 10 MB.'
+    if (!IMAGE_TYPES.has(file.type)) {return 'Usá una imagen PNG, JPG o WebP.'}
+    if (file.size > MAX_CLIENT_LOGO_BYTES) {return 'Usá una imagen de hasta 10 MB.'}
     return null
   }
   if (target.kind === 'product-image' || target.kind === 'price-list-image') {
@@ -125,15 +117,15 @@ export function mediaDestination(
  * Anything else in the buckets was placed by hand and is never removed.
  */
 export function isManagedMediaObject({ bucket, path }: MediaObject): boolean {
-  if (path.startsWith('products/')) return ['product-images', 'product-content', 'product-videos'].includes(bucket)
-  if (path.startsWith('site/')) return bucket === 'product-videos'
-  if (path.startsWith('clients/')) return bucket === PRODUCT_IMAGE_BUCKET
-  if (path.startsWith('price-list/')) return bucket === PRODUCT_IMAGE_BUCKET
+  if (path.startsWith('products/')) {return ['product-images', 'product-content', 'product-videos'].includes(bucket)}
+  if (path.startsWith('site/')) {return bucket === 'product-videos'}
+  if (path.startsWith('clients/')) {return bucket === PRODUCT_IMAGE_BUCKET}
+  if (path.startsWith('price-list/')) {return bucket === PRODUCT_IMAGE_BUCKET}
   return false
 }
 
 export function contentTypeFor(file: File): string {
-  if (file.name.toLowerCase().endsWith('.mp4')) return 'video/mp4'
+  if (file.name.toLowerCase().endsWith('.mp4')) {return 'video/mp4'}
   return file.type || 'application/octet-stream'
 }
 
@@ -144,7 +136,7 @@ const PUBLIC_OBJECT_MARKER = '/storage/v1/object/public/'
  * their optimized variants, including the original an optimized URL came from
  * (legacy uploads stored it; new uploads store only the variants).
  */
-export function mediaObjectPaths(url: string): MediaObject[] {
+export function mediaObjectPaths(url: string): Array<MediaObject> {
   let parsed: URL
   try {
     parsed = new URL(url)
@@ -152,7 +144,7 @@ export function mediaObjectPaths(url: string): MediaObject[] {
     return []
   }
   const markerAt = parsed.pathname.indexOf(PUBLIC_OBJECT_MARKER)
-  if (markerAt === -1) return []
+  if (markerAt === -1) {return []}
   let publicPath: string
   try {
     publicPath = decodeURIComponent(parsed.pathname.slice(markerAt + PUBLIC_OBJECT_MARKER.length))
@@ -160,11 +152,11 @@ export function mediaObjectPaths(url: string): MediaObject[] {
     return []
   }
   const [bucket, ...segments] = publicPath.split('/')
-  if (!bucket || segments.length === 0) return []
+  if (!bucket || segments.length === 0) {return []}
   const path = segments.join('/')
 
   const original = originalOfVariant(path) ?? (bucket === PRODUCT_IMAGE_BUCKET && path.startsWith('products/') ? path : null)
-  if (!original) return [{ bucket, path }]
+  if (!original) {return [{ bucket, path }]}
 
   return [
     { bucket, path: original },
@@ -186,7 +178,7 @@ export function createMediaUploadSession(
 
   return async (file: File, target: MediaTarget): Promise<string> => {
     const problem = validateMedia(target, file)
-    if (problem) throw new Error(problem)
+    if (problem) {throw new Error(problem)}
     const identity = 'model' in target ? target.model : 'section' in target ? target.section : 'clientId' in target ? target.clientId : 'price-list'
     const key = `${target.kind}:${identity}`
     let targets = files.get(file)
@@ -196,29 +188,29 @@ export function createMediaUploadSession(
       progress = { destination: mediaDestination(target, file), completed: new Map() }
       targets.set(key, progress)
     }
-    if (progress.pending) return progress.pending
+    if (progress.pending !== undefined) {return progress.pending}
     const { destination, completed } = progress
     const put = async (path: string, data: File) => {
       const existing = completed.get(path)
-      if (existing) return existing
+      if (existing) {return existing}
       onAttempt?.({ bucket: destination.bucket, path })
       const url = await store.upload(destination.bucket, path, data, destination.cacheControl)
-      if (!url) throw new Error('No se pudo subir el archivo. Volvé a intentar.')
+      if (!url) {throw new Error('No se pudo subir el archivo. Volvé a intentar.')}
       completed.set(path, url)
       return url
     }
     const run = async () => {
       if (target.kind === 'price-list-image') {
         const existing = completed.get(destination.path)
-        if (existing) return existing
+        if (existing) {return existing}
         const resized = await resize(file, 'card')
         return put(destination.path, new File([resized], 'card.webp', { type: 'image/webp' }))
       }
-      if (target.kind !== 'product-image') return put(destination.path, file)
+      if (target.kind !== 'product-image') {return put(destination.path, file)}
       // Variants upload together, so detail can finish while another failed:
       // only skip the work once every variant is stored.
       const paths = IMAGE_SIZES.map(size => variantPath(destination.path, size))
-      if (paths.every(path => completed.has(path))) return completed.get(paths[IMAGE_SIZES.indexOf('detail')])!
+      if (paths.every(path => completed.has(path))) {return completed.get(paths[IMAGE_SIZES.indexOf('detail')])}
       // Only the optimized variants are stored: the catalog never serves the
       // uploaded original, and keeping it would multiply Storage use ~20x.
       // The original path remains the key the variants hang off.
@@ -229,8 +221,10 @@ export function createMediaUploadSession(
       const uploads = await Promise.allSettled(IMAGE_SIZES.map((size, index) =>
         put(paths[index], new File([variants[index]], `${size}.webp`, { type: 'image/webp' }))))
       const failed = uploads.find(result => result.status === 'rejected')
-      if (failed) throw failed.reason
-      return (uploads[IMAGE_SIZES.indexOf('detail')] as PromiseFulfilledResult<string>).value
+      if (failed) {throw failed.reason}
+      const detail = uploads[IMAGE_SIZES.indexOf('detail')]
+      if (detail.status !== 'fulfilled') {throw new Error('No se pudo subir el archivo. Volvé a intentar.')}
+      return detail.value
     }
     progress.pending = run()
     try {
@@ -249,7 +243,7 @@ export function createSupabaseMediaStore(client: SupabaseClient): MediaStore {
         contentType: contentTypeFor(file),
         upsert: false,
       })
-      if (error) throw new Error(error.message)
+      if (error) {throw new Error(error.message)}
 
       const { data } = client.storage.from(bucket).getPublicUrl(path)
       return data.publicUrl
@@ -257,7 +251,7 @@ export function createSupabaseMediaStore(client: SupabaseClient): MediaStore {
 
     async remove(bucket, path) {
       const { error } = await client.storage.from(bucket).remove([path])
-      if (error) throw new Error(error.message)
+      if (error) {throw new Error(error.message)}
     },
   }
 }

@@ -30,7 +30,7 @@ export const ProductsTab = () => {
   } = useProductAdmin();
   const form = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (isAddingProduct || editingProduct) form.current?.scrollIntoView({ behavior: 'instant', block: 'start' });
+    if (isAddingProduct || editingProduct) {form.current?.scrollIntoView({ behavior: 'instant', block: 'start' });}
   }, [isAddingProduct, editingProduct]);
 
   if (loading) {

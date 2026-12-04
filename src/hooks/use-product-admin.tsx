@@ -1,4 +1,5 @@
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { Product } from '@/data/products'
 import { useCatalog } from './use-catalog'
 import { useCatalogWrites } from './use-catalog-writes'
@@ -6,10 +7,8 @@ import { useBackend } from './use-backend'
 import { toast } from './use-toast'
 import { applyCatalogQuery } from '@/lib/catalog-query'
 import { summarizeCatalog } from '@/lib/catalog-stats'
-import {
-  createProductMediaPublishing, ProductMediaUploadError,
-  type ProductDetailsDraft, type ProductMedia,
-} from '@/lib/product-media'
+import { createProductMediaPublishing, ProductMediaUploadError } from '@/lib/product-media';
+import type { ProductDetailsDraft, ProductMedia } from '@/lib/product-media';
 
 function useProductAdminState() {
   const catalog = useCatalog()
@@ -26,12 +25,12 @@ function useProductAdminState() {
   const deleteInProgress = useRef(false)
 
   const openEditor = (product?: Product) => {
-    if (publishInProgress.current || deleteInProgress.current || (editor && editor.product === product)) return
+    if (publishInProgress.current || deleteInProgress.current || (editor && editor.product === product)) {return}
     void editor?.session.discard()
     setEditor({ product, session: publishing.start(product) })
   }
   const onCancelForm = () => {
-    if (publishInProgress.current) return
+    if (publishInProgress.current) {return}
     setEditor(null)
     void editor?.session.discard()
   }
@@ -54,7 +53,7 @@ function useProductAdminState() {
     onAddProduct: () => openEditor(),
     onEditProduct: openEditor,
     onSaveProduct: async (details: ProductDetailsDraft, media: ProductMedia) => {
-      if (!editor || publishInProgress.current || deleteInProgress.current) return
+      if (!editor || publishInProgress.current || deleteInProgress.current) {return}
       publishInProgress.current = true
       setIsPublishing(true)
       try {
@@ -73,9 +72,9 @@ function useProductAdminState() {
         setIsPublishing(false)
       }
     },
-    cancelDeleteProduct: () => { if (!deleteInProgress.current) onDeleteProduct(null) },
+    cancelDeleteProduct: () => { if (!deleteInProgress.current) {onDeleteProduct(null)} },
     confirmDeleteProduct: async () => {
-      if (!deleteProductConfirmation || deleteInProgress.current || publishInProgress.current) return
+      if (!deleteProductConfirmation || deleteInProgress.current || publishInProgress.current) {return}
       const deleted = deleteProductConfirmation
       const id = deleted.id
       if (!id) {
@@ -104,6 +103,6 @@ export function ProductAdminProvider({ children }: { children: ReactNode }) {
 
 export function useProductAdmin() {
   const value = useContext(ProductAdminContext)
-  if (!value) throw new Error('ProductAdminProvider is required')
+  if (!value) {throw new Error('ProductAdminProvider is required')}
   return value
 }

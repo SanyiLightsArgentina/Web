@@ -27,7 +27,7 @@ await page.goto(`http://127.0.0.1:8080/producto/${encodeURIComponent(fixture.mod
 await page.waitForSelector('video');
 await page.waitForFunction(()=> [...document.querySelectorAll('video')].some(v=>v.readyState>=1 && v.duration>0));
 const video=await page.evaluate(()=>{const v=document.querySelector('video');return{url:v.currentSrc,duration:v.duration,error:v.error?.code??null};});
-if(!video.url.includes('/product-videos/') || video.error || video.duration<0.9) throw new Error(JSON.stringify(video));
+if(!video.url.includes('/product-videos/') || video.error || video.duration<0.9) {throw new Error(JSON.stringify(video));}
 console.log({mp4SavedAndPlayable:true,duration:video.duration});
 await page.goto('http://127.0.0.1:8080/admin');
 await page.waitForSelector('loc=role:button[name="Cerrar Sesión"]');

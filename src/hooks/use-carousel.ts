@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type TouchEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { TouchEvent } from 'react';
 
 /** Shared index/wrap/timer behavior; image loading remains with each caller. */
 export function useCarousel(length: number, intervalMs: number | null = null) {
@@ -11,7 +12,7 @@ export function useCarousel(length: number, intervalMs: number | null = null) {
   const touch = useRef<{ start: number; end: number | null } | null>(null)
 
   useEffect(() => {
-    if (length < 2 || intervalMs === null || intervalMs <= 0) return
+    if (length < 2 || intervalMs === null || intervalMs <= 0) {return}
     const timer = setInterval(next, intervalMs)
     return () => clearInterval(timer)
   }, [length, intervalMs, next])
@@ -21,15 +22,15 @@ export function useCarousel(length: number, intervalMs: number | null = null) {
     touch.current = point ? { start: point.clientX, end: null } : null
   }
   const onTouchMove = (event: TouchEvent) => {
-    if (touch.current && event.targetTouches[0]) touch.current.end = event.targetTouches[0].clientX
+    if (touch.current && event.targetTouches[0]) {touch.current.end = event.targetTouches[0].clientX}
   }
   const onTouchEnd = () => {
     const gesture = touch.current
     touch.current = null
-    if (!gesture || gesture.end === null) return
+    if (!gesture || gesture.end === null) {return}
     const distance = gesture.start - gesture.end
-    if (distance > 50) next()
-    if (distance < -50) previous()
+    if (distance > 50) {next()}
+    if (distance < -50) {previous()}
   }
   return { index, next, previous, goTo, touchHandlers: { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel: () => { touch.current = null } } }
 }

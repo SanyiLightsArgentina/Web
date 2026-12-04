@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CategoryManager } from './category-manager'
 
 const { catalog, writes, reorder } = vi.hoisted(() => ({
-  catalog: { categories: [{ id: 1, name: 'Lights' }, { id: 2, name: 'Effects' }], isLoaded: true, categoryOrderReady: true, error: null as Error | null, refetch: vi.fn() },
+  catalog: { categories: [{ id: 1, name: 'Lights' }, { id: 2, name: 'Effects' }], isLoaded: true, categoryOrderReady: true, error: null, refetch: vi.fn() },
   writes: { addCategory: vi.fn(), updateCategory: vi.fn(), deleteCategory: vi.fn() },
   reorder: { mutateAsync: vi.fn() },
 }))

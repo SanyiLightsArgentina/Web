@@ -108,7 +108,7 @@ export const SearchDialog = () => {
               ) : (
                 <div className="text-center py-6 sm:py-8">
                   <p className="text-muted-foreground text-sm sm:text-base">
-                    No se encontraron productos que coincidan con "{searchQuery}"
+                    No se encontraron productos que coincidan con &ldquo;{searchQuery}&rdquo;
                   </p>
                 </div>
               )}

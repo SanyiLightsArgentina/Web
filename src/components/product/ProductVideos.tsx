@@ -1,7 +1,7 @@
 import { parseVideoSource } from '@/lib/video-source';
 
 interface ProductVideosProps {
-  videos: string[];
+  videos: Array<string>;
   productModel: string;
 }
 

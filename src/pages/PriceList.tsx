@@ -10,10 +10,8 @@ import { useSiteSettings } from '@/hooks/use-site-settings';
 import { useCatalog } from '@/hooks/use-catalog';
 import { useTrack, useTrackSearch } from '@/hooks/use-track';
 import { useSEO } from '@/hooks/useSEO';
-import {
-  FAMILY_PICKER_MIN, formatPrice, formatUpdatedOn, groupPriceList, searchPriceList, siteModelFor, siteProductIndex, slug,
-  type PriceListItem, type PriceListSector,
-} from '@/lib/price-list';
+import { FAMILY_PICKER_MIN, formatPrice, formatUpdatedOn, groupPriceList, searchPriceList, siteModelFor, siteProductIndex, slug } from '@/lib/price-list';
+import type { PriceListItem, PriceListSector } from '@/lib/price-list';
 import { PRICE_LIST_INQUIRY_MESSAGE, priceListItemMessage, whatsappUrl } from '@/lib/contact';
 import { rememberPriceLink } from '@/lib/site-metrics';
 import logo from '@/assets/logo.png';
@@ -22,7 +20,7 @@ export default function PriceListRoute() {
   const { token = '' } = useParams<{ token: string }>();
   useSEO({ title: 'Lista de precios', description: 'Lista de precios para clientes de Sanyi Lights Argentina.', noIndex: true });
   const list = usePriceListByToken(token);
-  useEffect(() => { if (list.data) rememberPriceLink(token); }, [list.data, token]);
+  useEffect(() => { if (list.data) {rememberPriceLink(token);} }, [list.data, token]);
 
   if (list.isLoading) {
     return <div className="min-h-screen grid place-items-center bg-neutral-950" role="status" aria-label="Cargando lista de precios">
@@ -44,7 +42,7 @@ export default function PriceListRoute() {
   return <PriceListView items={list.data.items} sectorOrder={list.data.sectors} updatedOn={list.data.updated_on} />;
 }
 
-function PriceListView({ items, sectorOrder, updatedOn }: { items: PriceListItem[]; sectorOrder: string[]; updatedOn: string | null }) {
+function PriceListView({ items, sectorOrder, updatedOn }: { items: Array<PriceListItem>; sectorOrder: Array<string>; updatedOn: string | null }) {
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<PriceListItem | null>(null);
@@ -145,7 +143,7 @@ function PriceListView({ items, sectorOrder, updatedOn }: { items: PriceListItem
   </div>;
 }
 
-function coverOf(items: PriceListItem[]) {
+function coverOf(items: Array<PriceListItem>) {
   return items.find(item => item.image)?.image ?? '';
 }
 
@@ -194,8 +192,8 @@ function Tile({ label, count, image, big, onClick }: { label: string; count: num
   </button>;
 }
 
-function Cards({ items, onOpen, siteIndex }: { items: PriceListItem[]; onOpen: (item: PriceListItem) => void; siteIndex: ReadonlyMap<string, string> }) {
-  if (!items.length) return <p className="py-10 text-lg text-muted-foreground">No encontramos equipos con esa búsqueda. Probá con otra palabra o escribinos por WhatsApp.</p>;
+function Cards({ items, onOpen, siteIndex }: { items: Array<PriceListItem>; onOpen: (item: PriceListItem) => void; siteIndex: ReadonlyMap<string, string> }) {
+  if (!items.length) {return <p className="py-10 text-lg text-muted-foreground">No encontramos equipos con esa búsqueda. Probá con otra palabra o escribinos por WhatsApp.</p>;}
   return <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2.5 sm:gap-3.5">
     {items.map(item => {
       const price = formatPrice(item.price);
@@ -218,7 +216,7 @@ function Cards({ items, onOpen, siteIndex }: { items: PriceListItem[]; onOpen: (
 
 function ItemDialog({ item, onClose, phone, siteModel, onContact }: { item: PriceListItem | null; onClose: () => void; phone: string; siteModel?: string; onContact: () => void }) {
   const price = item ? formatPrice(item.price) : null;
-  return <Dialog open={!!item} onOpenChange={open => { if (!open) onClose(); }}>
+  return <Dialog open={!!item} onOpenChange={open => { if (!open) {onClose();} }}>
     <DialogContent className="max-w-[min(760px,calc(100vw-24px))] max-h-[92vh] overflow-y-auto p-0 sm:rounded-[18px] gap-0">
       {item && <div className="grid sm:grid-cols-2">
         <Photo src={item.image} className="max-sm:max-h-[42vh]" />

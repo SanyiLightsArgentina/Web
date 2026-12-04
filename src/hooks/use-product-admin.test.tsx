@@ -1,11 +1,12 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Product } from '@/data/products'
 import { ProductAdminProvider, useProductAdmin } from './use-product-admin'
 import { productMedia } from '@/lib/product-media'
 
 const { writes, catalog } = vi.hoisted(() => ({
   writes: { addProduct: vi.fn(), updateProduct: vi.fn(), deleteProduct: vi.fn(), isSaving: false, lastSaved: null },
-  catalog: { products: [] as Array<Record<string, unknown>>, categories: [], isLoaded: true, error: null, refetch: vi.fn() },
+  catalog: { products: [] as Array<Product>, categories: [], isLoaded: true, error: null, refetch: vi.fn() },
 }))
 vi.mock('./use-catalog', () => ({ useCatalog: () => catalog }))
 vi.mock('./use-catalog-writes', () => ({ useCatalogWrites: () => writes }))

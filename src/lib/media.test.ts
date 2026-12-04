@@ -7,7 +7,12 @@ import {
   validateMedia,
 } from './media'
 
-const fakeFile = (name: string, type: string, size: number): File => ({ name, type, size }) as File
+const fakeFile = (name: string, type: string, size: number): File => {
+  const file = new File([], name, { type })
+  Object.defineProperty(file, 'size', { value: size })
+  return file
+}
+const publicUrl = (bucket: string, path: string) => `https://project.supabase.co/storage/v1/object/public/${bucket}/${path}`
 
 const image = fakeFile('Studio Shot.PNG', 'image/png', 1200)
 const pdf = fakeFile('manual técnico.pdf', 'application/pdf', 1200)
@@ -66,8 +71,6 @@ describe('media validation', () => {
 })
 
 describe('media removal', () => {
-  const publicUrl = (bucket: string, path: string) => `https://project.supabase.co/storage/v1/object/public/${bucket}/${path}`
-
   it('resolves the original Product image and every optimized variant', () => {
     const original = publicUrl('product-images', 'products/A/id_shot.png')
     const detail = publicUrl('product-images', 'products/A/id_shot.png/optimized-v1/detail.webp')

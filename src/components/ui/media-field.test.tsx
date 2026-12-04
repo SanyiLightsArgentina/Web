@@ -5,7 +5,7 @@ import { MediaField } from './media-field'
 import type { MediaItem } from '@/lib/product-media'
 
 function Editor() {
-  const [items, setItems] = useState<MediaItem[]>([])
+  const [items, setItems] = useState<Array<MediaItem>>([])
   return <MediaField field="images" model="Lamp" items={items} onChange={setItems} disabled={false} />
 }
 

@@ -11,7 +11,7 @@ const products = [
 describe('parseCatalogQuery', () => {
   it('reads filters and accepts only finite positive page numbers', () => {
     expect(parseCatalogQuery(new URLSearchParams('q=lamp&nuevos=1&pagina=2.9'))).toEqual({ text: 'lamp', categoryName: '', onlyNew: true, page: 2 })
-    for (const page of ['Infinity', '-1', '0', 'bad']) expect(parseCatalogQuery(new URLSearchParams({ pagina: page })).page).toBe(1)
+    for (const page of ['Infinity', '-1', '0', 'bad']) {expect(parseCatalogQuery(new URLSearchParams({ pagina: page })).page).toBe(1)}
   })
 })
 
@@ -29,6 +29,8 @@ describe('updateCatalogQuery', () => {
   })
 })
 
+const models = (result: Array<{ model: string }>) => result.map(product => product.model)
+
 describe('applyCatalogQuery', () => {
   it('filters by text, category name or id, and new-only status', () => {
     expect(applyCatalogQuery(products, { text: 'led' }).map(product => product.model)).toEqual(['A', 'C'])
@@ -44,7 +46,6 @@ describe('applyCatalogQuery: text search', () => {
     { model: 'ab', description: 'cd', category_id: 1, new: false },
     { model: 'LED-1', description: 'first', category_id: 2, new: true },
   ]
-  const models = (result: Array<{ model: string }>) => result.map(product => product.model)
 
   it('returns a copy of the catalog when nothing filters', () => {
     const all = applyCatalogQuery(catalog)
@@ -56,7 +57,7 @@ describe('applyCatalogQuery: text search', () => {
     expect(models(applyCatalogQuery(catalog, { text: 'wash' }))).toEqual(['SPL-COB-200'])
   })
   it('never matches across the model and description', () => {
-    for (const text of ['bc', 'b\u0000c', 'ab cd']) expect(applyCatalogQuery(catalog, { text })).toEqual([])
+    for (const text of ['bc', 'b\u0000c', 'ab cd']) {expect(applyCatalogQuery(catalog, { text })).toEqual([])}
   })
   it('treats category names literally and matches every Category with that name', () => {
     expect(applyCatalogQuery(catalog, { categoryName: 'Todos' }, categories)).toEqual([])
@@ -73,7 +74,6 @@ describe('newProducts and relatedProducts', () => {
   const catalog = Array.from({ length: 40 }, (_, index) => ({
     model: `LED-${index}`, description: '', category_id: index % 4 + 1, new: index < 12,
   }))
-  const models = (result: Array<{ model: string }>) => result.map(product => product.model)
 
   it('lists new Products in catalog order, all by default, preserving identity', () => {
     expect(newProducts(catalog)).toHaveLength(12)

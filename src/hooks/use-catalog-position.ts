@@ -5,7 +5,7 @@ const positions = new Map<string, number>();
 // Keep positions per catalog URL, including filters and pagination.
 export function useCatalogPosition(url: string, ready: boolean) {
   useLayoutEffect(() => {
-    if (!ready) return;
+    if (!ready) {return;}
     const previous = history.scrollRestoration;
     history.scrollRestoration = 'manual';
     window.scrollTo({ top: positions.get(url) ?? 0, behavior: 'instant' });
