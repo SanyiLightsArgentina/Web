@@ -92,7 +92,10 @@ export function ClientsSection() {
           }
           onBlur={(event) => {
             // Back to the start when focus leaves, so the loop resumes without a gap.
-            if (!event.currentTarget.contains(event.relatedTarget)) {
+            if (
+              !event.currentTarget.contains(event.relatedTarget) &&
+              !matchMedia('(prefers-reduced-motion: reduce)').matches
+            ) {
               event.currentTarget.scrollLeft = 0
             }
           }}
