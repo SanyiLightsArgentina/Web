@@ -180,7 +180,7 @@ function Board({ data, linkLabel }: { data: SiteMetrics; linkLabel: (id: string)
 
       <ActivityChart daily={daily} />
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <ChannelsCard rows={data.channels} total={visits} />
         <Ranking
           title="Secciones más visitadas"
@@ -193,7 +193,7 @@ function Board({ data, linkLabel }: { data: SiteMetrics; linkLabel: (id: string)
         />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 2xl:grid-cols-3">
         <Ranking
           title="Equipos más vistos"
           icon={<Eye className="h-4 w-4" />}
@@ -237,7 +237,7 @@ function Board({ data, linkLabel }: { data: SiteMetrics; linkLabel: (id: string)
             equipos vistos en la web desde un link
           </p>
         </div>
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <Ranking
             title="Lo más visto en las listas"
             icon={<Link2 className="h-4 w-4" />}
@@ -253,7 +253,7 @@ function Board({ data, linkLabel }: { data: SiteMetrics; linkLabel: (id: string)
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {data.links.map((link) => (
                 <ClientCard key={link.link_id} link={link} label={linkLabel(link.link_id)} />
               ))}
@@ -721,7 +721,7 @@ function ClientCard({ link, label }: { link: SiteMetrics['links'][number]; label
           </button>
         )}
         {open && (
-          <div className="grid gap-3 border-t pt-3 text-sm">
+          <div className="grid grid-cols-1 gap-3 border-t pt-3 text-sm">
             {items.length > 0 && (
               <ul className="space-y-1">
                 {items.map((item) => (

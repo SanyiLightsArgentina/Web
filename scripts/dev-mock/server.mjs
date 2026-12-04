@@ -158,7 +158,7 @@ function metrics(days = 30) {
       whatsapp_clicks: [6, 3, 0, 0][index] ?? 0,
       last_seen: new Date().toISOString(),
       top_items: items.slice(index, index + 3).map((item, rank) => ({
-        label: item.name,
+        label: `${item.name} · ${item.model}`,
         source: rank === 2 ? 'web' : 'lista',
         views: 12 - rank * 3,
       })),
