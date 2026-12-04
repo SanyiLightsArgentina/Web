@@ -1,9 +1,9 @@
-import { createContext, useContext, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import { createContext, useContext, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useToast } from '@/hooks/use-toast'
-import { invalidateAfterWrite } from '@/lib/queries';
-import type { WriteKind } from '@/lib/queries';
+import { invalidateAfterWrite } from '@/lib/queries'
+import type { WriteKind } from '@/lib/queries'
 
 export type WriteResult<T> = { ok: true; value: T } | { ok: false }
 
@@ -27,8 +27,12 @@ function useAdminWriteSession(): AdminWriteSession {
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
   const locked = useRef(false)
 
-  const run = async <T,>(kind: WriteKind, success: string, action: () => Promise<T>): Promise<T> => {
-    setPending(count => count + 1)
+  const run = async <T,>(
+    kind: WriteKind,
+    success: string,
+    action: () => Promise<T>,
+  ): Promise<T> => {
+    setPending((count) => count + 1)
     try {
       const result = await action()
       await invalidateAfterWrite(client, kind)
@@ -43,12 +47,18 @@ function useAdminWriteSession(): AdminWriteSession {
       })
       throw error
     } finally {
-      setPending(count => count - 1)
+      setPending((count) => count - 1)
     }
   }
 
-  const tryRun = async <T,>(kind: WriteKind, success: string, action: () => Promise<T>): Promise<WriteResult<T>> => {
-    if (locked.current) {return { ok: false }}
+  const tryRun = async <T,>(
+    kind: WriteKind,
+    success: string,
+    action: () => Promise<T>,
+  ): Promise<WriteResult<T>> => {
+    if (locked.current) {
+      return { ok: false }
+    }
     locked.current = true
     try {
       const value = await run(kind, success, action)
@@ -76,6 +86,8 @@ export function AdminWriteProvider({ children }: { children: ReactNode }) {
 
 export function useAdminWrite(): AdminWriteSession {
   const session = useContext(AdminWriteContext)
-  if (!session) {throw new Error('AdminWriteProvider is required')}
+  if (!session) {
+    throw new Error('AdminWriteProvider is required')
+  }
   return session
 }

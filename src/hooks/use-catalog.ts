@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useBackend } from '@/hooks/use-backend'
 import { queryKeys, SUPABASE_GC_TIME_MS, SUPABASE_STALE_TIME_MS } from '@/lib/queries'
 import { useSiteSettings } from '@/hooks/use-site-settings'
-import { joinCatalog, orderCategories } from '@/lib/catalog';
-import type { CatalogProduct, Category } from '@/lib/catalog';
+import { joinCatalog, orderCategories } from '@/lib/catalog'
+import type { CatalogProduct, Category } from '@/lib/catalog'
 
 export interface Catalog {
   products: Array<CatalogProduct>
@@ -41,21 +41,24 @@ export function useCatalog(): Catalog {
 
   const categories = useMemo(
     () => orderCategories(categoriesQuery.data ?? [], settings.category_order),
-    [categoriesQuery.data, settings.category_order]
+    [categoriesQuery.data, settings.category_order],
   )
 
   const products = useMemo(
     () => joinCatalog(productsQuery.data ?? [], categories),
-    [productsQuery.data, categories]
+    [productsQuery.data, categories],
   )
 
   return {
     products,
     categories,
     isLoaded: !productsQuery.isLoading && !categoriesQuery.isLoading,
-    categoryOrderReady: categoriesQuery.isSuccess && categoriesQuery.fetchStatus === 'idle'
-      && settingsQuery.isSuccess && settingsQuery.fetchStatus === 'idle',
-    error: (productsQuery.error ?? categoriesQuery.error ?? settingsQuery.error),
+    categoryOrderReady:
+      categoriesQuery.isSuccess &&
+      categoriesQuery.fetchStatus === 'idle' &&
+      settingsQuery.isSuccess &&
+      settingsQuery.fetchStatus === 'idle',
+    error: productsQuery.error ?? categoriesQuery.error ?? settingsQuery.error,
     refetch: () => {
       void productsQuery.refetch()
       void categoriesQuery.refetch()

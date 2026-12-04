@@ -13,7 +13,9 @@ export function productDownloads(contents?: ReadonlyArray<string> | null): Array
     } catch {
       return []
     }
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') {return []}
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+      return []
+    }
 
     const path = url.pathname.split('/').pop() ?? ''
     let filename = path
@@ -24,9 +26,12 @@ export function productDownloads(contents?: ReadonlyArray<string> | null): Array
     }
 
     const extension = filename.match(/\.([a-z\d]{1,5})$/i)?.[1]?.toLowerCase()
-    const kind = extension === 'pdf' ? 'pdf'
-      : extension && ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(extension) ? 'image'
-      : 'file'
+    const kind =
+      extension === 'pdf'
+        ? 'pdf'
+        : extension && ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(extension)
+          ? 'image'
+          : 'file'
     return [{ href, kind, format: extension?.toUpperCase() ?? 'ARCHIVO' }]
   })
 }

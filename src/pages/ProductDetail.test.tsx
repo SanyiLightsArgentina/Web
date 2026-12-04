@@ -1,15 +1,36 @@
-import { render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'bun:test'
+import { BackendProvider } from '@/hooks/use-backend'
+import { QuoteListProvider } from '@/hooks/use-quote-list'
+import { defaultSettings } from '@/lib/site-settings'
+import { testBackend } from '@/test/backend'
 import ProductDetail from './ProductDetail'
 
-vi.mock('@/hooks/use-catalog', () => ({ useCatalog: () => ({ products: [], isLoaded: true, error: null }) }))
-vi.mock('@/components/ui/navigation', () => ({ Navigation: () => null }))
-vi.mock('@/hooks/useSEO', () => ({ useSEO: () => {} }))
-
-it('renders not-found rather than loading for a loaded empty catalog', () => {
+it('renders not-found rather than loading for a loaded empty catalog', async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-  render(<MemoryRouter initialEntries={['/producto/missing']}><Routes><Route path="/producto/:model" element={<ProductDetail />} /></Routes></MemoryRouter>)
-  expect(screen.getByText('Producto no encontrado')).toBeInTheDocument()
+  const backend = testBackend({
+    catalog: {
+      loadProducts: async () => [],
+      loadCategories: async () => [],
+      loadSiteSettings: async () => defaultSettings,
+    },
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <BackendProvider backend={backend}>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/producto/missing']}>
+          <QuoteListProvider>
+            <Routes>
+              <Route path="/producto/:model" element={<ProductDetail />} />
+            </Routes>
+          </QuoteListProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </BackendProvider>,
+  )
+  await waitFor(() => expect(screen.getByText('Producto no encontrado')).toBeInTheDocument())
   expect(screen.queryByText('Cargando producto...')).not.toBeInTheDocument()
 })

@@ -24,7 +24,13 @@ export const SUPABASE_GC_TIME_MS = 30 * 60 * 1000
 export const SITE_SETTINGS_STALE_TIME_MS = 60 * 1000
 
 /** Which reads each admin write makes stale. */
-export type WriteKind = 'product' | 'category' | 'category-order' | 'site-section' | 'price-list' | 'price-link'
+export type WriteKind =
+  | 'product'
+  | 'category'
+  | 'category-order'
+  | 'site-section'
+  | 'price-list'
+  | 'price-link'
 
 const dependents: Record<WriteKind, ReadonlyArray<ReadonlyArray<string>>> = {
   product: [queryKeys.products],
@@ -38,5 +44,5 @@ const dependents: Record<WriteKind, ReadonlyArray<ReadonlyArray<string>>> = {
 }
 
 export async function invalidateAfterWrite(client: QueryClient, kind: WriteKind): Promise<void> {
-  await Promise.all(dependents[kind].map(queryKey => client.invalidateQueries({ queryKey })))
+  await Promise.all(dependents[kind].map((queryKey) => client.invalidateQueries({ queryKey })))
 }

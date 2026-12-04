@@ -24,17 +24,22 @@ export function useAdminSession(): AdminSession {
 
   useEffect(() => {
     let active = true
-    auth.getSession()
-      .then(admin => {
-        if (!active) {return}
+    auth
+      .getSession()
+      .then((admin) => {
+        if (!active) {
+          return
+        }
         setUser(admin)
         setStatus(admin ? 'signed-in' : 'signed-out')
       })
       .catch(() => {
-        if (active) {setStatus('signed-out')}
+        if (active) {
+          setStatus('signed-out')
+        }
       })
 
-    const unsubscribe = auth.observe(admin => {
+    const unsubscribe = auth.observe((admin) => {
       setUser(admin)
       setStatus(admin ? 'signed-in' : 'signed-out')
     })

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import type { AdminAuthStore, AdminUser } from '@/lib/auth'
 import { isTrackingOptedOut, setTrackingOptOut } from '@/lib/site-metrics'

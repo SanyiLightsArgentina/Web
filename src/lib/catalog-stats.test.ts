@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import type { Product } from '@/data/products'
 import type { Category } from '@/lib/catalog'
 import { summarizeCatalog } from './catalog-stats'
 
-const product = (overrides: Partial<Product> & Pick<Product, 'model' | 'category_id'>): Product => ({
+const product = (
+  overrides: Partial<Product> & Pick<Product, 'model' | 'category_id'>,
+): Product => ({
   description: '',
   new: false,
   ...overrides,
@@ -88,11 +90,18 @@ describe('summarizeCatalog', () => {
 
     expect(summary.totalProducts).toBe(3)
     expect(summary.newProducts).toBe(1)
-    expect(summary.categoryStats[0]).toEqual({ name: 'Category', count: 2, percentage: (2 / 3) * 100 })
+    expect(summary.categoryStats[0]).toEqual({
+      name: 'Category',
+      count: 2,
+      percentage: (2 / 3) * 100,
+    })
   })
 
   it('does not mutate the catalog or the category order', () => {
-    const categories: Array<Category> = [{ id: 2, name: 'Second' }, { id: 1, name: 'First' }]
+    const categories: Array<Category> = [
+      { id: 2, name: 'Second' },
+      { id: 1, name: 'First' },
+    ]
     const products: Array<Product> = [
       product({ model: 'A', category_id: 1 }),
       product({ model: 'B', category_id: 2 }),
@@ -100,7 +109,7 @@ describe('summarizeCatalog', () => {
 
     summarizeCatalog(products, categories)
 
-    expect(categories.map(category => category.name)).toEqual(['Second', 'First'])
-    expect(products.map(item => item.model)).toEqual(['A', 'B'])
+    expect(categories.map((category) => category.name)).toEqual(['Second', 'First'])
+    expect(products.map((item) => item.model)).toEqual(['A', 'B'])
   })
 })

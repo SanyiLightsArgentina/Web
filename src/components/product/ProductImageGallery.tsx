@@ -1,34 +1,38 @@
-import { productImageUrl } from '@/lib/product-images';
-import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useCarousel } from '@/hooks/use-carousel';
+import { productImageUrl } from '@/lib/product-images'
+import { Button } from '@/components/ui/button'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useCarousel } from '@/hooks/use-carousel'
 
 interface ProductImageGalleryProps {
-  images: Array<string>;
-  productDescription: string;
+  images: Array<string>
+  productDescription: string
 }
 
 export const ProductImageGallery = ({ images, productDescription }: ProductImageGalleryProps) => {
-  const { index: currentImageIndex, next: nextImage, previous: prevImage, goTo: goToImage } = useCarousel(images.length);
+  const {
+    index: currentImageIndex,
+    next: nextImage,
+    previous: prevImage,
+    goTo: goToImage,
+  } = useCarousel(images.length)
 
   if (images.length === 0) {
-    return null;
+    return null
   }
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-      
       <div className="p-6">
         {/* Imagen principal */}
         <div className="relative mb-3">
           <div className="bg-gray-50 rounded-lg p-3">
-            <img 
+            <img
               src={productImageUrl(images[currentImageIndex], 'detail')}
               alt={`${productDescription} - Imagen ${currentImageIndex + 1}`}
               className="w-full h-[250px] sm:h-[280px] object-contain mx-auto"
             />
           </div>
-          
+
           {/* Botones de navegación */}
           {images.length > 1 && (
             <>
@@ -67,8 +71,8 @@ export const ProductImageGallery = ({ images, productDescription }: ProductImage
                   aria-label={`Ver imagen ${index + 1}`}
                   aria-current={index === currentImageIndex}
                   className={`flex-shrink-0 w-12 h-12 rounded-lg overflow-hidden border-2 transition-all hover:scale-105 ${
-                    index === currentImageIndex 
-                      ? 'border-blue-500 ring-2 ring-blue-200 shadow-md' 
+                    index === currentImageIndex
+                      ? 'border-blue-500 ring-2 ring-blue-200 shadow-md'
                       : 'border-gray-200 hover:border-gray-300'
                   }`}
                 >
@@ -85,5 +89,5 @@ export const ProductImageGallery = ({ images, productDescription }: ProductImage
         )}
       </div>
     </div>
-  );
-};
+  )
+}

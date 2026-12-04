@@ -1,21 +1,60 @@
-import { act, renderHook } from '@testing-library/react'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { expect, it, vi } from 'bun:test'
+import { AdminWriteProvider } from '@/hooks/use-admin-write'
+import { defaultSettings } from '@/lib/site-settings'
+import type { SiteSectionUpdate } from '@/lib/site-settings'
+import { backendWrapper } from '@/test/backend'
 import { useCategoryAdmin } from './use-category-admin'
 
-const { writes, reorder } = vi.hoisted(() => ({
-  writes: { addCategory: vi.fn(), updateCategory: vi.fn(), deleteCategory: vi.fn() },
-  reorder: { mutateAsync: vi.fn() },
-}))
-const categories = [{ id: 1, name: 'Lights' }, { id: 2, name: 'Effects' }]
-vi.mock('./use-catalog', () => ({ useCatalog: () => ({ categories, isLoaded: true, categoryOrderReady: true, error: null, refetch: vi.fn() }) }))
-vi.mock('./use-catalog-writes', () => ({ useCatalogWrites: () => writes }))
-vi.mock('./use-site-settings', () => ({ useSaveSiteSection: () => reorder }))
-beforeEach(() => vi.resetAllMocks())
+const categories = [
+  { id: 1, name: 'Lights' },
+  { id: 2, name: 'Effects' },
+]
+
+function harness() {
+  const writes = {
+    insertCategory: vi.fn(async (name: string) => ({ id: 99, name })),
+    updateCategory: vi.fn(async (id: number, name: string) => ({ id, name })),
+    deleteCategory: vi.fn(async () => {}),
+  }
+  const saveSection = vi.fn(async (update: SiteSectionUpdate) => update)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const Inner = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>
+      <AdminWriteProvider>{children}</AdminWriteProvider>
+    </QueryClientProvider>
+  )
+  const wrapper = backendWrapper(
+    {
+      catalog: {
+        loadProducts: async () => [],
+        loadCategories: async () => categories,
+        loadSiteSettings: async () => ({ ...defaultSettings, category_order: [1, 2] }),
+      },
+      writes,
+      siteSections: { save: saveSection },
+    },
+    Inner,
+  )
+  return { writes, saveSection, wrapper }
+}
 
 it('guards duplicate deletion, cancellation and competing ordering synchronously', async () => {
+  const { writes, saveSection, wrapper } = harness()
   let finish!: () => void
-  writes.deleteCategory.mockImplementation(() => new Promise<void>(resolve => { finish = resolve }))
-  const { result } = renderHook(useCategoryAdmin)
+  writes.deleteCategory.mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve
+      }),
+  )
+  const { result } = renderHook(useCategoryAdmin, { wrapper })
+  await waitFor(() => {
+    expect(result.current.categories).toHaveLength(2)
+    expect(result.current.canReorder).toBe(true)
+  })
   act(() => result.current.handleDeleteCategory(categories[0]))
   let pending!: Promise<void>
   act(() => {
@@ -26,25 +65,43 @@ it('guards duplicate deletion, cancellation and competing ordering synchronously
     result.current.startAdding()
   })
   expect(writes.deleteCategory).toHaveBeenCalledOnce()
-  expect(reorder.mutateAsync).not.toHaveBeenCalled()
+  expect(saveSection).not.toHaveBeenCalled()
   expect(result.current.deleteConfirmation).toEqual(categories[0])
   expect(result.current.isAddingCategory).toBe(false)
-  await act(async () => { finish(); await pending })
+  await act(async () => {
+    finish()
+    await pending
+  })
   expect(result.current.deleteConfirmation).toBeNull()
   expect(result.current.busy).toBe(false)
-  await act(async () => { await result.current.moveCategory(2, -1) })
-  expect(reorder.mutateAsync).toHaveBeenCalledExactlyOnceWith({ key: 'category_order', value: [2, 1] })
+  await act(async () => {
+    await result.current.moveCategory(2, -1)
+  })
+  expect(saveSection).toHaveBeenCalledTimes(1)
+  expect(saveSection).toHaveBeenCalledWith({ key: 'category_order', value: [2, 1] })
 })
 
 it('preserves failed creation, guards duplicate submits and clears only on success', async () => {
-  writes.addCategory.mockRejectedValueOnce(new Error('offline'))
-  const { result } = renderHook(useCategoryAdmin)
-  act(() => { result.current.startAdding(); result.current.setNewCategoryName(' Wash ') })
-  await act(async () => { await result.current.handleAddCategory() })
+  const { writes, wrapper } = harness()
+  writes.insertCategory.mockRejectedValueOnce(new Error('offline'))
+  const { result } = renderHook(useCategoryAdmin, { wrapper })
+  await waitFor(() => {
+    expect(result.current.categories).toHaveLength(2)
+    expect(result.current.canReorder).toBe(true)
+  })
+  act(() => {
+    result.current.startAdding()
+    result.current.setNewCategoryName(' Wash ')
+  })
+  await act(async () => {
+    await result.current.handleAddCategory()
+  })
   expect(result.current.newCategoryName).toBe(' Wash ')
   expect(result.current.isAddingCategory).toBe(true)
-  await act(async () => { await Promise.all([result.current.handleAddCategory(), result.current.handleAddCategory()]) })
-  expect(writes.addCategory.mock.calls).toEqual([['Wash'], ['Wash']])
+  await act(async () => {
+    await Promise.all([result.current.handleAddCategory(), result.current.handleAddCategory()])
+  })
+  expect(writes.insertCategory.mock.calls).toEqual([['Wash'], ['Wash']])
   expect(result.current.isAddingCategory).toBe(false)
   expect(result.current.newCategoryName).toBe('')
 })

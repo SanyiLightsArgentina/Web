@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest'
-import { CatalogWriteError, createSupabaseCatalogWrites, productWritePayload } from './catalog-writes';
-import type { ProductDraft } from './catalog-writes';
+import { describe, expect, it } from 'bun:test'
+import {
+  CatalogWriteError,
+  createSupabaseCatalogWrites,
+  productWritePayload,
+} from './catalog-writes'
+import type { ProductDraft } from './catalog-writes'
 
 // Shaped like a row read back from the database, including server-managed fields.
 const draft = {
@@ -19,7 +23,8 @@ const draft = {
 type Response = { data?: Array<unknown> | null; error?: { message: string } | null }
 
 function fakeWrites(response: Response) {
-  const select = () => Object.assign(Promise.resolve(response), { returns: () => Promise.resolve(response) })
+  const select = () =>
+    Object.assign(Promise.resolve(response), { returns: () => Promise.resolve(response) })
   const client: any = {
     from: () => ({
       insert: () => ({ select }),
@@ -50,7 +55,7 @@ describe('productWritePayload', () => {
 
 describe('Supabase catalog store', () => {
   it('returns the inserted row', async () => {
-    const row = { id: 8, model: 'SPL-LED-800' }
+    const row = { id: 8, model: 'SPL-LED-800', description: 'Lamp', category_id: 1, new: false }
     const store = fakeWrites({ data: [row], error: null })
     await expect(store.insertProduct(draft)).resolves.toEqual(row)
   })

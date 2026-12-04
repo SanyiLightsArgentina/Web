@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'bun:test'
 import { createMediaPublication } from './media-publication'
 import type { MediaStore } from './media'
 
@@ -29,7 +29,9 @@ describe('MediaPublication for price-list images', () => {
     const session = pub.start()
 
     const url = await session.upload(jpeg(), { kind: 'price-list-image' })
-    expect(url).toMatch(/^https:\/\/project\.supabase\.co\/storage\/v1\/object\/public\/product-images\/price-list\/.+\.webp$/)
+    expect(url).toMatch(
+      /^https:\/\/project\.supabase\.co\/storage\/v1\/object\/public\/product-images\/price-list\/.+\.webp$/,
+    )
     expect(fakeResize).toHaveBeenCalledWith(expect.any(File), 'card')
     expect(uploaded).toHaveLength(1)
 
@@ -68,7 +70,9 @@ describe('MediaPublication for price-list images', () => {
     const url = await session.upload(jpeg(), { kind: 'price-list-image' })
 
     let finishWrite!: () => void
-    const write = new Promise<Array<string>>(resolve => { finishWrite = () => resolve([url]) })
+    const write = new Promise<Array<string>>((resolve) => {
+      finishWrite = () => resolve([url])
+    })
     const publishing = session.publish([], () => write)
     const discarding = session.discard()
 
@@ -81,7 +85,12 @@ describe('MediaPublication for price-list images', () => {
   it('defers discard until an in-flight resize/upload finishes and then removes the orphan', async () => {
     const { store, uploaded, removed } = memoryMediaStore()
     let finishResize!: (blob: Blob) => void
-    const slowResize = vi.fn(() => new Promise<Blob>(resolve => { finishResize = resolve }))
+    const slowResize = vi.fn(
+      () =>
+        new Promise<Blob>((resolve) => {
+          finishResize = resolve
+        }),
+    )
     const pub = createMediaPublication(store, ORIGIN, async () => [], slowResize)
     const session = pub.start()
 

@@ -5,7 +5,9 @@ import type { Backend } from '@/lib/backend'
 type TestBackendParts = { [K in keyof Backend]?: Partial<Backend[K]> }
 
 function unprovided(name: string): () => never {
-  return () => { throw new Error(`test Backend: ${name} was not provided`) }
+  return () => {
+    throw new Error(`test Backend: ${name} was not provided`)
+  }
 }
 
 /** A Backend whose unprovided parts fail loudly instead of reaching Supabase. */
@@ -65,9 +67,14 @@ export function testBackend(parts: TestBackendParts): Backend {
   }
 }
 
-export function backendWrapper(parts: TestBackendParts, Inner?: (props: { children: ReactNode }) => ReactNode) {
+export function backendWrapper(
+  parts: TestBackendParts,
+  Inner?: (props: { children: ReactNode }) => ReactNode,
+) {
   const backend = testBackend(parts)
   return ({ children }: { children: ReactNode }) => (
-    <BackendProvider backend={backend}>{Inner ? <Inner>{children}</Inner> : children}</BackendProvider>
+    <BackendProvider backend={backend}>
+      {Inner ? <Inner>{children}</Inner> : children}
+    </BackendProvider>
   )
 }

@@ -1,14 +1,14 @@
-import type { CatalogProduct } from "@/lib/catalog";
-import { presentProduct } from "@/lib/product-presentation";
-import { ProductCard } from "@/components/ui/product-card";
+import type { CatalogProduct } from '@/lib/catalog'
+import { presentProduct } from '@/lib/product-presentation'
+import { ProductCard } from '@/components/ui/product-card'
 
 interface RelatedProductsProps {
-  relatedProducts: Array<CatalogProduct>;
+  relatedProducts: Array<CatalogProduct>
 }
 
 export const RelatedProducts = ({ relatedProducts }: RelatedProductsProps) => {
   if (!relatedProducts || relatedProducts.length === 0) {
-    return null;
+    return null
   }
 
   return (
@@ -29,5 +29,5 @@ export const RelatedProducts = ({ relatedProducts }: RelatedProductsProps) => {
         ))}
       </div>
     </div>
-  );
-};
+  )
+}

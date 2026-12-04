@@ -1,25 +1,25 @@
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { ArrowLeft } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
-import type { CatalogProduct } from "@/lib/catalog";
-import { useQuoteToggle } from "@/hooks/use-track";
-import { useWhatsAppContact } from "@/hooks/use-contact";
-import { catalogReturnHref } from '@/lib/catalog-location';
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { ArrowLeft } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import type { CatalogProduct } from '@/lib/catalog'
+import { useQuoteToggle } from '@/hooks/use-track'
+import { useWhatsAppContact } from '@/hooks/use-contact'
+import { catalogReturnHref } from '@/lib/catalog-location'
 
 interface ProductHeaderProps {
-  product: CatalogProduct;
+  product: CatalogProduct
 }
 
 export const ProductHeader = ({ product }: ProductHeaderProps) => {
-  const location = useLocation();
-  const { has, toggle } = useQuoteToggle();
-  const { openWhatsAppForModel } = useWhatsAppContact();
+  const location = useLocation()
+  const { has, toggle } = useQuoteToggle()
+  const { openWhatsAppForModel } = useWhatsAppContact()
 
   return (
     <>
       <div className="mb-4">
-        <Link 
+        <Link
           to={catalogReturnHref(location)}
           className="inline-flex items-center text-muted-foreground hover:text-foreground transition-colors"
         >
@@ -33,9 +33,7 @@ export const ProductHeader = ({ product }: ProductHeaderProps) => {
           <Badge variant="outline">{product.category_name}</Badge>
         </div>
         <h1 className="text-3xl font-bold mb-2">{product.model}</h1>
-        <p className="text-lg text-muted-foreground">
-          {product.description}
-        </p>
+        <p className="text-lg text-muted-foreground">{product.description}</p>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3 mt-4 mb-4">
@@ -48,12 +46,12 @@ export const ProductHeader = ({ product }: ProductHeaderProps) => {
         </Button>
         <Button
           size="lg"
-          variant={has(product.model) ? "secondary" : "default"}
+          variant={has(product.model) ? 'secondary' : 'default'}
           onClick={() => toggle(product)}
         >
-          {has(product.model) ? "Quitar de lista" : "Agregar a lista"}
+          {has(product.model) ? 'Quitar de lista' : 'Agregar a lista'}
         </Button>
       </div>
     </>
-  );
-};
+  )
+}

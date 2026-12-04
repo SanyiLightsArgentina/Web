@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'bun:test'
 import { QueryClient } from '@tanstack/react-query'
 import { invalidateAfterWrite } from './queries'
 
@@ -12,7 +12,8 @@ describe('invalidateAfterWrite', () => {
   it('refreshes only the reads a Product write makes stale', async () => {
     const client = fakeClient()
     await invalidateAfterWrite(client, 'product')
-    expect(client.invalidateQueries).toHaveBeenCalledExactlyOnceWith({ queryKey: ['products'] })
+    expect(client.invalidateQueries).toHaveBeenCalledTimes(1)
+    expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['products'] })
   })
 
   it('refreshes Category labels on Products when a Category changes', async () => {
@@ -26,7 +27,8 @@ describe('invalidateAfterWrite', () => {
     for (const kind of ['category-order', 'site-section'] as const) {
       const client = fakeClient()
       await invalidateAfterWrite(client, kind)
-      expect(client.invalidateQueries).toHaveBeenCalledExactlyOnceWith({ queryKey: ['site-settings'] })
+      expect(client.invalidateQueries).toHaveBeenCalledTimes(1)
+      expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['site-settings'] })
     }
   })
 
@@ -38,6 +40,7 @@ describe('invalidateAfterWrite', () => {
 
     const linkClient = fakeClient()
     await invalidateAfterWrite(linkClient, 'price-link')
-    expect(linkClient.invalidateQueries).toHaveBeenCalledExactlyOnceWith({ queryKey: ['price-list-links'] })
+    expect(linkClient.invalidateQueries).toHaveBeenCalledTimes(1)
+    expect(linkClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['price-list-links'] })
   })
 })

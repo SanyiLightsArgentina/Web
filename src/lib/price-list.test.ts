@@ -1,14 +1,42 @@
-import { describe, expect, it } from 'vitest'
-import { groupPriceList, parsePrice, parsePriceListCsv, priceListToCsv, searchPriceList, siteModelFor, siteProductIndex, formatPrice, formatUpdatedOn, comparePriceLists, createSupabasePriceListStore } from './price-list';
-import type { PriceListItem } from './price-list';
+import { describe, expect, it } from 'bun:test'
+import {
+  groupPriceList,
+  parsePrice,
+  parsePriceListCsv,
+  priceListToCsv,
+  searchPriceList,
+  siteModelFor,
+  siteProductIndex,
+  formatPrice,
+  formatUpdatedOn,
+  comparePriceLists,
+  createSupabasePriceListStore,
+} from './price-list'
+import type { PriceListItem } from './price-list'
 
 const item = (id: number, fields: Partial<PriceListItem>): PriceListItem => ({
-  id, sector: 'Iluminación', family: 'Beam', name: `Equipo ${id}`, model: `M-${id}`, price: 100, unit: '', pack: '', is_new: false, image: '', ...fields,
+  id,
+  sector: 'Iluminación',
+  family: 'Beam',
+  name: `Equipo ${id}`,
+  model: `M-${id}`,
+  price: 100,
+  unit: '',
+  pack: '',
+  is_new: false,
+  image: '',
+  ...fields,
 })
 
 describe('parsePrice', () => {
   it.each([
-    ['5000', 5000], ['5.000', 5000], ['5.000,50', 5000.5], ['1,250.5', 1250.5], ['US$ 1.250', 1250], ['12,5', 12.5], ['0.5', 0.5],
+    ['5000', 5000],
+    ['5.000', 5000],
+    ['5.000,50', 5000.5],
+    ['1,250.5', 1250.5],
+    ['US$ 1.250', 1250],
+    ['12,5', 12.5],
+    ['0.5', 0.5],
   ])('reads %s', (raw, value) => expect(parsePrice(raw)).toBe(value))
   it('treats blank and "consultar" as no price, and rejects text', () => {
     expect(parsePrice('')).toBeNull()
@@ -20,14 +48,23 @@ describe('parsePrice', () => {
 
 describe('CSV', () => {
   it('round-trips the list, including quotes, semicolons and missing prices', () => {
-    const items = [item(1, { name: 'Beam "Pro"; 1000W', price: 5000.5, is_new: true, image: '/lista-precios/a.webp' }), item(2, { price: null, unit: 'por unidad' })]
+    const items = [
+      item(1, {
+        name: 'Beam "Pro"; 1000W',
+        price: 5000.5,
+        is_new: true,
+        image: '/lista-precios/a.webp',
+      }),
+      item(2, { price: null, unit: 'por unidad' }),
+    ]
     const { items: parsed, errors } = parsePriceListCsv(priceListToCsv(items))
     expect(errors).toEqual([])
     expect(parsed).toEqual(items.map(({ id: _id, ...rest }) => rest))
   })
 
   it('reports every bad row and never half-imports', () => {
-    const csv = 'sector;familia;nombre;precio;imagen\nLuces;Beam;A;mil;\n;Beam;B;10;\nLuces;Beam;C;10;http://x.test/a.jpg\n'
+    const csv =
+      'sector;familia;nombre;precio;imagen\nLuces;Beam;A;mil;\n;Beam;B;10;\nLuces;Beam;C;10;http://x.test/a.jpg\n'
     const { errors } = parsePriceListCsv(csv)
     expect(errors).toHaveLength(3)
     expect(errors[0]).toMatch(/Fila 2/)
@@ -35,29 +72,43 @@ describe('CSV', () => {
 
   it('requires the main columns and accepts a BOM and comma separators', () => {
     expect(parsePriceListCsv('nombre;precio\nA;1').errors[0]).toMatch(/sector, familia/)
-    const { items, errors } = parsePriceListCsv('﻿sector,familia,nombre,precio\nLuces,Beam,A,"1.200,50"')
+    const { items, errors } = parsePriceListCsv(
+      '﻿sector,familia,nombre,precio\nLuces,Beam,A,"1.200,50"',
+    )
     expect(errors).toEqual([])
     expect(items[0].price).toBe(1200.5)
   })
 })
 
 it('groups by saved sector order, keeping families in list order', () => {
-  const sectors = groupPriceList([
-    item(1, { sector: 'Truss', family: 'Truss' }),
-    item(2, { family: 'Wash' }),
-    item(3, { family: 'Beam' }),
-    item(4, { family: 'Wash' }),
-    item(5, { sector: 'Sonido', family: 'Sonido' }),
-  ], ['Iluminación', 'Truss'])
-  expect(sectors.map(sector => sector.name)).toEqual(['Iluminación', 'Truss', 'Sonido'])
-  expect(sectors[0].families.map(family => [family.name, family.items.map(entry => entry.id)])).toEqual([['Wash', [2, 4]], ['Beam', [3]]])
+  const sectors = groupPriceList(
+    [
+      item(1, { sector: 'Truss', family: 'Truss' }),
+      item(2, { family: 'Wash' }),
+      item(3, { family: 'Beam' }),
+      item(4, { family: 'Wash' }),
+      item(5, { sector: 'Sonido', family: 'Sonido' }),
+    ],
+    ['Iluminación', 'Truss'],
+  )
+  expect(sectors.map((sector) => sector.name)).toEqual(['Iluminación', 'Truss', 'Sonido'])
+  expect(
+    sectors[0].families.map((family) => [family.name, family.items.map((entry) => entry.id)]),
+  ).toEqual([
+    ['Wash', [2, 4]],
+    ['Beam', [3]],
+  ])
 })
 
 it('searches name, model and family without accents or case', () => {
-  const items = [item(1, { name: 'Máquina de humo' }), item(2, { model: 'SPL-LED-1940' }), item(3, { family: 'Láser' })]
-  expect(searchPriceList(items, 'MAQUINA').map(entry => entry.id)).toEqual([1])
-  expect(searchPriceList(items, '1940').map(entry => entry.id)).toEqual([2])
-  expect(searchPriceList(items, 'laser').map(entry => entry.id)).toEqual([3])
+  const items = [
+    item(1, { name: 'Máquina de humo' }),
+    item(2, { model: 'SPL-LED-1940' }),
+    item(3, { family: 'Láser' }),
+  ]
+  expect(searchPriceList(items, 'MAQUINA').map((entry) => entry.id)).toEqual([1])
+  expect(searchPriceList(items, '1940').map((entry) => entry.id)).toEqual([2])
+  expect(searchPriceList(items, 'laser').map((entry) => entry.id)).toEqual([3])
 })
 
 it('links a price-list item to the site product with the same model, ignoring spacing and punctuation', () => {
@@ -73,14 +124,25 @@ it('formats prices and dates for Argentina', () => {
 })
 
 it('reads rows pasted from a spreadsheet (tab-separated)', () => {
-  const { items, errors } = parsePriceListCsv('sector\tfamilia\tnombre\tprecio\nLuces\tBeam\tA; B\t1.500\n')
+  const { items, errors } = parsePriceListCsv(
+    'sector\tfamilia\tnombre\tprecio\nLuces\tBeam\tA; B\t1.500\n',
+  )
   expect(errors).toEqual([])
   expect(items[0]).toMatchObject({ name: 'A; B', price: 1500 })
 })
 
 it('compares an upload with the current list', () => {
-  const current = [item(1, { price: 100 }), item(2, { price: 200 }), item(3, { price: 300, unit: 'por unidad' })]
-  const next = [item(1, { price: 100 }), item(2, { price: 250 }), item(3, { price: 300 }), item(4, {})]
+  const current = [
+    item(1, { price: 100 }),
+    item(2, { price: 200 }),
+    item(3, { price: 300, unit: 'por unidad' }),
+  ]
+  const next = [
+    item(1, { price: 100 }),
+    item(2, { price: 250 }),
+    item(3, { price: 300 }),
+    item(4, {}),
+  ]
   expect(comparePriceLists(current, next)).toEqual({
     changed: [{ name: 'Equipo 2', model: 'M-2', from: 200, to: 250 }],
     added: 2,
@@ -89,7 +151,9 @@ it('compares an upload with the current list', () => {
 })
 
 it('pages through price-list image references beyond 1000 rows and rejects truncated counts', async () => {
-  const rows = Array.from({ length: 1205 }, (_, i) => ({ image: i % 500 === 0 ? `https://cdn.example/p-${i}.webp` : '' }))
+  const rows = Array.from({ length: 1205 }, (_, i) => ({
+    image: i % 500 === 0 ? `https://cdn.example/p-${i}.webp` : '',
+  }))
   const makeStore = (reportedCount: number) => {
     const client: any = {
       from: () => ({

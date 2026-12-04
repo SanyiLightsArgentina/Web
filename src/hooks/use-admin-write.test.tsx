@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'bun:test'
 import { AdminWriteProvider, useAdminWrite } from './use-admin-write'
 
 function makeWrapper(client: QueryClient) {
@@ -42,7 +42,9 @@ describe('useAdminWrite', () => {
     expect(failOutcome).toEqual({ ok: false })
 
     let release!: () => void
-    const pending = new Promise<string>(resolve => { release = () => resolve('done') })
+    const pending = new Promise<string>((resolve) => {
+      release = () => resolve('done')
+    })
     const action = vi.fn(() => pending)
 
     let first!: Promise<unknown>

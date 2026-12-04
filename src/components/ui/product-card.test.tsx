@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'bun:test'
 import { QuoteListProvider } from '@/hooks/use-quote-list'
 import { presentProduct } from '@/lib/product-presentation'
 import { ProductCard } from './product-card'

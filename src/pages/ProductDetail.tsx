@@ -1,59 +1,61 @@
-import { Navigation } from "@/components/ui/navigation";
-import { Button } from "@/components/ui/button";
-import { useEffect } from "react";
-import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { catalogReturnHref } from '@/lib/catalog-location';
-import { Footer } from "@/components/sections/Footer";
-import { relatedProducts as selectRelatedProducts } from "@/lib/catalog-query";
-import { findProductByModel } from "@/lib/catalog";
-import { useCatalog } from "@/hooks/use-catalog";
-import { useSEO } from "@/hooks/useSEO";
-import { useTrack } from "@/hooks/use-track";
-import { primaryProductImage } from "@/lib/product-images";
+import { Navigation } from '@/components/ui/navigation'
+import { Button } from '@/components/ui/button'
+import { useEffect } from 'react'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { catalogReturnHref } from '@/lib/catalog-location'
+import { Footer } from '@/components/sections/Footer'
+import { relatedProducts as selectRelatedProducts } from '@/lib/catalog-query'
+import { findProductByModel } from '@/lib/catalog'
+import { useCatalog } from '@/hooks/use-catalog'
+import { useSEO } from '@/hooks/useSEO'
+import { useTrack } from '@/hooks/use-track'
+import { primaryProductImage } from '@/lib/product-images'
 import {
   ProductHeader,
   ProductTechnicalDescription,
   ProductImageGallery,
   ProductSpecifications,
   ProductVideos,
-  RelatedProducts
-} from "@/components/product";
+  RelatedProducts,
+} from '@/components/product'
 
-const MAX_META_DESCRIPTION_LENGTH = 160;
+const MAX_META_DESCRIPTION_LENGTH = 160
 
 const ProductDetail = () => {
-  const { model } = useParams<{ model: string }>();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { products, isLoaded, error, refetch } = useCatalog();
+  const { model } = useParams<{ model: string }>()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { products, isLoaded, error, refetch } = useCatalog()
 
-  const product = findProductByModel(products, model || "");
+  const product = findProductByModel(products, model || '')
 
-  const summary = product?.description?.trim() ?? "";
+  const summary = product?.description?.trim() ?? ''
   const description = summary
     ? summary.length > MAX_META_DESCRIPTION_LENGTH
       ? `${summary.slice(0, MAX_META_DESCRIPTION_LENGTH).trim()}…`
       : summary
-    : `Equipo de iluminación profesional ${product?.model || model}. Cotizá por WhatsApp.`;
+    : `Equipo de iluminación profesional ${product?.model || model}. Cotizá por WhatsApp.`
 
   useSEO({
-    title: product?.model ?? "Producto",
-    description: product ? description : "Producto no encontrado.",
+    title: product?.model ?? 'Producto',
+    description: product ? description : 'Producto no encontrado.',
     image: primaryProductImage(product, 'detail') || undefined,
     noIndex: !product,
-  });
+  })
 
-  const relatedProducts = selectRelatedProducts(products, product, 3);
+  const relatedProducts = selectRelatedProducts(products, product, 3)
 
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [model]);
+    window.scrollTo(0, 0)
+  }, [model])
 
-  const track = useTrack();
-  const productId = product?.id;
+  const track = useTrack()
+  const productId = product?.id
   useEffect(() => {
-    if (productId !== undefined) {track({ kind: 'product_view', productId });}
-  }, [productId, track]);
+    if (productId !== undefined) {
+      track({ kind: 'product_view', productId })
+    }
+  }, [productId, track])
 
   if (error) {
     return (
@@ -66,7 +68,7 @@ const ProductDetail = () => {
           </div>
         </div>
       </div>
-    );
+    )
   }
 
   if (!isLoaded) {
@@ -77,14 +79,12 @@ const ProductDetail = () => {
           <div className="container mx-auto px-4 py-8">
             <div className="text-center">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-muted-foreground text-lg">
-                Cargando producto...
-              </p>
+              <p className="text-muted-foreground text-lg">Cargando producto...</p>
             </div>
           </div>
         </div>
       </div>
-    );
+    )
   }
 
   if (!product) {
@@ -105,13 +105,13 @@ const ProductDetail = () => {
           </div>
         </div>
       </div>
-    );
+    )
   }
 
   return (
     <div className="min-h-screen bg-background">
       <Navigation />
-      
+
       <div className="pt-20">
         <div className="container mx-auto px-4 py-4">
           <ProductHeader product={product} />
@@ -119,25 +119,22 @@ const ProductDetail = () => {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-8">
             {/* Columna izquierda - Imágenes del producto */}
             <div className="lg:col-span-1 space-y-6">
-              <ProductImageGallery 
-                images={product.images || []} 
-                productDescription={product.description} 
+              <ProductImageGallery
+                images={product.images || []}
+                productDescription={product.description}
               />
-              <ProductSpecifications 
-                contents={product.contents || []} 
-              />
+              <ProductSpecifications contents={product.contents || []} />
             </div>
 
             {/* Columna derecha - Descripción Técnica */}
             <div className="lg:col-span-2 space-y-6">
-              <ProductTechnicalDescription technical_description={product.technical_description || ''} />
+              <ProductTechnicalDescription
+                technical_description={product.technical_description || ''}
+              />
             </div>
           </div>
 
-          <ProductVideos 
-            videos={product.videos || []} 
-            productModel={product.model} 
-          />
+          <ProductVideos videos={product.videos || []} productModel={product.model} />
 
           <RelatedProducts relatedProducts={relatedProducts} />
         </div>
@@ -145,7 +142,7 @@ const ProductDetail = () => {
 
       <Footer />
     </div>
-  );
-};
+  )
+}
 
-export default ProductDetail; 
+export default ProductDetail

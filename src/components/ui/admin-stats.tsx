@@ -1,15 +1,15 @@
-import React from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './card';
-import { Badge } from './badge';
-import { Package, Eye, Star, BarChart3 } from 'lucide-react';
-import { useCatalog } from '@/hooks/use-catalog';
-import { useAdminWrite } from '@/hooks/use-admin-write';
-import { summarizeCatalog } from '@/lib/catalog-stats';
-import { presentProduct } from '@/lib/product-presentation';
+import React from 'react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './card'
+import { Badge } from './badge'
+import { Package, Eye, Star, BarChart3 } from 'lucide-react'
+import { useCatalog } from '@/hooks/use-catalog'
+import { useAdminWrite } from '@/hooks/use-admin-write'
+import { summarizeCatalog } from '@/lib/catalog-stats'
+import { presentProduct } from '@/lib/product-presentation'
 
 export const AdminStats: React.FC = () => {
-  const { products, categories } = useCatalog();
-  const { isSaving, lastSaved } = useAdminWrite();
+  const { products, categories } = useCatalog()
+  const { isSaving, lastSaved } = useAdminWrite()
   const {
     totalProducts,
     newProducts,
@@ -20,9 +20,9 @@ export const AdminStats: React.FC = () => {
     productsWithPrimaryImage,
     productsWithContent,
     categoryStats,
-  } = summarizeCatalog(products, categories);
+  } = summarizeCatalog(products, categories)
 
-  const recentProducts = products.slice(0, 5);
+  const recentProducts = products.slice(0, 5)
 
   return (
     <div className="space-y-6">
@@ -34,9 +34,7 @@ export const AdminStats: React.FC = () => {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalProducts}</div>
-            <p className="text-xs text-muted-foreground">
-              En el catálogo
-            </p>
+            <p className="text-xs text-muted-foreground">En el catálogo</p>
           </CardContent>
         </Card>
 
@@ -48,7 +46,8 @@ export const AdminStats: React.FC = () => {
           <CardContent>
             <div className="text-2xl font-bold">{newProducts}</div>
             <p className="text-xs text-muted-foreground">
-              {totalProducts > 0 ? `${((newProducts / totalProducts) * 100).toFixed(1)}%` : '0%'} del total
+              {totalProducts > 0 ? `${((newProducts / totalProducts) * 100).toFixed(1)}%` : '0%'}{' '}
+              del total
             </p>
           </CardContent>
         </Card>
@@ -61,7 +60,10 @@ export const AdminStats: React.FC = () => {
           <CardContent>
             <div className="text-2xl font-bold">{productsWithVideo}</div>
             <p className="text-xs text-muted-foreground">
-              {totalProducts > 0 ? `${((productsWithVideo / totalProducts) * 100).toFixed(1)}%` : '0%'} del total
+              {totalProducts > 0
+                ? `${((productsWithVideo / totalProducts) * 100).toFixed(1)}%`
+                : '0%'}{' '}
+              del total
             </p>
           </CardContent>
         </Card>
@@ -73,9 +75,7 @@ export const AdminStats: React.FC = () => {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{categories.length}</div>
-            <p className="text-xs text-muted-foreground">
-              Activas
-            </p>
+            <p className="text-xs text-muted-foreground">Activas</p>
           </CardContent>
         </Card>
 
@@ -97,15 +97,17 @@ export const AdminStats: React.FC = () => {
               {isSaving ? (
                 <span className="text-blue-600">Guardando...</span>
               ) : lastSaved ? (
-                <span className="text-green-600">
-                  Guardado: {lastSaved.toLocaleTimeString()}
-                </span>
+                <span className="text-green-600">Guardado: {lastSaved.toLocaleTimeString()}</span>
               ) : (
                 <span className="text-gray-600">No guardado</span>
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              {isSaving ? 'Procesando cambios...' : lastSaved ? 'Última actualización' : 'Sin cambios recientes'}
+              {isSaving
+                ? 'Procesando cambios...'
+                : lastSaved
+                  ? 'Última actualización'
+                  : 'Sin cambios recientes'}
             </p>
           </CardContent>
         </Card>
@@ -148,36 +150,37 @@ export const AdminStats: React.FC = () => {
             {recentProducts.map((product, index) => {
               const { categoryLabel, isNew, counts } = presentProduct(product)
               return (
-              <div key={product.model} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 bg-gray-200 rounded-lg flex items-center justify-center text-sm font-medium">
-                    {index + 1}
+                <div
+                  key={product.model}
+                  className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
+                >
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 bg-gray-200 rounded-lg flex items-center justify-center text-sm font-medium">
+                      {index + 1}
+                    </div>
+                    <div>
+                      <p className="font-medium text-gray-900">{product.model}</p>
+                      <p className="text-sm text-gray-600">{categoryLabel}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="font-medium text-gray-900">{product.model}</p>
-                    <p className="text-sm text-gray-600">
-                      {categoryLabel}
-                    </p>
+                  <div className="flex items-center space-x-2">
+                    {isNew && (
+                      <Badge variant="secondary" className="text-xs">
+                        Nuevo
+                      </Badge>
+                    )}
+                    {counts.videos > 0 && (
+                      <Badge variant="outline" className="text-xs">
+                        Video
+                      </Badge>
+                    )}
+                    {counts.contents > 1 && (
+                      <Badge variant="outline" className="text-xs">
+                        +1 contenido
+                      </Badge>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center space-x-2">
-                  {isNew && (
-                    <Badge variant="secondary" className="text-xs">
-                      Nuevo
-                    </Badge>
-                  )}
-                  {counts.videos > 0 && (
-                    <Badge variant="outline" className="text-xs">
-                      Video
-                    </Badge>
-                  )}
-                  {counts.contents > 1 && (
-                    <Badge variant="outline" className="text-xs">
-                      +1 contenido
-                    </Badge>
-                  )}
-                </div>
-              </div>
               )
             })}
           </div>
@@ -214,7 +217,7 @@ export const AdminStats: React.FC = () => {
                 </div>
               </div>
             </div>
-            
+
             <div className="space-y-3">
               <h4 className="font-medium text-gray-900">Características Adicionales</h4>
               <div className="space-y-2">
@@ -242,13 +245,29 @@ export const AdminStats: React.FC = () => {
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle>Estadísticas de Productos</CardTitle><CardDescription>Información sobre la estructura de productos</CardDescription></CardHeader>
-        <CardContent className="space-y-4"><div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="text-center p-4 bg-blue-50 rounded-lg"><div className="text-2xl font-bold text-blue-600">{productsWithMultipleImages}</div><div className="text-sm text-blue-600">Productos con múltiples imágenes</div></div>
-          <div className="text-center p-4 bg-green-50 rounded-lg"><div className="text-2xl font-bold text-green-600">{productsWithVideo}</div><div className="text-sm text-green-600">Productos con videos</div></div>
-          <div className="text-center p-4 bg-purple-50 rounded-lg"><div className="text-2xl font-bold text-purple-600">{productsWithMultipleContents}</div><div className="text-sm text-purple-600">Productos con más de un contenido</div></div>
-        </div></CardContent>
+        <CardHeader>
+          <CardTitle>Estadísticas de Productos</CardTitle>
+          <CardDescription>Información sobre la estructura de productos</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="text-center p-4 bg-blue-50 rounded-lg">
+              <div className="text-2xl font-bold text-blue-600">{productsWithMultipleImages}</div>
+              <div className="text-sm text-blue-600">Productos con múltiples imágenes</div>
+            </div>
+            <div className="text-center p-4 bg-green-50 rounded-lg">
+              <div className="text-2xl font-bold text-green-600">{productsWithVideo}</div>
+              <div className="text-sm text-green-600">Productos con videos</div>
+            </div>
+            <div className="text-center p-4 bg-purple-50 rounded-lg">
+              <div className="text-2xl font-bold text-purple-600">
+                {productsWithMultipleContents}
+              </div>
+              <div className="text-sm text-purple-600">Productos con más de un contenido</div>
+            </div>
+          </div>
+        </CardContent>
       </Card>
     </div>
-  );
-};
+  )
+}

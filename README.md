@@ -1,4 +1,4 @@
-# Sitio Web de Sanyi Lights Argentina 
+# Sitio Web de Sanyi Lights Argentina
 
 Este es un sitio web de Sanyi Lights Argentina que muestra equipos de iluminación profesional, incluyendo cabezas móviles, luces de lavado, luces LED estroboscópicas, luces LED PAR, luces láser y luces de efectos.
 
@@ -25,17 +25,20 @@ bun run dev:mock   # la app contra un Supabase falso local (scripts/dev-mock/)
 - La lista de precios, los links, las métricas y las fotos nuevas de la lista viven en memoria, con precios de ejemplo. La consola muestra el link de un cliente de prueba.
 - El catálogo se lee del proyecto real con la clave anónima (de `.env.local`): cualquier escritura ahí la rechaza Supabase.
 
-## 🧪 Tests
+## 🧪 Tests y verificación
 
-El proyecto usa [Vitest](https://vitest.dev/) con React Testing Library y `jsdom`.
+El proyecto usa [`bun test`](https://bun.sh/docs/cli/test) con React Testing Library y Happy DOM, además de `oxlint` y `oxfmt`.
 
 ```bash
-bun run test           # corre toda la suite una vez
-bun run test:watch     # modo interactivo
-bun run test:coverage
-bun run typecheck      # tsc sobre src
-bun run check          # tipos, lint, tests y build de producción
-bun run test:sql       # aplica scripts/*.sql dos veces sobre Postgres (Docker) y corre sus tests
+bun test                  # corre toda la suite una vez
+bun test --watch          # modo interactivo
+bun check                 # tsc sobre src
+bun lint                  # oxlint
+bun fmt                   # oxfmt (formatea en disco)
+bun fmt:check             # verifica formato sin modificar archivos
+bun run verify            # check, lint, fmt:check, test y build de producción
+bun run test:record-timings  # actualiza scripts/ci/test-timings.json para sharding en CI
+bun run test:sql          # aplica scripts/*.sql dos veces sobre Postgres (Docker) y corre sus tests
 ```
 
 Los tests de SQL viven en `scripts/sql-test/`: `stub.sql` imita lo mínimo de Supabase (roles, `auth.uid()`, `auth.jwt()`) y cada migración tiene su `<nombre>.test.sql`. CI los corre en el job `sql`.
@@ -52,18 +55,18 @@ src/
 ├── hooks/               # Hooks de datos y UI
 ├── lib/                 # Catálogo, medios y Supabase
 ├── pages/               # Páginas del sitio
-└── test/                # Setup de Vitest
+└── test/                # Setup de tests (Bun + Happy DOM)
 ```
 
 ### Mapa de tareas
 
-| Si cambiás… | Empezá por… | Verificá con… |
-| --- | --- | --- |
-| Filtros, URL o navegación de regreso en el catálogo | [use-catalog.ts](src/hooks/use-catalog.ts), [catalog-location.ts](src/lib/catalog-location.ts) | [catalog-location.test.ts](src/lib/catalog-location.test.ts), [catalog-return.mjs](scripts/verification/catalog-return.mjs) |
-| Tarjetas, miniaturas o imágenes al compartir un producto | [product-presentation.ts](src/lib/product-presentation.ts), [product-images.ts](src/lib/product-images.ts) | [product-presentation.test.ts](src/lib/product-presentation.test.ts), [product-images.test.ts](src/lib/product-images.test.ts) |
-| Carga, publicación, reintentos o limpieza de archivos de productos | [product-media.ts](src/lib/product-media.ts), [media.ts](src/lib/media.ts), [media-publication.ts](src/lib/media-publication.ts) | [media-upload.test.ts](src/lib/media-upload.test.ts), [product-media.test.ts](src/lib/product-media.test.ts) |
-| Edición y guardado de secciones del sitio | [site-settings.ts](src/lib/site-settings.ts), [site-section-store.ts](src/lib/site-section-store.ts), [save-site-section.sql](scripts/save-site-section.sql) | [site-section-rules.test.ts](src/lib/site-section-rules.test.ts), [site-section-store.test.ts](src/lib/site-section-store.test.ts) |
-| Lista de precios privada (`/lista/:token`), enlaces por cliente o métricas del panel | [price-list.ts](src/lib/price-list.ts), [site-metrics.ts](src/lib/site-metrics.ts), [price-list-and-metrics.sql](scripts/price-list-and-metrics.sql) | [price-list.test.ts](src/lib/price-list.test.ts), [PriceList.test.tsx](src/pages/PriceList.test.tsx) |
+| Si cambiás…                                                                          | Empezá por…                                                                                                                                                  | Verificá con…                                                                                                                      |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Filtros, URL o navegación de regreso en el catálogo                                  | [use-catalog.ts](src/hooks/use-catalog.ts), [catalog-location.ts](src/lib/catalog-location.ts)                                                               | [catalog-location.test.ts](src/lib/catalog-location.test.ts), [catalog-return.mjs](scripts/verification/catalog-return.mjs)        |
+| Tarjetas, miniaturas o imágenes al compartir un producto                             | [product-presentation.ts](src/lib/product-presentation.ts), [product-images.ts](src/lib/product-images.ts)                                                   | [product-presentation.test.ts](src/lib/product-presentation.test.ts), [product-images.test.ts](src/lib/product-images.test.ts)     |
+| Carga, publicación, reintentos o limpieza de archivos de productos                   | [product-media.ts](src/lib/product-media.ts), [media.ts](src/lib/media.ts), [media-publication.ts](src/lib/media-publication.ts)                             | [media-upload.test.ts](src/lib/media-upload.test.ts), [product-media.test.ts](src/lib/product-media.test.ts)                       |
+| Edición y guardado de secciones del sitio                                            | [site-settings.ts](src/lib/site-settings.ts), [site-section-store.ts](src/lib/site-section-store.ts), [save-site-section.sql](scripts/save-site-section.sql) | [site-section-rules.test.ts](src/lib/site-section-rules.test.ts), [site-section-store.test.ts](src/lib/site-section-store.test.ts) |
+| Lista de precios privada (`/lista/:token`), enlaces por cliente o métricas del panel | [price-list.ts](src/lib/price-list.ts), [site-metrics.ts](src/lib/site-metrics.ts), [price-list-and-metrics.sql](scripts/price-list-and-metrics.sql)         | [price-list.test.ts](src/lib/price-list.test.ts), [PriceList.test.tsx](src/pages/PriceList.test.tsx)                               |
 
 Los precios viven solo en Supabase: este repositorio es público, así que nunca se suben precios al código. La lista se carga desde el panel (Lista de precios → Subir lista CSV). Las fotos de la lista están en Supabase Storage (`product-images/price-list/`) y se suben desde el modal de cada equipo.
 
@@ -80,7 +83,6 @@ Los adaptadores de Supabase se conectan en [backend.ts](src/lib/backend.ts).
 ## 📄 Licencia
 
 Este proyecto es software propietario. Todos los derechos reservados.
-
 
 ## Acceso al panel de administración
 

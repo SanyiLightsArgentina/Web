@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { defaultSettings, parseSiteSettings } from './site-settings'
 
 describe('parseSiteSettings', () => {
@@ -40,7 +40,9 @@ describe('parseSiteSettings', () => {
       },
       {
         key: 'videos',
-        value: { items: [{ id: 'x', title: 'Ok', url: 'https://youtu.be/aaaaaaaaaaa' }, { id: 'y' }] },
+        value: {
+          items: [{ id: 'x', title: 'Ok', url: 'https://youtu.be/aaaaaaaaaaa' }, { id: 'y' }],
+        },
       },
     ])
     expect(settings.clients).toEqual([

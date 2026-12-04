@@ -1,7 +1,7 @@
-import { expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'bun:test'
 import { createSiteSectionStore } from './site-section-store'
-import { defaultSettings } from './site-settings';
-import type { SiteSectionUpdate } from './site-settings';
+import { defaultSettings } from './site-settings'
+import type { SiteSectionUpdate } from './site-settings'
 
 function fixture() {
   const rows = new Map<string, unknown>()
@@ -12,7 +12,10 @@ function fixture() {
   const client: any = {
     rpc,
     from: () => ({
-      select: async () => ({ data: Array.from(rows, ([key, value]) => ({ key, value })), error: null }),
+      select: async () => ({
+        data: Array.from(rows, ([key, value]) => ({ key, value })),
+        error: null,
+      }),
     }),
   }
   return { store: createSiteSectionStore(client), rpc }
@@ -23,15 +26,26 @@ it('reads back normalized Site sections, including a deliberately empty Videos l
   expect((await store.load()).videos).toEqual(defaultSettings.videos)
 
   const clients = await store.save({
-    key: 'clients', value: [{ id: '1', company: ' Luz ', logo: '', link: '' }],
+    key: 'clients',
+    value: [{ id: '1', company: ' Luz ', logo: '', link: '' }],
   })
-  const hero: SiteSectionUpdate = { key: 'hero', value: [{ ...defaultSettings.hero[0], productRoute: '/productos' }] }
-  const videos: SiteSectionUpdate = { key: 'videos', value: { items: [], channelUrl: 'https://youtube.com' } }
+  const hero: SiteSectionUpdate = {
+    key: 'hero',
+    value: [{ ...defaultSettings.hero[0], productRoute: '/productos' }],
+  }
+  const videos: SiteSectionUpdate = {
+    key: 'videos',
+    value: { items: [], channelUrl: 'https://youtube.com' },
+  }
   await store.save(hero)
   await store.save(videos)
 
   expect(clients.value).toEqual([{ id: '1', company: 'Luz', logo: '', link: '' }])
-  expect(await store.load()).toMatchObject({ clients: clients.value, hero: hero.value, videos: videos.value })
+  expect(await store.load()).toMatchObject({
+    clients: clients.value,
+    hero: hero.value,
+    videos: videos.value,
+  })
 })
 
 it('rejects the home route before writing and leaves the last Hero edit readable', async () => {
@@ -39,7 +53,9 @@ it('rejects the home route before writing and leaves the last Hero edit readable
   const slide = { ...defaultSettings.hero[0], productRoute: '/productos' }
   await store.save({ key: 'hero', value: [slide] })
 
-  await expect(store.save({ key: 'hero', value: [{ ...slide, productRoute: '/' }] })).rejects.toThrow('ruta del sitio')
+  await expect(
+    store.save({ key: 'hero', value: [{ ...slide, productRoute: '/' }] }),
+  ).rejects.toThrow('ruta del sitio')
   expect(rpc).toHaveBeenCalledOnce()
   expect((await store.load()).hero).toEqual([slide])
 })

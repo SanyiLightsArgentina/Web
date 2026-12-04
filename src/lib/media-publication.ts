@@ -1,5 +1,10 @@
-import { createMediaUploadSession, isManagedMediaObject, mediaObjectKey, mediaObjectPaths } from './media';
-import type { MediaObject, MediaStore, MediaTarget } from './media';
+import {
+  createMediaUploadSession,
+  isManagedMediaObject,
+  mediaObjectKey,
+  mediaObjectPaths,
+} from './media'
+import type { MediaObject, MediaStore, MediaTarget } from './media'
 
 /**
  * Lifetime of uploaded media for any owner (a Product, a Site section, a Price list).
@@ -20,7 +25,10 @@ export interface MediaPublicationSession {
    * then retire what `previousUrls` referenced and the write dropped, plus
    * staged uploads it did not use. Cleanup failures never fail the publish.
    */
-  publish: (previousUrls: ReadonlyArray<string>, write: () => Promise<ReadonlyArray<string>>) => Promise<void>
+  publish: (
+    previousUrls: ReadonlyArray<string>,
+    write: () => Promise<ReadonlyArray<string>>,
+  ) => Promise<void>
   /** Release staged uploads; call when the editor is abandoned. */
   discard: () => Promise<void>
 }
@@ -32,14 +40,22 @@ export function createMediaPublication(
   resize?: Parameters<typeof createMediaUploadSession>[1],
 ): MediaPublication {
   function managedObjects(urls: ReadonlyArray<string>) {
-    return new Map(urls.flatMap(url => {
-      let origin: string
-      try { origin = new URL(url).origin } catch { return [] }
-      if (origin !== storageOrigin) {return []}
-      return mediaObjectPaths(url)
-        .filter(isManagedMediaObject)
-        .map(object => [mediaObjectKey(object), object] as const)
-    }))
+    return new Map(
+      urls.flatMap((url) => {
+        let origin: string
+        try {
+          origin = new URL(url).origin
+        } catch {
+          return []
+        }
+        if (origin !== storageOrigin) {
+          return []
+        }
+        return mediaObjectPaths(url)
+          .filter(isManagedMediaObject)
+          .map((object) => [mediaObjectKey(object), object] as const)
+      }),
+    )
   }
 
   async function finish(
@@ -58,30 +74,40 @@ export function createMediaPublication(
         references = null
       }
     }
-    for (const key of references?.keys() ?? []) {retained.add(key)}
+    for (const key of references?.keys() ?? []) {
+      retained.add(key)
+    }
 
     // A failed response can follow a successful write. Protect published URLs if
     // we cannot establish what the catalog currently references.
     const removable = new Map(references ? retired : [])
     if (staged && (!ambiguousWrite || references)) {
-      for (const [key, object] of staged) {removable.set(key, object)}
+      for (const [key, object] of staged) {
+        removable.set(key, object)
+      }
       staged.clear()
     }
-    await Promise.allSettled(Array.from(removable)
-      .filter(([key]) => !retained.has(key))
-      .map(async ([, { bucket, path }]) => store.remove(bucket, path)))
+    await Promise.allSettled(
+      Array.from(removable)
+        .filter(([key]) => !retained.has(key))
+        .map(async ([, { bucket, path }]) => store.remove(bucket, path)),
+    )
   }
 
   return {
     start() {
       const staged = new Map<string, MediaObject>()
-      const rawUpload = createMediaUploadSession(store, resize, object => staged.set(mediaObjectKey(object), object))
+      const rawUpload = createMediaUploadSession(store, resize, (object) =>
+        staged.set(mediaObjectKey(object), object),
+      )
       const inFlight = new Set<Promise<unknown>>()
       let ambiguousWrite = false
 
-      const track = <T,>(work: Promise<T>): Promise<T> => {
+      const track = <T>(work: Promise<T>): Promise<T> => {
         inFlight.add(work)
-        const settled = work.finally(() => { inFlight.delete(work) })
+        const settled = work.finally(() => {
+          inFlight.delete(work)
+        })
         // Prevent unhandled rejection on the cleanup tracker; callers await `work`.
         settled.catch(() => undefined)
         return work
@@ -92,16 +118,18 @@ export function createMediaPublication(
           return track(rawUpload(file, target))
         },
         publish(previousUrls, write) {
-          return track((async () => {
-            let after: ReadonlyArray<string>
-            try {
-              after = await write()
-            } catch (error) {
-              ambiguousWrite = true
-              throw error
-            }
-            await finish(previousUrls, after, staged, ambiguousWrite)
-          })())
+          return track(
+            (async () => {
+              let after: ReadonlyArray<string>
+              try {
+                after = await write()
+              } catch (error) {
+                ambiguousWrite = true
+                throw error
+              }
+              await finish(previousUrls, after, staged, ambiguousWrite)
+            })(),
+          )
         },
         async discard() {
           // Wait for any in-flight uploads (including resizing) and publish to settle

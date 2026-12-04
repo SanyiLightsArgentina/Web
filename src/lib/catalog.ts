@@ -19,25 +19,31 @@ export interface CatalogProduct extends Product {
  */
 export function orderCategories(
   categories: ReadonlyArray<Category>,
-  categoryOrder: ReadonlyArray<number> = []
+  categoryOrder: ReadonlyArray<number> = [],
 ): Array<Category> {
   const position = new Map(categoryOrder.map((id, index) => [id, index]))
   return [...categories].sort((a, b) => {
     const aIndex = position.get(a.id)
     const bIndex = position.get(b.id)
-    if (aIndex === undefined && bIndex === undefined) {return a.name.localeCompare(b.name)}
-    if (aIndex === undefined) {return 1}
-    if (bIndex === undefined) {return -1}
+    if (aIndex === undefined && bIndex === undefined) {
+      return a.name.localeCompare(b.name)
+    }
+    if (aIndex === undefined) {
+      return 1
+    }
+    if (bIndex === undefined) {
+      return -1
+    }
     return aIndex - bIndex
   })
 }
 
 export function joinCatalog(
   products: ReadonlyArray<Product>,
-  categories: ReadonlyArray<Category>
+  categories: ReadonlyArray<Category>,
 ): Array<CatalogProduct> {
-  const nameById = new Map(categories.map(category => [category.id, category.name]))
-  return products.map(product => ({
+  const nameById = new Map(categories.map((category) => [category.id, category.name]))
+  return products.map((product) => ({
     ...product,
     category_name: nameById.get(product.category_id) ?? UNCATEGORIZED_LABEL,
   }))
@@ -45,7 +51,7 @@ export function joinCatalog(
 
 export function findProductByModel(
   products: ReadonlyArray<CatalogProduct>,
-  model: string
+  model: string,
 ): CatalogProduct | undefined {
   let decoded = model
   try {
@@ -54,5 +60,5 @@ export function findProductByModel(
     // Keep the raw segment when it is not valid percent-encoding.
   }
   // Router params arrive decoded; Hero routes arrive encoded. Accept either.
-  return products.find(product => product.model === model || product.model === decoded)
+  return products.find((product) => product.model === model || product.model === decoded)
 }

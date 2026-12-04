@@ -1,59 +1,69 @@
-import { Navigation } from "@/components/ui/navigation";
-import { ProductCard } from "@/components/ui/product-card";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { useCatalogPosition } from "@/hooks/use-catalog-position";
-import { useLocation, useSearchParams } from "react-router-dom";
-import { Footer } from "@/components/sections/Footer";
-import { applyCatalogQuery, paginate, parseCatalogQuery, updateCatalogQuery } from '@/lib/catalog-query';
-import type { CatalogQueryPatch } from '@/lib/catalog-query';
-import { presentProduct } from "@/lib/product-presentation";
-import { useCatalog } from "@/hooks/use-catalog";
-import { useSEO } from "@/hooks/useSEO";
-import { useTrackSearch } from "@/hooks/use-track";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { Navigation } from '@/components/ui/navigation'
+import { ProductCard } from '@/components/ui/product-card'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { Label } from '@/components/ui/label'
+import { Button } from '@/components/ui/button'
+import { useCatalogPosition } from '@/hooks/use-catalog-position'
+import { useLocation, useSearchParams } from 'react-router-dom'
+import { Footer } from '@/components/sections/Footer'
+import {
+  applyCatalogQuery,
+  paginate,
+  parseCatalogQuery,
+  updateCatalogQuery,
+} from '@/lib/catalog-query'
+import type { CatalogQueryPatch } from '@/lib/catalog-query'
+import { presentProduct } from '@/lib/product-presentation'
+import { useCatalog } from '@/hooks/use-catalog'
+import { useSEO } from '@/hooks/useSEO'
+import { useTrackSearch } from '@/hooks/use-track'
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 
 const Products = () => {
-  const location = useLocation();
+  const location = useLocation()
 
   useSEO({
-    title: "Productos",
+    title: 'Productos',
     description:
-      "Catálogo de equipos de iluminación profesional Sanyi: cabezales móviles LED, barras zoom, proyectores. Cotizá por WhatsApp.",
-  });
-  const [params, setParams] = useSearchParams();
-  const criteria = parseCatalogQuery(params);
-  const { text: searchQuery, categoryName: selectedCategory, onlyNew: showOnlyNew, page: requestedPage } = criteria;
+      'Catálogo de equipos de iluminación profesional Sanyi: cabezales móviles LED, barras zoom, proyectores. Cotizá por WhatsApp.',
+  })
+  const [params, setParams] = useSearchParams()
+  const criteria = parseCatalogQuery(params)
+  const {
+    text: searchQuery,
+    categoryName: selectedCategory,
+    onlyNew: showOnlyNew,
+    page: requestedPage,
+  } = criteria
   const changeQuery = (patch: CatalogQueryPatch) => {
-    setParams(previous => updateCatalogQuery(previous, patch), { replace: true });
-  };
+    setParams((previous) => updateCatalogQuery(previous, patch), { replace: true })
+  }
 
-  const { products, categories, isLoaded, error, refetch } = useCatalog();
-  const filteredProducts = applyCatalogQuery(products, criteria, categories);
-  const page = paginate(filteredProducts, requestedPage);
-  useTrackSearch(isLoaded ? searchQuery : '', filteredProducts.length);
-  useCatalogPosition(location.pathname + location.search, isLoaded);
+  const { products, categories, isLoaded, error, refetch } = useCatalog()
+  const filteredProducts = applyCatalogQuery(products, criteria, categories)
+  const page = paginate(filteredProducts, requestedPage)
+  useTrackSearch(isLoaded ? searchQuery : '', filteredProducts.length)
+  useCatalogPosition(location.pathname + location.search, isLoaded)
 
   const goToPage = (next: number) => {
-    setParams(previous => updateCatalogQuery(previous, { pagina: next }));
-  };
+    setParams((previous) => updateCatalogQuery(previous, { pagina: next }))
+  }
 
-  const goToFirstPage = () => goToPage(1);
-  const goToLastPage = () => goToPage(page.totalPages);
-  const goToNextPage = () => goToPage(page.page + 1);
-  const goToPreviousPage = () => goToPage(page.page - 1);
+  const goToFirstPage = () => goToPage(1)
+  const goToLastPage = () => goToPage(page.totalPages)
+  const goToNextPage = () => goToPage(page.page + 1)
+  const goToPreviousPage = () => goToPage(page.page - 1)
 
   const handleCategorySelect = (category: string) => {
-    changeQuery({ categoria: selectedCategory === category ? '' : category });
-  };
+    changeQuery({ categoria: selectedCategory === category ? '' : category })
+  }
 
   return (
     <div className="min-h-screen bg-background">
       <Navigation />
-      
+
       <div className="pt-20">
         <div className="container mx-auto px-4 py-6 sm:py-8">
           <div className="mb-6 sm:mb-8">
@@ -72,16 +82,19 @@ const Products = () => {
                 className="w-full sm:max-w-md bg-white focus:border-red-600 focus:ring-red-500 shadow-lg h-10 sm:h-12 text-sm sm:text-base"
               />
             </div>
-            
+
             {/* Filtro de productos nuevos */}
             <div className="flex items-center space-x-3 p-3 bg-white border border-gray-200 rounded-lg shadow-sm">
               <Switch
                 id="new-products"
                 checked={showOnlyNew}
-                onCheckedChange={checked => changeQuery({ nuevos: checked })}
+                onCheckedChange={(checked) => changeQuery({ nuevos: checked })}
                 className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-gray-300"
               />
-              <Label htmlFor="new-products" className="text-sm font-medium text-gray-700 cursor-pointer">
+              <Label
+                htmlFor="new-products"
+                className="text-sm font-medium text-gray-700 cursor-pointer"
+              >
                 Solo productos nuevos
               </Label>
               {showOnlyNew && (
@@ -90,13 +103,13 @@ const Products = () => {
                 </Badge>
               )}
             </div>
-            
+
             {/* Chips de categorías */}
             <div className="flex flex-wrap gap-2">
               <Badge
-                variant={!selectedCategory ? "default" : "secondary"}
+                variant={!selectedCategory ? 'default' : 'secondary'}
                 className={`cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 ${
-                  !selectedCategory ? "bg-primary text-primary-foreground" : ""
+                  !selectedCategory ? 'bg-primary text-primary-foreground' : ''
                 }`}
                 onClick={() => handleCategorySelect('')}
               >
@@ -105,9 +118,9 @@ const Products = () => {
               {categories.map((category) => (
                 <Badge
                   key={category.id}
-                  variant={selectedCategory === category.name ? "default" : "secondary"}
+                  variant={selectedCategory === category.name ? 'default' : 'secondary'}
                   className={`cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 ${
-                    selectedCategory === category.name ? "bg-primary text-primary-foreground" : ""
+                    selectedCategory === category.name ? 'bg-primary text-primary-foreground' : ''
                   }`}
                   onClick={() => handleCategorySelect(category.name)}
                 >
@@ -126,12 +139,17 @@ const Products = () => {
                   {page.total} productos encontrados
                   {selectedCategory && (
                     <span className="ml-2">
-                      en <Badge variant="secondary" className="text-xs sm:text-sm">{selectedCategory}</Badge>
+                      en{' '}
+                      <Badge variant="secondary" className="text-xs sm:text-sm">
+                        {selectedCategory}
+                      </Badge>
                     </span>
                   )}
                   {showOnlyNew && (
                     <span className="ml-2">
-                      <Badge variant="secondary" className="text-xs sm:text-sm">Solo nuevos</Badge>
+                      <Badge variant="secondary" className="text-xs sm:text-sm">
+                        Solo nuevos
+                      </Badge>
                     </span>
                   )}
                   {page.totalPages > 1 && (
@@ -153,14 +171,14 @@ const Products = () => {
               <p className="text-base sm:text-lg text-red-600 mb-4">
                 No se pudo cargar el catálogo. Revisá tu conexión y volvé a intentar.
               </p>
-              <Button variant="outline" onClick={() => refetch()}>Reintentar</Button>
+              <Button variant="outline" onClick={() => refetch()}>
+                Reintentar
+              </Button>
             </div>
           ) : !isLoaded ? (
             <div className="text-center py-8 sm:py-12">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-muted-foreground text-base sm:text-lg">
-                Cargando productos...
-              </p>
+              <p className="text-muted-foreground text-base sm:text-lg">Cargando productos...</p>
             </div>
           ) : (
             <>
@@ -186,7 +204,7 @@ const Products = () => {
                   <div className="text-sm text-muted-foreground">
                     Mostrando {page.start + 1}-{page.end} de {page.total} productos
                   </div>
-                  
+
                   <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
@@ -198,7 +216,7 @@ const Products = () => {
                     >
                       <ChevronsLeft className="h-4 w-4" />
                     </Button>
-                    
+
                     <Button
                       variant="outline"
                       size="sm"
@@ -209,36 +227,36 @@ const Products = () => {
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </Button>
-                    
+
                     {/* Números de página */}
                     <div className="flex items-center gap-1">
                       {Array.from({ length: Math.min(5, page.totalPages) }, (_, i) => {
-                        let pageNumber: number;
+                        let pageNumber: number
                         if (page.totalPages <= 5) {
-                          pageNumber = i + 1;
+                          pageNumber = i + 1
                         } else if (page.page <= 3) {
-                          pageNumber = i + 1;
+                          pageNumber = i + 1
                         } else if (page.page >= page.totalPages - 2) {
-                          pageNumber = page.totalPages - 4 + i;
+                          pageNumber = page.totalPages - 4 + i
                         } else {
-                          pageNumber = page.page - 2 + i;
+                          pageNumber = page.page - 2 + i
                         }
-                        
+
                         return (
                           <Button
                             key={pageNumber}
-                            variant={page.page === pageNumber ? "default" : "outline"}
+                            variant={page.page === pageNumber ? 'default' : 'outline'}
                             size="sm"
                             onClick={() => goToPage(pageNumber)}
-                            aria-current={page.page === pageNumber ? "page" : undefined}
+                            aria-current={page.page === pageNumber ? 'page' : undefined}
                             className="h-8 w-8 p-0 text-xs"
                           >
                             {pageNumber}
                           </Button>
-                        );
+                        )
                       })}
                     </div>
-                    
+
                     <Button
                       variant="outline"
                       size="sm"
@@ -249,7 +267,7 @@ const Products = () => {
                     >
                       <ChevronRight className="h-4 w-4" />
                     </Button>
-                    
+
                     <Button
                       variant="outline"
                       size="sm"
@@ -267,10 +285,10 @@ const Products = () => {
           )}
         </div>
       </div>
-      
+
       <Footer />
     </div>
-  );
-};
+  )
+}
 
-export default Products;
+export default Products

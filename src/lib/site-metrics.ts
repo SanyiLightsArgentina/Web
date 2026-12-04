@@ -2,10 +2,17 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 /** Where an event happened: the public site or a client's price list. */
 export const SITE_EVENT_SOURCES = ['site', 'price_list'] as const
-export type EventSource = typeof SITE_EVENT_SOURCES[number]
+export type EventSource = (typeof SITE_EVENT_SOURCES)[number]
 
 /** Event kinds accepted by track_site_event (price_list_view is recorded by get_price_list). */
-export const TRACKED_EVENT_KINDS = ['page_view', 'product_view', 'price_item_view', 'search', 'whatsapp_click', 'quote_add'] as const
+export const TRACKED_EVENT_KINDS = [
+  'page_view',
+  'product_view',
+  'price_item_view',
+  'search',
+  'whatsapp_click',
+  'quote_add',
+] as const
 export const SITE_EVENT_KINDS = [...TRACKED_EVENT_KINDS, 'price_list_view'] as const
 
 /** What the public site records. Price-list opens are recorded by get_price_list itself. */
@@ -18,15 +25,37 @@ export type SiteEvent = { source?: EventSource } & (
   | { kind: 'whatsapp_click' }
 )
 
-interface Ranked { label: string; views: number }
+interface Ranked {
+  label: string
+  views: number
+}
 
 /** The site's sections, as the panel groups them. Product pages count as one section. */
-export const SITE_PAGES = ['home', 'catalog', 'product', 'about', 'videos', 'support', 'price_list', 'other'] as const
-export type SitePage = typeof SITE_PAGES[number]
+export const SITE_PAGES = [
+  'home',
+  'catalog',
+  'product',
+  'about',
+  'videos',
+  'support',
+  'price_list',
+  'other',
+] as const
+export type SitePage = (typeof SITE_PAGES)[number]
 
 /** Where a visit came from, recorded on its first page only. */
-export const CHANNELS = ['direct', 'google', 'search', 'instagram', 'facebook', 'whatsapp', 'youtube', 'price_list', 'other'] as const
-export type Channel = typeof CHANNELS[number]
+export const CHANNELS = [
+  'direct',
+  'google',
+  'search',
+  'instagram',
+  'facebook',
+  'whatsapp',
+  'youtube',
+  'price_list',
+  'other',
+] as const
+export type Channel = (typeof CHANNELS)[number]
 
 const PAGES: Array<[RegExp, SitePage]> = [
   [/^\/$/, 'home'],
@@ -43,7 +72,9 @@ const REDIRECTS = /^\/(products|download-center)\/?$/
 
 /** The section a path belongs to; null for pages that are not measured (the admin, redirects). */
 export function pageFor(pathname: string): SitePage | null {
-  if (pathname.startsWith('/admin') || REDIRECTS.test(pathname)) {return null}
+  if (pathname.startsWith('/admin') || REDIRECTS.test(pathname)) {
+    return null
+  }
   return PAGES.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'other'
 }
 
@@ -60,18 +91,39 @@ const CHANNEL_PATTERNS: Array<[RegExp, Channel]> = [
  * Where a visit came from: a price-list link, a utm_source tag, or the referring site.
  * Messaging apps usually send no referrer, so those visits read as direct.
  */
-export function channelFor({ pathname, search, referrer, origin }: { pathname: string; search: string; referrer: string; origin: string }): Channel {
-  if (pathname.startsWith('/lista/')) {return 'price_list'}
+export function channelFor({
+  pathname,
+  search,
+  referrer,
+  origin,
+}: {
+  pathname: string
+  search: string
+  referrer: string
+  origin: string
+}): Channel {
+  if (pathname.startsWith('/lista/')) {
+    return 'price_list'
+  }
   const tag = new URLSearchParams(search).get('utm_source')?.toLowerCase()
   if (tag) {
-    const tagged = (['google', 'instagram', 'facebook', 'whatsapp', 'youtube'] as const).find(channel => tag.includes(channel))
-    return tagged ?? (tag === 'ig' ? 'instagram' : tag === 'fb' ? 'facebook' : tag === 'wa' ? 'whatsapp' : 'other')
+    const tagged = (['google', 'instagram', 'facebook', 'whatsapp', 'youtube'] as const).find(
+      (channel) => tag.includes(channel),
+    )
+    return (
+      tagged ??
+      (tag === 'ig' ? 'instagram' : tag === 'fb' ? 'facebook' : tag === 'wa' ? 'whatsapp' : 'other')
+    )
   }
-  if (!referrer) {return 'direct'}
+  if (!referrer) {
+    return 'direct'
+  }
   let host: string
   try {
     const url = new URL(referrer)
-    if (url.origin === origin) {return 'direct'}
+    if (url.origin === origin) {
+      return 'direct'
+    }
     host = url.hostname.replace(/^www\./, '')
   } catch {
     return 'direct'
@@ -144,7 +196,10 @@ export function visitorId(): string {
 
 /** Admins browsing their own site should not count as visitors. */
 export function setTrackingOptOut(optOut: boolean): void {
-  safely(() => optOut ? localStorage.setItem(OPT_OUT_KEY, '1') : localStorage.removeItem(OPT_OUT_KEY), undefined)
+  safely(
+    () => (optOut ? localStorage.setItem(OPT_OUT_KEY, '1') : localStorage.removeItem(OPT_OUT_KEY)),
+    undefined,
+  )
 }
 
 export function isTrackingOptedOut(): boolean {
@@ -163,7 +218,9 @@ export function rememberedPriceLink(): string | null {
 /** True once per browser tab session: the first page of a visit, which carries its channel. */
 export function startsVisit(): boolean {
   return safely(() => {
-    if (sessionStorage.getItem(VISIT_KEY)) {return false}
+    if (sessionStorage.getItem(VISIT_KEY)) {
+      return false
+    }
     sessionStorage.setItem(VISIT_KEY, '1')
     return true
   }, false)
@@ -175,12 +232,20 @@ export const MAX_QUERY_LENGTH = 80
 export function summarizeMetrics(data: SiteMetrics) {
   const toSite = data.links.reduce((sum, link) => sum + link.product_views, 0)
   const visits = data.channels.reduce((sum, row) => sum + row.visits, 0)
-  const empty = new Set(data.empty_searches.map(row => row.query))
-  const seen = new Set(data.top_searches.map(row => row.query))
+  const empty = new Set(data.empty_searches.map((row) => row.query))
+  const seen = new Set(data.top_searches.map((row) => row.query))
   const searched = [
-    ...data.top_searches.map(row => ({ label: row.query, value: row.count, alert: row.results === 0 || empty.has(row.query) })),
-    ...data.empty_searches.filter(row => !seen.has(row.query)).map(row => ({ label: row.query, value: row.count, alert: true })),
-  ].sort((a, b) => b.value - a.value).slice(0, 8)
+    ...data.top_searches.map((row) => ({
+      label: row.query,
+      value: row.count,
+      alert: row.results === 0 || empty.has(row.query),
+    })),
+    ...data.empty_searches
+      .filter((row) => !seen.has(row.query))
+      .map((row) => ({ label: row.query, value: row.count, alert: true })),
+  ]
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 8)
   return { toSite, visits, searched }
 }
 
@@ -198,28 +263,39 @@ function isSiteMetrics(value: unknown): value is SiteMetrics {
 export function createSupabaseSiteMetrics(client: SupabaseClient): SiteMetricsStore {
   return {
     async track(event) {
-      if (isTrackingOptedOut()) {return}
+      if (isTrackingOptedOut()) {
+        return
+      }
       const query = event.kind === 'search' ? normalizeSearch(event.query) : null
-      if (event.kind === 'search' && !query) {return}
+      if (event.kind === 'search' && !query) {
+        return
+      }
       // Tracking must never break a page: failures are dropped.
-      await client.rpc('track_site_event', {
-        p_kind: event.kind,
-        p_source: event.source ?? 'site',
-        p_product_id: 'productId' in event ? event.productId : null,
-        p_item_id: 'itemId' in event ? event.itemId : null,
-        p_query: query,
-        p_results: event.kind === 'search' ? event.results : null,
-        p_session: visitorId() || null,
-        p_token: rememberedPriceLink(),
-        p_page: event.kind === 'page_view' ? event.page : null,
-        p_channel: event.kind === 'page_view' ? event.channel : null,
-      }).then(() => undefined, () => undefined)
+      await client
+        .rpc('track_site_event', {
+          p_kind: event.kind,
+          p_source: event.source ?? 'site',
+          p_product_id: 'productId' in event ? event.productId : null,
+          p_item_id: 'itemId' in event ? event.itemId : null,
+          p_query: query,
+          p_results: event.kind === 'search' ? event.results : null,
+          p_session: visitorId() || null,
+          p_token: rememberedPriceLink(),
+          p_page: event.kind === 'page_view' ? event.page : null,
+          p_channel: event.kind === 'page_view' ? event.channel : null,
+        })
+        .then(
+          () => undefined,
+          () => undefined,
+        )
     },
 
     async load(days) {
       const response = await client.rpc('site_metrics', { p_days: days })
       const raw: unknown = response.data
-      if (response.error || !isSiteMetrics(raw)) {throw new Error('No se pudieron cargar las métricas')}
+      if (response.error || !isSiteMetrics(raw)) {
+        throw new Error('No se pudieron cargar las métricas')
+      }
       return raw
     },
   }

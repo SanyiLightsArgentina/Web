@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { findProductByModel, joinCatalog, orderCategories } from './catalog'
 
 const categories = [
@@ -9,10 +9,16 @@ const categories = [
 
 describe('orderCategories', () => {
   it('applies the configured order and keeps the rest alphabetical', () => {
-    expect(orderCategories(categories, [3, 1]).map(category => category.name))
-      .toEqual(['Laser', 'Wash Light', 'Moving Head'])
-    expect(orderCategories(categories).map(category => category.name))
-      .toEqual(['Laser', 'Moving Head', 'Wash Light'])
+    expect(orderCategories(categories, [3, 1]).map((category) => category.name)).toEqual([
+      'Laser',
+      'Wash Light',
+      'Moving Head',
+    ])
+    expect(orderCategories(categories).map((category) => category.name)).toEqual([
+      'Laser',
+      'Moving Head',
+      'Wash Light',
+    ])
   })
 
   it('does not mutate the query snapshot', () => {
@@ -45,6 +51,8 @@ describe('joinCatalog', () => {
       [{ model: 'SPL LED 800', description: '', category_id: 1, new: false }],
       categories,
     )
-    expect(findProductByModel(encoded, encodeURIComponent('SPL LED 800'))?.model).toBe('SPL LED 800')
+    expect(findProductByModel(encoded, encodeURIComponent('SPL LED 800'))?.model).toBe(
+      'SPL LED 800',
+    )
   })
 })

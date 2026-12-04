@@ -27,29 +27,46 @@ export function usePriceListAdmin() {
   const { priceList: store, media } = useBackend()
   const { run, tryRun, isSaving } = useAdminWrite()
   const items = useQuery({ queryKey: queryKeys.priceListItems, queryFn: () => store.loadItems() })
-  const settings = useQuery({ queryKey: queryKeys.priceListSettings, queryFn: () => store.loadSettings() })
+  const settings = useQuery({
+    queryKey: queryKeys.priceListSettings,
+    queryFn: () => store.loadSettings(),
+  })
   const links = usePriceListLinks()
   return {
-    items, settings, links, isSaving,
-    saveItem: (item: PriceListItem) => run('price-list', 'Equipo guardado', () => store.saveItem(item)),
+    items,
+    settings,
+    links,
+    isSaving,
+    saveItem: (item: PriceListItem) =>
+      run('price-list', 'Equipo guardado', () => store.saveItem(item)),
     // New items sort last; the page groups by sector and family, so they still land in their family.
-    addItem: (item: PriceListDraft) => run('price-list', 'Equipo agregado', () => store.addItem({ ...item, sort: 1_000_000 })),
+    addItem: (item: PriceListDraft) =>
+      run('price-list', 'Equipo agregado', () => store.addItem({ ...item, sort: 1_000_000 })),
     deleteItem: (item: Pick<PriceListItem, 'id' | 'image'>) =>
-      media.remove(item.image ? [item.image] : [], () => run('price-list', 'Equipo eliminado', () => store.deleteItem(item.id))),
+      media.remove(item.image ? [item.image] : [], () =>
+        run('price-list', 'Equipo eliminado', () => store.deleteItem(item.id)),
+      ),
     /** Publishes a new list, dated today, and retires any dropped managed photos. */
     replaceAll: async (drafts: Array<PriceListDraft>) => {
-      const sectors = [...new Set(drafts.map(item => item.sector))]
+      const sectors = [...new Set(drafts.map((item) => item.sector))]
       const today = new Date().toLocaleDateString('en-CA')
       let previousImages: Array<string> = []
       await run('price-list', 'Lista publicada', async () => {
         previousImages = await store.loadItemImages()
         return store.replaceAll(drafts, today, sectors)
       })
-      await media.start().publish(previousImages, async () => drafts.flatMap(draft => draft.image ? [draft.image] : []))
+      await media
+        .start()
+        .publish(previousImages, async () =>
+          drafts.flatMap((draft) => (draft.image ? [draft.image] : [])),
+        )
     },
-    createLink: (label: string) => tryRun('price-link', 'Enlace creado', () => store.createLink(label)),
+    createLink: (label: string) =>
+      tryRun('price-link', 'Enlace creado', () => store.createLink(label)),
     setLinkRevoked: (id: string, revoked: boolean) =>
-      tryRun('price-link', revoked ? 'Enlace desactivado' : 'Enlace reactivado', () => store.setLinkRevoked(id, revoked)),
+      tryRun('price-link', revoked ? 'Enlace desactivado' : 'Enlace reactivado', () =>
+        store.setLinkRevoked(id, revoked),
+      ),
     deleteLink: (id: string) => tryRun('price-link', 'Enlace borrado', () => store.deleteLink(id)),
   }
 }

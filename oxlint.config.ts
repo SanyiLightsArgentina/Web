@@ -1,5 +1,5 @@
-import cloudflare from '@cloudflare/oxlint-config';
-import { defineConfig } from 'oxlint';
+import cloudflare from '@cloudflare/oxlint-config'
+import { defineConfig } from 'oxlint'
 
 export default defineConfig({
   extends: [cloudflare],
@@ -60,7 +60,10 @@ export default defineConfig({
       // Per @cloudflare/oxlint-config README: React event handlers may be async when rejections are handled.
       files: ['**/*.tsx'],
       rules: {
-        '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: { attributes: false } }],
+        '@typescript-eslint/no-misused-promises': [
+          'error',
+          { checksVoidReturn: { attributes: false } },
+        ],
       },
     },
     {
@@ -115,6 +118,14 @@ export default defineConfig({
       },
     },
     {
+      // bun-types declares expect(...).resolves / .rejects matchers as returning void even though
+      // Bun returns a Promise that must be awaited at runtime.
+      files: ['src/**/*.test.{ts,tsx}'],
+      rules: {
+        '@typescript-eslint/await-thenable': 'off',
+      },
+    },
+    {
       // CLI and browser verification scripts log output; ego-browser injects `taskSpace`
       // and imports `/src/lib/supabase.ts` in page.evaluate to reset test sessions.
       files: ['scripts/**'],
@@ -132,4 +143,4 @@ export default defineConfig({
       },
     },
   ],
-});
+})

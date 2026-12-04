@@ -1,30 +1,61 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'bun:test'
+import { AdminWriteProvider } from '@/hooks/use-admin-write'
+import { BackendProvider } from '@/hooks/use-backend'
+import type { Category } from '@/lib/catalog'
+import { defaultSettings } from '@/lib/site-settings'
+import type { SiteSectionUpdate, SiteSettings } from '@/lib/site-settings'
+import { testBackend } from '@/test/backend'
 import { CategoryManager } from './category-manager'
 
-const { catalog, writes, reorder } = vi.hoisted(() => ({
-  catalog: { categories: [{ id: 1, name: 'Lights' }, { id: 2, name: 'Effects' }], isLoaded: true, categoryOrderReady: true, error: null, refetch: vi.fn() },
-  writes: { addCategory: vi.fn(), updateCategory: vi.fn(), deleteCategory: vi.fn() },
-  reorder: { mutateAsync: vi.fn() },
-}))
-vi.mock('@/hooks/use-catalog', () => ({ useCatalog: () => catalog }))
-vi.mock('@/hooks/use-catalog-writes', () => ({ useCatalogWrites: () => writes }))
-vi.mock('@/hooks/use-site-settings', () => ({ useSaveSiteSection: () => reorder }))
+const initialCategories: Array<Category> = [
+  { id: 1, name: 'Lights' },
+  { id: 2, name: 'Effects' },
+]
 
-beforeEach(() => {
-  vi.resetAllMocks()
-  catalog.categories = [{ id: 1, name: 'Lights' }, { id: 2, name: 'Effects' }]
-  catalog.isLoaded = true
-  catalog.categoryOrderReady = true
-  catalog.error = null
-})
+function renderManager(
+  options: {
+    loadCategories?: () => Promise<Array<Category>>
+    loadSiteSettings?: () => Promise<SiteSettings>
+  } = {},
+) {
+  const writes = {
+    insertCategory: vi.fn(async (name: string) => ({ id: 99, name })),
+    updateCategory: vi.fn(async (id: number, name: string) => ({ id, name })),
+    deleteCategory: vi.fn(async () => {}),
+  }
+  const saveSection = vi.fn(async (update: SiteSectionUpdate) => update)
+  const loadCategories = options.loadCategories ?? vi.fn(async () => initialCategories)
+  const loadSiteSettings = options.loadSiteSettings ?? vi.fn(async () => defaultSettings)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const backend = testBackend({
+    catalog: {
+      loadProducts: async () => [],
+      loadCategories,
+      loadSiteSettings,
+    },
+    writes,
+    siteSections: { save: saveSection },
+  })
+  const view = render(
+    <BackendProvider backend={backend}>
+      <QueryClientProvider client={queryClient}>
+        <AdminWriteProvider>
+          <CategoryManager />
+        </AdminWriteProvider>
+      </QueryClientProvider>
+    </BackendProvider>,
+  )
+  return { view, writes, saveSection, loadCategories, queryClient }
+}
 
 describe('Category administration', () => {
   it('does not save on blur or cancellation, and saves a trimmed name once on click', async () => {
     const user = userEvent.setup()
-    render(<CategoryManager />)
-    await user.click(screen.getByRole('button', { name: 'Editar Lights' }))
+    const { writes } = renderManager()
+    await user.click(await screen.findByRole('button', { name: 'Editar Lights' }))
     const input = screen.getByRole('textbox', { name: 'Nombre de la categoría' })
     await user.clear(input)
     await user.type(input, ' Wash ')
@@ -33,13 +64,14 @@ describe('Category administration', () => {
     await user.click(screen.getByRole('button', { name: 'Editar Lights' }))
     fireEvent.change(screen.getByRole('textbox'), { target: { value: ' Wash ' } })
     await user.click(screen.getByRole('button', { name: 'Guardar categoría' }))
-    expect(writes.updateCategory).toHaveBeenCalledExactlyOnceWith(1, 'Wash')
+    expect(writes.updateCategory).toHaveBeenCalledTimes(1)
+    expect(writes.updateCategory).toHaveBeenCalledWith(1, 'Wash')
   })
 
   it('retains a failed rename for retry through Enter', async () => {
+    const { writes } = renderManager()
     writes.updateCategory.mockRejectedValueOnce(new Error('offline'))
-    render(<CategoryManager />)
-    fireEvent.click(screen.getByRole('button', { name: 'Editar Lights' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar Lights' }))
     const input = screen.getByRole('textbox')
     fireEvent.change(input, { target: { value: 'Wash' } })
     fireEvent.keyDown(input, { key: 'Enter' })
@@ -52,9 +84,14 @@ describe('Category administration', () => {
 
   it('keeps pending and failed deletion open, then closes only on success', async () => {
     let reject!: (error: Error) => void
-    writes.deleteCategory.mockImplementationOnce(() => new Promise((_resolve, rejectPromise) => { reject = rejectPromise }))
-    render(<CategoryManager />)
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar Lights' }))
+    const { writes } = renderManager()
+    writes.deleteCategory.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, rejectPromise) => {
+          reject = rejectPromise
+        }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar Lights' }))
     const dialog = screen.getByRole('alertdialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Eliminar Categoría' }))
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
@@ -63,46 +100,62 @@ describe('Category administration', () => {
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
     expect(writes.deleteCategory).toHaveBeenCalledTimes(1)
     reject(new Error('offline'))
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Eliminar Categoría' })).toBeEnabled())
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Eliminar Categoría' })).toBeEnabled(),
+    )
     fireEvent.click(within(dialog).getByRole('button', { name: 'Eliminar Categoría' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(writes.deleteCategory).toHaveBeenCalledTimes(2)
   })
 
-  it('distinguishes loading and read failure from an empty Category list', () => {
-    catalog.categories = []
-    catalog.isLoaded = false
-    const { rerender } = render(<CategoryManager />)
+  it('distinguishes loading and read failure from an empty Category list', async () => {
+    let rejectFirst!: (error: Error) => void
+    const loadCategories = vi
+      .fn<() => Promise<Array<Category>>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectFirst = reject
+          }),
+      )
+      .mockResolvedValueOnce([])
+    renderManager({ loadCategories })
     expect(screen.getByRole('status')).toHaveTextContent('Cargando categorías')
     expect(screen.queryByText('No hay categorías definidas')).not.toBeInTheDocument()
-    catalog.isLoaded = true
-    catalog.error = new Error('offline')
-    rerender(<CategoryManager />)
-    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
-    expect(catalog.refetch).toHaveBeenCalledOnce()
+    await act(async () => {
+      rejectFirst(new Error('offline'))
+    })
+    const retry = await screen.findByRole('button', { name: 'Reintentar' })
     expect(screen.queryByText('No hay categorías definidas')).not.toBeInTheDocument()
-    catalog.error = null
-    rerender(<CategoryManager />)
-    expect(screen.getByText('No hay categorías definidas')).toBeInTheDocument()
+    fireEvent.click(retry)
+    await screen.findByText('No hay categorías definidas')
+    expect(loadCategories).toHaveBeenCalledTimes(2)
   })
 })
 
 it('moves a Category only after the saved order is ready', async () => {
   const user = userEvent.setup()
-  const [lights, effects] = catalog.categories
+  const [lights, effects] = initialCategories
   const spots = { id: 3, name: 'Spots' }
-  catalog.categories = [effects, lights, spots]
-  catalog.categoryOrderReady = false
-  const { rerender } = render(<CategoryManager />)
+  let resolveSettings!: (settings: SiteSettings) => void
+  const { saveSection } = renderManager({
+    loadCategories: async () => [effects, lights, spots],
+    loadSiteSettings: () =>
+      new Promise<SiteSettings>((resolve) => {
+        resolveSettings = resolve
+      }),
+  })
 
-  const move = screen.getByRole('button', { name: 'Subir Lights' })
+  const move = await screen.findByRole('button', { name: 'Subir Lights' })
   expect(move).toBeDisabled()
   await user.click(move)
-  expect(reorder.mutateAsync).not.toHaveBeenCalled()
+  expect(saveSection).not.toHaveBeenCalled()
 
-  catalog.categories = [spots, effects, lights]
-  catalog.categoryOrderReady = true
-  rerender(<CategoryManager />)
-  await user.click(move)
-  expect(reorder.mutateAsync).toHaveBeenCalledExactlyOnceWith({ key: 'category_order', value: [3, 1, 2] })
+  await act(async () => {
+    resolveSettings({ ...defaultSettings, category_order: [3, 2, 1] })
+  })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Subir Lights' })).toBeEnabled())
+  await user.click(screen.getByRole('button', { name: 'Subir Lights' }))
+  expect(saveSection).toHaveBeenCalledTimes(1)
+  expect(saveSection).toHaveBeenCalledWith({ key: 'category_order', value: [3, 1, 2] })
 })

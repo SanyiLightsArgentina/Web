@@ -1,33 +1,27 @@
-import { useSiteSettings } from '@/hooks/use-site-settings';
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { 
-  Phone, 
-  Mail, 
-  MapPin, 
-  Clock, 
-  Facebook, 
-  Instagram, 
-} from "lucide-react";
+import { useSiteSettings } from '@/hooks/use-site-settings'
+import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
+import { Phone, Mail, MapPin, Clock, Facebook, Instagram } from 'lucide-react'
 
-import logo from "@/assets/logo.png";
+import logo from '@/assets/logo.png'
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = new Date().getFullYear()
 
 export const Footer = () => {
-  const { settings: { contact } } = useSiteSettings();
-  const currentYear = CURRENT_YEAR;
+  const {
+    settings: { contact },
+  } = useSiteSettings()
+  const currentYear = CURRENT_YEAR
 
   return (
     <footer id="contacto" className="bg-gray-900 text-white">
       <div className="container mx-auto px-4 py-6 md:py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-8">
-          
           <div className="space-y-2 md:space-y-4">
             <div className="flex items-center space-x-2 md:space-x-3">
-              <img 
+              <img
                 src={logo}
-                alt="Sanyi Lights Argentina" 
+                alt="Sanyi Lights Argentina"
                 className="w-6 h-6 md:w-8 md:h-8 object-contain"
                 loading="lazy"
               />
@@ -37,17 +31,37 @@ export const Footer = () => {
               </div>
             </div>
             <p className="text-gray-300 text-xs md:text-sm leading-relaxed">
-              Especialistas en iluminación profesional para eventos, espectáculos y producciones audiovisuales. 
-              Más de 23 años de experiencia en el mercado.
+              Especialistas en iluminación profesional para eventos, espectáculos y producciones
+              audiovisuales. Más de 23 años de experiencia en el mercado.
             </p>
             <div className="flex space-x-3 md:space-x-4">
-              <Button asChild variant="ghost" size="icon" className="text-gray-400 hover:text-white h-8 w-8 md:h-10 md:w-10">
-                <a href={contact.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook de Sanyi Lights">
+              <Button
+                asChild
+                variant="ghost"
+                size="icon"
+                className="text-gray-400 hover:text-white h-8 w-8 md:h-10 md:w-10"
+              >
+                <a
+                  href={contact.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Facebook de Sanyi Lights"
+                >
                   <Facebook className="h-4 w-4 md:h-5 md:w-5" />
                 </a>
               </Button>
-              <Button asChild variant="ghost" size="icon" className="text-gray-400 hover:text-white h-8 w-8 md:h-10 md:w-10">
-                <a href={contact.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram de Sanyi Lights">
+              <Button
+                asChild
+                variant="ghost"
+                size="icon"
+                className="text-gray-400 hover:text-white h-8 w-8 md:h-10 md:w-10"
+              >
+                <a
+                  href={contact.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Instagram de Sanyi Lights"
+                >
                   <Instagram className="h-4 w-4 md:h-5 md:w-5" />
                 </a>
               </Button>
@@ -98,11 +112,11 @@ export const Footer = () => {
         </div>
 
         <Separator className="my-4 md:my-8 bg-gray-700" />
-        
+
         <div className="text-xs md:text-sm text-gray-400 text-center">
           © {currentYear} Sanyi Lights Argentina. Todos los derechos reservados.
         </div>
       </div>
     </footer>
-  );
-}; 
+  )
+}

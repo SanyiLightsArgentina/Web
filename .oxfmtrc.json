@@ -1,0 +1,6 @@
+{
+  "semi": false,
+  "singleQuote": true,
+  "printWidth": 100,
+  "ignorePatterns": ["dist/**", "bun.lock", "src/lib/optimized-image-paths.json"]
+}

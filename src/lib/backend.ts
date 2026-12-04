@@ -1,18 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createSupabaseAdminAuth } from './auth';
-import type { AdminAuthStore } from './auth';
-import { createSupabaseCatalogStore } from './catalog-store';
-import type { CatalogReadStore } from './catalog-store';
-import { createSupabaseCatalogWrites } from './catalog-writes';
-import type { CatalogWriteStore } from './catalog-writes';
+import { createSupabaseAdminAuth } from './auth'
+import type { AdminAuthStore } from './auth'
+import { createSupabaseCatalogStore } from './catalog-store'
+import type { CatalogReadStore } from './catalog-store'
+import { createSupabaseCatalogWrites } from './catalog-writes'
+import type { CatalogWriteStore } from './catalog-writes'
 import { createSupabaseMediaStore } from './media'
-import { createMediaPublication } from './media-publication';
-import type { MediaPublication } from './media-publication';
+import { createMediaPublication } from './media-publication'
+import type { MediaPublication } from './media-publication'
 import { createSiteSectionStore } from './site-section-store'
-import { createSupabasePriceListStore } from './price-list';
-import type { PriceListStore } from './price-list';
-import { createSupabaseSiteMetrics } from './site-metrics';
-import type { SiteMetricsStore } from './site-metrics';
+import { createSupabasePriceListStore } from './price-list'
+import type { PriceListStore } from './price-list'
+import { createSupabaseSiteMetrics } from './site-metrics'
+import type { SiteMetricsStore } from './site-metrics'
 import { supabase } from './supabase'
 import type { SiteSectionUpdate } from './site-settings'
 
@@ -46,7 +46,11 @@ export function createSupabaseBackend(client: SupabaseClient, storageOrigin: str
     catalog,
     writes: createSupabaseCatalogWrites(client),
     siteSections: createSiteSectionStore(client),
-    media: createMediaPublication(createSupabaseMediaStore(client), storageOrigin, readReferencedMediaUrls),
+    media: createMediaPublication(
+      createSupabaseMediaStore(client),
+      storageOrigin,
+      readReferencedMediaUrls,
+    ),
     priceList,
     metrics: createSupabaseSiteMetrics(client),
   }
@@ -56,6 +60,9 @@ let supabaseBackend: Backend | undefined
 
 /** The production Backend: Supabase for data, Storage, auth and references. Created on first use. */
 export function getSupabaseBackend(): Backend {
-  supabaseBackend ??= createSupabaseBackend(supabase, new URL(import.meta.env.VITE_PUBLIC_SUPABASE_URL).origin)
+  supabaseBackend ??= createSupabaseBackend(
+    supabase,
+    new URL(import.meta.env.VITE_PUBLIC_SUPABASE_URL).origin,
+  )
   return supabaseBackend
 }
