@@ -652,7 +652,7 @@ function ItemEditor({
         }
       }}
     >
-      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0 max-sm:bottom-4 max-sm:inset-x-4 max-sm:top-auto max-sm:max-h-[82dvh] max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-2xl">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader className="flex-row items-center gap-3 border-b px-4 py-4 text-left sm:gap-4 sm:px-6 sm:py-5">
             <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border bg-white sm:h-16 sm:w-16">
@@ -734,8 +734,8 @@ function ItemEditor({
                   </select>
                 </EditorField>
               </div>
-              <div className="mt-3 grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] gap-3">
-                <EditorField label="Embalaje">
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem]">
+                <EditorField label="Embalaje" className="col-span-2 sm:col-span-1">
                   <Input
                     list="price-pack-types"
                     value={draft.pack_type}
