@@ -211,6 +211,49 @@ export function isTrackingOptedOut(): boolean {
   return safely(() => localStorage.getItem(OPT_OUT_KEY) === '1', false)
 }
 
+/** User agents of crawlers and headless or test browsers; mirrors is_automated_request in SQL. */
+const AUTOMATED_AGENT =
+  /compatible;[^)]*(bot|crawl|spider)|[a-z]bot\/|crawl|spider|slurp|\+https?:\/\/|headless|lighthouse|pagespeed|playwright|puppeteer|selenium|webdriver|phantomjs|cypress/i
+
+const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)$/
+
+/**
+ * Crawlers, test and agent browsers (Playwright, Puppeteer, Selenium set navigator.webdriver),
+ * and a local dev server are not visitors.
+ */
+export function isAutomatedVisit({
+  userAgent,
+  webdriver,
+  hostname,
+}: {
+  userAgent: string
+  webdriver: boolean
+  hostname: string
+}): boolean {
+  return webdriver || AUTOMATED_AGENT.test(userAgent) || LOCAL_HOST.test(hostname)
+}
+
+function isAutomatedBrowser(): boolean {
+  return safely(
+    () =>
+      isAutomatedVisit({
+        userAgent: navigator.userAgent,
+        webdriver: navigator.webdriver === true,
+        hostname: window.location.hostname,
+      }),
+    false,
+  )
+}
+
+function isCounted(): boolean {
+  return !isTrackingOptedOut() && !isAutomatedBrowser()
+}
+
+/** The visitor id to send with a price-list open: '' when it has none, null when this browser is not counted. */
+export function countedVisitorId(): string | null {
+  return isCounted() ? visitorId() : null
+}
+
 /** Remembers which price-list link brought this visit, so later activity is credited to it. */
 export function rememberPriceLink(token: string): void {
   safely(() => sessionStorage.setItem(PRICE_LINK_KEY, token), undefined)
@@ -277,7 +320,7 @@ function isLinkMetricsList(value: unknown): value is Array<LinkMetrics> {
 export function createSupabaseSiteMetrics(client: SupabaseClient): SiteMetricsStore {
   return {
     async track(event) {
-      if (isTrackingOptedOut()) {
+      if (!isCounted()) {
         return
       }
       const query = event.kind === 'search' ? normalizeSearch(event.query) : null

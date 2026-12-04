@@ -253,6 +253,16 @@ drop policy if exists "Admin events" on public.site_events;
 create policy "Admin events" on public.site_events for all to authenticated
 using (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
 
+-- Crawlers, headless browsers and scripts are not visitors. PostgREST passes the
+-- request headers, so a request whose user agent names a bot or automation tool,
+-- or that sends none, records nothing. Without request headers (plain SQL) it is not automated.
+create or replace function public.is_automated_request()
+returns boolean language sql stable set search_path = '' as $$
+  select headers is not null and coalesce(headers ->> 'user-agent', '') ~* '^$|compatible;[^)]*(bot|crawl|spider)|[a-z]bot/|crawl|spider|slurp|\+https?://|headless|lighthouse|pagespeed|playwright|puppeteer|selenium|webdriver|phantomjs|cypress|^(curl|wget|python|node|undici|axios|go-http-client|java|okhttp|bun|deno|postman|insomnia)([/ ]|$)'
+  from (select nullif(current_setting('request.headers', true), '')::jsonb as headers) request
+$$;
+revoke all on function public.is_automated_request() from public, anon, authenticated;
+
 -- Resolves an active link; null for unknown, revoked or expired tokens.
 create or replace function public.price_list_link_id(p_token text)
 returns uuid language sql stable security definer set search_path = '' as $$
@@ -269,9 +279,10 @@ declare
   v_link uuid := public.price_list_link_id(p_token);
 begin
   if v_link is null then return null; end if;
-  -- Admin and seller sessions are never counted.
-  if coalesce(auth.jwt()->'app_metadata'->>'role', '') not in ('admin', 'seller') and (select count(*) from public.site_events where created_at > now() - interval '1 hour') < 5000 then
-    insert into public.site_events (kind, source, link_id, session_id) values ('price_list_view', 'price_list', v_link, left(p_session, 64));
+  -- Admin and seller sessions, bots and automated browsers are never counted; the site
+  -- sends no session from a browser it does not count.
+  if p_session is not null and coalesce(auth.jwt()->'app_metadata'->>'role', '') not in ('admin', 'seller') and not public.is_automated_request() and (select count(*) from public.site_events where created_at > now() - interval '1 hour') < 5000 then
+    insert into public.site_events (kind, source, link_id, session_id) values ('price_list_view', 'price_list', v_link, nullif(left(p_session, 64), ''));
   end if;
   return jsonb_build_object(
     'updated_on', (select updated_on from public.price_list_settings where id = 1),
@@ -303,6 +314,7 @@ declare
   v_link uuid := public.price_list_link_id(p_token);
 begin
   if coalesce(auth.jwt()->'app_metadata'->>'role', '') in ('admin', 'seller') then return; end if;
+  if public.is_automated_request() then return; end if;
   if p_kind is null or p_kind not in ('page_view', 'product_view', 'price_item_view', 'search', 'whatsapp_click', 'quote_add') then return; end if;
   if p_kind = 'page_view' and (p_page is null or p_page not in ('home', 'catalog', 'product', 'about', 'videos', 'support', 'price_list', 'other')) then return; end if;
   if p_source is null or p_source not in ('site', 'price_list') then return; end if;

@@ -80,6 +80,32 @@ do $$ begin
   assert (select count(*) from public.site_events where kind = 'price_item_view') = 2, 'item views from a revoked link are dropped';
 end $$;
 
+-- Bots, headless browsers and scripts --------------------------------------------
+select count(*) as before from public.site_events \gset
+set role anon;
+select set_config('request.headers', '{"user-agent":"Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"}', false);
+select public.track_site_event('page_view', 'site', null, null, null, null, 'bot', null, 'home', 'direct');
+select set_config('request.headers', '{"user-agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36"}', false);
+select public.track_site_event('page_view', 'site', null, null, null, null, 'bot', null, 'home', 'direct');
+select public.test_check(public.get_price_list(:'active', 'bot') is not null, 'a headless browser still gets the price list');
+select set_config('request.headers', '{"user-agent":"curl/8.5.0"}', false);
+select public.track_site_event('page_view', 'site', null, null, null, null, 'bot', null, 'home', 'direct');
+select set_config('request.headers', '{"accept":"*/*"}', false);
+select public.track_site_event('page_view', 'site', null, null, null, null, 'bot', null, 'home', 'direct');
+select set_config('request.headers', '{"user-agent":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"}', false);
+select public.track_site_event('page_view', 'site', null, null, null, null, 'phone', null, 'home', 'direct');
+select set_config('request.headers', '{"user-agent":"Mozilla/5.0 (Linux; Android 10; CUBOT_X30 Build/QP1A) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"}', false);
+select public.track_site_event('page_view', 'site', null, null, null, null, 'phone', null, 'home', 'direct');
+select public.test_check(public.get_price_list(:'active', null) is not null, 'a browser the site does not count still gets the list');
+select public.get_price_list(:'active', '');
+reset role;
+select public.test_check((select count(*) from public.site_events where kind = 'price_list_view' and session_id is null) = 1, 'an open from a browser without a visitor id still counts');
+delete from public.site_events where kind = 'price_list_view' and session_id is null;
+select set_config('request.headers', '', false);
+select public.test_check((select count(*) from public.site_events where session_id = 'bot') = 0, 'bots, headless browsers, scripts and requests without a user agent record nothing');
+select public.test_check((select count(*) from public.site_events) = :before + 2, 'phone browsers still record, and an open without a session does not');
+delete from public.site_events where session_id = 'phone';
+
 -- An admin -------------------------------------------------------------------
 select set_config('request.jwt.claims', :'admin', false);
 set role authenticated;
