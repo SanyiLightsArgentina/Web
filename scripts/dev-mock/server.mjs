@@ -45,7 +45,10 @@ if (UPSTREAM.includes('127.0.0.1') || UPSTREAM.includes('localhost')) {
 // Price list -----------------------------------------------------------------
 
 let items = SAMPLE_ITEMS.map(
-  ([sector, family, name, model, unit, pack, price, is_new, photo], index) => ({
+  (
+    [sector, family, name, model, price_per, pack_type, pack_qty, pack_area, price, is_new, photo],
+    index,
+  ) => ({
     id: index + 1,
     sort: index + 1,
     sector,
@@ -53,8 +56,10 @@ let items = SAMPLE_ITEMS.map(
     name,
     model,
     price,
-    unit,
-    pack,
+    price_per,
+    pack_type,
+    pack_qty,
+    pack_area,
     is_new,
     image: `${ORIGIN}/storage/v1/object/public/product-images/price-list/${photo}`,
   }),
@@ -227,7 +232,7 @@ function linkMetrics() {
       whatsapp_clicks: [6, 3, 0, 0][index] ?? 0,
       last_seen: new Date().toISOString(),
       top_items: items.slice(index, index + 3).map((item, rank) => ({
-        label: item.name,
+        label: `${item.name} · ${item.model}`,
         source: rank === 2 ? 'web' : 'lista',
         views: 12 - rank * 3,
       })),

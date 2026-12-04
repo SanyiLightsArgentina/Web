@@ -67,7 +67,7 @@ export function ClientLinkCard({ link, label }: { link: LinkMetrics; label: stri
           </button>
         )}
         {open && (
-          <div className="grid gap-3 border-t pt-3 text-sm">
+          <div className="grid grid-cols-1 gap-3 border-t pt-3 text-sm">
             {items.length > 0 && (
               <ul className="space-y-1">
                 {items.map((item) => (

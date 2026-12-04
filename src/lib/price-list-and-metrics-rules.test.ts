@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'bun:test'
-import { PRICE_LIST_LIMITS, parsePriceListCsv } from './price-list'
+import { PRICE_LIST_LIMITS, PRICE_PER, parsePriceListCsv } from './price-list'
 import {
   CHANNELS,
   MAX_QUERY_LENGTH,
@@ -50,8 +50,10 @@ describe('Price list and Site metrics rules: TS and SQL agree', () => {
       PRICE_LIST_LIMITS.name,
     )
     expect(extractLimit(/length\(model\)\s*<=\s*(\d+)\b/)).toBe(PRICE_LIST_LIMITS.model)
-    expect(extractLimit(/length\(unit\)\s*<=\s*(\d+)\b/)).toBe(PRICE_LIST_LIMITS.unit)
-    expect(extractLimit(/length\(pack\)\s*<=\s*(\d+)\b/)).toBe(PRICE_LIST_LIMITS.pack)
+    expect(extractLimit(/length\(pack_type\)\s*<=\s*(\d+)\b/)).toBe(PRICE_LIST_LIMITS.packType)
+    expect(extractLimit(/pack_qty between 1 and (\d+)\b/)).toBe(PRICE_LIST_LIMITS.packQty)
+    const pricePer = sql.match(/price_per in \(([^)]+)\)/)?.[1] ?? ''
+    expect(Array.from(pricePer.matchAll(/'([^']*)'/g), (entry) => entry[1])).toEqual([...PRICE_PER])
     expect(extractLimit(/length\(btrim\(label\)\)\s+between\s+1\s+and\s+(\d+)\b/)).toBe(
       PRICE_LIST_LIMITS.linkLabel,
     )

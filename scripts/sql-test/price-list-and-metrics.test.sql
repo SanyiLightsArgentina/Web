@@ -11,6 +11,15 @@ create function public.test_check(ok boolean, message text) returns void languag
 begin
   if ok is not true then raise exception 'FAIL: %', message; end if;
 end $$;
+
+-- Old text rows (price-list-and-metrics.before.sql) were moved into the fields.
+do $$ begin
+  assert not exists (select 1 from information_schema.columns where table_name = 'price_list_items' and column_name in ('unit', 'pack')), 'unit and pack are dropped';
+  assert (select array_agg(row(price_per, pack_type, pack_qty, pack_area)::text order by model) from public.price_list_items where sector = 'Legacy')
+    = array['("","",,)', '(pack,"Flight case",2,)', '(unit,Caja,4,)', '(pack,"Flight case",8,2.00)', '(kit,"",,)', '("","Flight case",1,)'],
+    'old unit and pack text become price_per and pack fields';
+end $$;
+delete from public.price_list_items where sector = 'Legacy';
 insert into public.categories (name) values ('Moving Head');
 insert into public.products (model, category_id) values ('SPL-380', 1);
 insert into public.price_list_items (sort, sector, family, name, model, price) values
@@ -81,7 +90,9 @@ select public.track_site_event('page_view', 'site', null, null, null, null, 'adm
 select public.test_check((select count(*) from public.site_events) = :before, 'admin sessions must not record events');
 
 -- A new upload renumbers every item; views keep their labels.
-select public.replace_price_list('[{"sector":"Iluminación","family":"Beam","name":"Beam 260","model":"","price":120}]'::jsonb, current_date, array['Iluminación']);
+select public.replace_price_list('[{"sector":"Iluminación","family":"Beam","name":"Beam 260","model":"","price":120,"price_per":"pack","pack_type":"Flight case","pack_qty":2,"pack_area":1.5}]'::jsonb, current_date, array['Iluminación']);
+select public.test_check((select row(price_per, pack_type, pack_qty, pack_area)::text from public.price_list_items) = '(pack,"Flight case",2,1.50)', 'an upload stores price_per and the pack fields');
+select public.test_check(public.get_price_list(:'active', 'admin') -> 'items' -> 0 @> '{"price_per":"pack","pack_type":"Flight case","pack_qty":2,"pack_area":1.50}', 'the public read returns price_per and the pack fields');
 
 do $$
 declare

@@ -22,12 +22,54 @@ create table if not exists public.price_list_items (
   name text not null check (length(btrim(name)) between 1 and 160),
   model text not null default '' check (length(model) <= 80),
   price numeric(12,2) check (price is null or price >= 0),
-  unit text not null default '' check (length(unit) <= 60),
-  pack text not null default '' check (length(pack) <= 80),
   is_new boolean not null default false,
   image text not null default '' check (image = '' or image ~ '^(https://|/)'),
   updated_at timestamptz not null default now()
 );
+-- Pack and "price per" as fields, so the list can be filtered and counted by them.
+-- price_per '' leaves it unsaid; 'pack' prices the whole pack (pack_type, pack_qty).
+alter table public.price_list_items add column if not exists price_per text not null default ''
+  check (price_per in ('', 'unit', 'pack', 'kit'));
+alter table public.price_list_items add column if not exists pack_type text not null default ''
+  check (length(pack_type) <= 40);
+alter table public.price_list_items add column if not exists pack_qty integer
+  check (pack_qty is null or pack_qty between 1 and 100000);
+alter table public.price_list_items add column if not exists pack_area numeric(8,2)
+  check (pack_area is null or pack_area > 0);
+
+-- Lists saved before those fields kept them as text: unit "por flight case de 2 u."
+-- and pack "Flight case · 2 u. · 2 m²". Move them over, refusing any text that does
+-- not fit rather than dropping it.
+do $$
+declare v_bad text;
+begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public'
+    and table_name = 'price_list_items' and column_name = 'pack') then
+    return;
+  end if;
+  execute $q$
+    select string_agg(id || ': ' || unit || ' / ' || pack, '; ')
+    from public.price_list_items
+    where not (btrim(unit) ~* '^(|por unidad|por kit|por .+ de \d+ u\.?)$')
+       or not (btrim(pack) ~ '^([^·0-9]+?)?( ?· ?)?(\d+ u\.)?( · \d+([.,]\d+)? m²)?$')
+  $q$ into v_bad;
+  if v_bad is not null then
+    raise exception 'Unreadable unit or pack text: %', v_bad;
+  end if;
+  execute $q$
+    update public.price_list_items set
+      price_per = case
+        when btrim(unit) = '' then ''
+        when btrim(unit) ~* '^por unidad$' then 'unit'
+        when btrim(unit) ~* '^por kit$' then 'kit'
+        else 'pack' end,
+      pack_type = coalesce(btrim(substring(pack from '^([^·0-9]+)')), ''),
+      pack_qty = substring(pack from '(\d+) u\.')::integer,
+      pack_area = replace(substring(pack from '(\d+(?:[.,]\d+)?) m²'), ',', '.')::numeric
+  $q$;
+  alter table public.price_list_items drop column unit, drop column pack;
+end;
+$$;
 alter table public.price_list_items enable row level security;
 revoke all on public.price_list_items from anon, authenticated;
 grant select, insert, update, delete on public.price_list_items to authenticated;
@@ -63,9 +105,10 @@ begin
     raise exception 'Invalid price list';
   end if;
   delete from public.price_list_items where true;
-  insert into public.price_list_items (sort, sector, family, name, model, price, unit, pack, is_new, image)
+  insert into public.price_list_items (sort, sector, family, name, model, price, price_per, pack_type, pack_qty, pack_area, is_new, image)
   select ordinality, btrim(i->>'sector'), btrim(i->>'family'), btrim(i->>'name'), coalesce(btrim(i->>'model'), ''),
-    (i->>'price')::numeric, coalesce(btrim(i->>'unit'), ''), coalesce(btrim(i->>'pack'), ''),
+    (i->>'price')::numeric, coalesce(i->>'price_per', ''), coalesce(btrim(i->>'pack_type'), ''),
+    (i->>'pack_qty')::integer, (i->>'pack_area')::numeric,
     coalesce((i->>'is_new')::boolean, false), coalesce(btrim(i->>'image'), '')
   from jsonb_array_elements(p_items) with ordinality as t(i, ordinality);
   get diagnostics v_count = row_count;
@@ -223,7 +266,8 @@ begin
     'items', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', id, 'sector', sector, 'family', family, 'name', name, 'model', model,
-        'price', price, 'unit', unit, 'pack', pack, 'is_new', is_new, 'image', image
+        'price', price, 'price_per', price_per, 'pack_type', pack_type, 'pack_qty', pack_qty,
+        'pack_area', pack_area, 'is_new', is_new, 'image', image
       ) order by sort, id)
       from public.price_list_items
     ), '[]'::jsonb)

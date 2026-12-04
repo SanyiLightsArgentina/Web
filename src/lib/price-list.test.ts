@@ -7,7 +7,9 @@ import {
   searchPriceList,
   siteModelFor,
   siteProductIndex,
+  formatPack,
   formatPrice,
+  formatPricePer,
   formatUpdatedOn,
   comparePriceLists,
   createSupabasePriceListStore,
@@ -23,8 +25,10 @@ const item = (id: number, fields: Partial<PriceListItem>): PriceListItem => ({
   name: `Equipo ${id}`,
   model: `M-${id}`,
   price: 100,
-  unit: '',
-  pack: '',
+  price_per: '',
+  pack_type: '',
+  pack_qty: null,
+  pack_area: null,
   is_new: false,
   image: '',
   ...fields,
@@ -57,7 +61,8 @@ describe('CSV', () => {
         is_new: true,
         image: '/lista-precios/a.webp',
       }),
-      item(2, { price: null, unit: 'por unidad' }),
+      item(2, { price: null, price_per: 'unit' }),
+      item(3, { price_per: 'pack', pack_type: 'Flight case', pack_qty: 8, pack_area: 2.5 }),
     ]
     const { items: parsed, errors } = parsePriceListCsv(priceListToCsv(items))
     expect(errors).toEqual([])
@@ -137,7 +142,7 @@ it('compares an upload with the current list', () => {
   const current = [
     item(1, { price: 100 }),
     item(2, { price: 200 }),
-    item(3, { price: 300, unit: 'por unidad' }),
+    item(3, { price: 300, price_per: 'unit' }),
   ]
   const next = [
     item(1, { price: 100 }),
@@ -237,5 +242,64 @@ describe('createLink', () => {
   it('explains the daily limit', async () => {
     const { store } = storeAnswering({ data: null, error: { code: '54000' } })
     await expect(store.createLink('Cliente', 7)).rejects.toThrow('límite de links')
+  })
+})
+
+describe('pack and price per', () => {
+  const pack = { pack_type: 'Flight case', pack_qty: 2, pack_area: null }
+
+  it('writes what the client reads', () => {
+    expect(formatPack(pack)).toBe('Flight case · 2 u.')
+    expect(formatPack({ ...pack, pack_qty: 8, pack_area: 2.5 })).toBe('Flight case · 8 u. · 2,5 m²')
+    expect(formatPack({ pack_type: '', pack_qty: null, pack_area: null })).toBe('')
+    expect(formatPricePer({ ...pack, price_per: 'pack' })).toBe('por flight case de 2 u.')
+    expect(formatPricePer({ ...pack, price_per: 'unit' })).toBe('por unidad')
+    expect(formatPricePer({ ...pack, price_per: 'kit' })).toBe('por kit')
+    expect(formatPricePer({ ...pack, price_per: '' })).toBe('')
+  })
+
+  it('reads a sheet saved with the old unidad and embalaje text', () => {
+    const { items, errors } = parsePriceListCsv(
+      [
+        'sector;familia;nombre;precio;unidad;embalaje',
+        'Luces;Beam;A;10;por flight case de 2 u.;Flight case · 2 u.',
+        'Luces;Beam;B;10;por unidad;Caja · 4 u.',
+        'Luces;Piso;C;10;por flight case de 8 u.;Flight case · 8 u. · 2 m²',
+        'Luces;Beam;D;10;;',
+      ].join('\n'),
+    )
+    expect(errors).toEqual([])
+    expect(
+      items.map(({ price_per, pack_type, pack_qty, pack_area }) => [
+        price_per,
+        pack_type,
+        pack_qty,
+        pack_area,
+      ]),
+    ).toEqual([
+      ['pack', 'Flight case', 2, null],
+      ['unit', 'Caja', 4, null],
+      ['pack', 'Flight case', 8, 2],
+      ['', '', null, null],
+    ])
+  })
+
+  it('rejects a price per, quantity or area it cannot read', () => {
+    const { errors } = parsePriceListCsv(
+      [
+        'sector;familia;nombre;precio;precio_por;embalaje;cantidad;m2',
+        'Luces;Beam;A;10;docena;Caja;2;',
+        'Luces;Beam;B;10;embalaje;Caja;dos;',
+        'Luces;Beam;C;10;embalaje;Caja;;',
+        'Luces;Beam;D;10;unidad;Caja;2;mucho',
+      ].join('\n'),
+    )
+    expect(errors).toEqual([
+      expect.stringMatching(/Fila 2: precio_por/),
+      expect.stringMatching(/Fila 3: la cantidad/),
+      expect.stringMatching(/Fila 3: .*falta la cantidad/),
+      expect.stringMatching(/Fila 4: .*falta la cantidad/),
+      expect.stringMatching(/Fila 5: los m2/),
+    ])
   })
 })
