@@ -15,7 +15,8 @@ import crypto from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { SAMPLE_ITEMS, SAMPLE_LINKS } from './fixtures.mjs'
 
-const PORT = 8081
+const PORT = Number(process.env.DEV_MOCK_PORT) || 8081
+const VITE_PORT = Number(process.env.DEV_MOCK_VITE_PORT) || 8080
 const ORIGIN = `http://127.0.0.1:${PORT}`
 const DAY = 86_400_000
 
@@ -544,9 +545,9 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log(
     `Supabase mock on ${ORIGIN} · ${items.length} sample items · reads ${UPSTREAM || '(no upstream)'}`,
   )
-  console.log('Admin: http://localhost:8080/admin (any username and password)')
+  console.log(`Admin: http://localhost:${VITE_PORT}/admin (any username and password)`)
   console.log('Seller: the same page, with a username that starts with "vendedor"')
-  console.log(`Price list: http://localhost:8080/lista/${links.find(isActive).token}`)
+  console.log(`Price list: http://localhost:${VITE_PORT}/lista/${links.find(isActive).token}`)
   if (process.argv.includes('--vite')) {
     // Exported shell variables beat .env files in Vite: pin the app to the mock.
     const env = {
@@ -554,7 +555,11 @@ server.listen(PORT, '127.0.0.1', () => {
       VITE_PUBLIC_SUPABASE_URL: ORIGIN,
       VITE_PUBLIC_SUPABASE_ANON_KEY: 'mock-anon-key',
     }
-    const vite = spawn('npx', ['vite', '--mode', 'mock'], { stdio: 'inherit', env })
+    const vite = spawn(
+      'npx',
+      ['vite', '--mode', 'mock', '--port', String(VITE_PORT), '--strictPort'],
+      { stdio: 'inherit', env },
+    )
     const stop = (code) => {
       vite.kill()
       server.close()
