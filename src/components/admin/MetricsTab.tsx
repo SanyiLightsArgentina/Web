@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import {
   Compass,
   Eye,
+  Info,
   LayoutGrid,
   Link2,
   MessageCircle,
@@ -70,6 +71,7 @@ function ShortHistory({ since, historyDays }: { since: string; historyDays: numb
 
 export function MetricsTab() {
   const [days, setDays] = useState<number>(30)
+  const [showRule, setShowRule] = useState(false)
   const metrics = useSiteMetrics(days)
   const period = metrics.data ? periodDays(metrics.data, days, todayInBuenosAires()) : null
   // Explained until there is enough history to fill the longest period.
@@ -90,28 +92,39 @@ export function MetricsTab() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm text-muted-foreground">
-            {metrics.isFetching ? (
-              'Actualizando…'
-            ) : (
-              <>
-                Últimos {days} días
-                {since && (
-                  <>
-                    {' · '}
-                    <b className="font-semibold text-foreground">
-                      medimos desde el {formatDay(since, 'date')}
-                    </b>
-                  </>
-                )}
-              </>
-            )}
-          </p>
-          <p className="mt-1 max-w-prose text-xs text-muted-foreground">
-            No cuenta lo que hacen el admin y los vendedores con la sesión iniciada. Excepción: en
-            Listas de precios sí cuenta lo que tocan desde un link de cliente, para que se vea
-            cuando prueban un link.
-          </p>
+          <div className="flex items-center gap-1">
+            <p className="text-sm text-muted-foreground">
+              {metrics.isFetching ? (
+                'Actualizando…'
+              ) : (
+                <>
+                  Últimos {days} días
+                  {since && (
+                    <>
+                      {' · '}
+                      <b className="font-semibold text-foreground">
+                        medimos desde el {formatDay(since, 'date')}
+                      </b>
+                    </>
+                  )}
+                </>
+              )}
+            </p>
+            <button
+              type="button"
+              aria-expanded={showRule}
+              aria-label="Qué no se cuenta"
+              onClick={() => setShowRule((value) => !value)}
+              className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground/50 hover:text-muted-foreground"
+            >
+              <Info className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          {showRule && (
+            <p className="max-w-prose text-xs text-muted-foreground/80">
+              No cuenta al admin ni a los vendedores, salvo lo que prueban desde un link de cliente.
+            </p>
+          )}
         </div>
         <div
           className="inline-flex rounded-lg border bg-background p-1 shadow-sm"
