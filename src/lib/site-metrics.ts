@@ -89,7 +89,7 @@ export interface SiteMetrics {
   channels: { channel: Channel; visits: number }[]
   top_categories: Ranked[]
   top_products: (Ranked & { quote_adds: number })[]
-  top_price_items: (Ranked & { model: string })[]
+  top_price_items: Ranked[]
   top_searches: { query: string; count: number; results: number | null }[]
   empty_searches: { query: string; count: number }[]
   links: {

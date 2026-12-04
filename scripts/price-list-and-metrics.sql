@@ -104,6 +104,8 @@ create table if not exists public.site_events (
 -- where the visitor came from.
 alter table public.site_events add column if not exists page text;
 alter table public.site_events add column if not exists channel text;
+-- Uploads renumber price items, so the item's name is kept on the event itself.
+alter table public.site_events add column if not exists item_label text;
 alter table public.site_events drop constraint if exists site_events_kind_check;
 alter table public.site_events add constraint site_events_kind_check
   check (kind in ('page_view', 'product_view', 'search', 'price_list_view', 'price_item_view', 'whatsapp_click', 'quote_add'));
@@ -136,7 +138,8 @@ declare
   v_link uuid := public.price_list_link_id(p_token);
 begin
   if v_link is null then return null; end if;
-  if (select count(*) from public.site_events where created_at > now() - interval '1 hour') < 5000 then
+  -- Admin sessions are never counted.
+  if not coalesce(auth.jwt()->'app_metadata'->>'role', '') = 'admin' and (select count(*) from public.site_events where created_at > now() - interval '1 hour') < 5000 then
     insert into public.site_events (kind, source, link_id, session_id) values ('price_list_view', 'price_list', v_link, left(p_session, 64));
   end if;
   return jsonb_build_object(
@@ -167,6 +170,7 @@ declare
   v_query text := nullif(lower(btrim(left(p_query, 80))), '');
   v_link uuid := public.price_list_link_id(p_token);
 begin
+  if coalesce(auth.jwt()->'app_metadata'->>'role', '') = 'admin' then return; end if;
   if p_kind is null or p_kind not in ('page_view', 'product_view', 'price_item_view', 'search', 'whatsapp_click', 'quote_add') then return; end if;
   if p_kind = 'page_view' and (p_page is null or p_page not in ('home', 'catalog', 'product', 'about', 'videos', 'support', 'price_list', 'other')) then return; end if;
   if p_source is null or p_source not in ('site', 'price_list') then return; end if;
@@ -176,11 +180,12 @@ begin
   if p_kind = 'price_item_view' and not exists (select 1 from public.price_list_items where id = p_item_id) then return; end if;
   if p_kind = 'search' and (v_query is null or length(v_query) < 2) then return; end if;
   if (select count(*) from public.site_events where created_at > now() - interval '1 hour') >= 5000 then return; end if;
-  insert into public.site_events (kind, source, product_id, item_id, query, results, link_id, session_id, page, channel)
+  insert into public.site_events (kind, source, product_id, item_id, item_label, query, results, link_id, session_id, page, channel)
   values (
     p_kind, p_source,
     case when p_kind in ('product_view', 'quote_add') then p_product_id end,
     case when p_kind = 'price_item_view' then p_item_id end,
+    case when p_kind = 'price_item_view' then (select name from public.price_list_items where id = p_item_id) end,
     case when p_kind = 'search' then v_query end,
     case when p_kind = 'search' then greatest(0, least(p_results, 10000)) end,
     v_link,
@@ -220,7 +225,7 @@ begin
       select jsonb_agg(jsonb_build_object('day', day, 'views', views, 'visitors', visitors) order by day)
       from (
         select (created_at at time zone 'America/Argentina/Buenos_Aires')::date as day,
-          count(*) filter (where kind in ('page_view', 'price_list_view')) as views,
+          count(*) filter (where kind = 'page_view') as views,
           count(distinct session_id) as visitors
         from public.site_events where created_at >= v_since group by 1
       ) d
@@ -260,13 +265,13 @@ begin
       ) e join public.categories c on c.id = e.category_id
     ), '[]'::jsonb),
     'top_price_items', coalesce((
-      select jsonb_agg(jsonb_build_object('label', i.name, 'model', i.model, 'views', e.views) order by e.views desc)
+      select jsonb_agg(jsonb_build_object('label', item_label, 'views', views) order by views desc)
       from (
-        select item_id, count(*) as views
+        select item_label, count(*) as views
         from public.site_events
-        where created_at >= v_since and kind = 'price_item_view' and item_id is not null
-        group by item_id order by views desc limit 15
-      ) e join public.price_list_items i on i.id = e.item_id
+        where created_at >= v_since and kind = 'price_item_view' and item_label is not null
+        group by item_label order by views desc limit 15
+      ) e
     ), '[]'::jsonb),
     'top_searches', coalesce((
       select jsonb_agg(jsonb_build_object('query', query, 'count', n, 'results', results) order by n desc)
@@ -292,10 +297,10 @@ begin
           select jsonb_agg(jsonb_build_object('label', label, 'source', source, 'views', views) order by views desc)
           from (
             select label, source, sum(views)::integer as views from (
-              select i.name as label, 'lista' as source, count(*) as views
-              from public.site_events e join public.price_list_items i on i.id = e.item_id
-              where e.created_at >= v_since and e.link_id = l.link_id and e.kind = 'price_item_view' and e.item_id is not null
-              group by i.name
+              select e.item_label as label, 'lista' as source, count(*) as views
+              from public.site_events e
+              where e.created_at >= v_since and e.link_id = l.link_id and e.kind = 'price_item_view' and e.item_label is not null
+              group by e.item_label
               union all
               select p.model as label, 'web' as source, count(*) as views
               from public.site_events e join public.products p on p.id = e.product_id
