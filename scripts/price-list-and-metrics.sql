@@ -104,7 +104,7 @@ create table if not exists public.site_events (
 -- where the visitor came from.
 alter table public.site_events add column if not exists page text;
 alter table public.site_events add column if not exists channel text;
--- Uploads renumber price items, so the item's name is kept on the event itself.
+-- Uploads renumber price items, so the item's name and model are kept on the event itself.
 alter table public.site_events add column if not exists item_label text;
 alter table public.site_events drop constraint if exists site_events_kind_check;
 alter table public.site_events add constraint site_events_kind_check
@@ -185,7 +185,7 @@ begin
     p_kind, p_source,
     case when p_kind in ('product_view', 'quote_add') then p_product_id end,
     case when p_kind = 'price_item_view' then p_item_id end,
-    case when p_kind = 'price_item_view' then (select name from public.price_list_items where id = p_item_id) end,
+    case when p_kind = 'price_item_view' then (select name || case when model <> '' then ' · ' || model else '' end from public.price_list_items where id = p_item_id) end,
     case when p_kind = 'search' then v_query end,
     case when p_kind = 'search' then greatest(0, least(p_results, 10000)) end,
     v_link,
