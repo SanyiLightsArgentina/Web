@@ -312,9 +312,8 @@ export interface Period {
   rows: Array<MetricsDay>
   /** First tracked day, or null when the report does not say. */
   since: string | null
-  measuredDays: number
-  /** True when tracking began on or before the period's first day. */
-  complete: boolean
+  /** Days tracked so far, today included; null when the report does not say. */
+  historyDays: number | null
 }
 
 const DAY_MS = 86_400_000
@@ -351,12 +350,7 @@ export function periodDays(
       measured: since === null || day >= since,
     })
   }
-  return {
-    rows,
-    since,
-    measuredDays: rows.filter((row) => row.measured).length,
-    complete: since === null || since <= rows[0].day,
-  }
+  return { rows, since, historyDays: since === null ? null : (end - toTime(since)) / DAY_MS + 1 }
 }
 
 /** The search worth recording: trimmed, lowercase, at least two characters; otherwise null. */

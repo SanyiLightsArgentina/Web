@@ -183,8 +183,7 @@ describe('periodDays', () => {
     expect(month.rows).toHaveLength(30)
     expect(week.rows[0].day).toBe('2026-11-28')
     expect(month.rows.at(-1)?.day).toBe('2026-12-04')
-    expect(month.measuredDays).toBe(3)
-    expect(month.complete).toBe(false)
+    expect(month.historyDays).toBe(3)
   })
 
   it('tells days before tracking apart from measured days without visits', () => {
@@ -193,16 +192,16 @@ describe('periodDays', () => {
     expect(rows[5]).toEqual({ day: '2026-12-03', views: 0, visitors: 0, measured: true })
   })
 
-  it('is complete once tracking began before the period', () => {
+  it('counts the whole tracked history, not just the period', () => {
     const result = periodDays({ daily, tracking_since: '2026-10-01' }, 30, '2026-12-04')
-    expect(result.complete).toBe(true)
-    expect(result.measuredDays).toBe(30)
+    expect(result.historyDays).toBe(65)
+    expect(result.rows.every((row) => row.measured)).toBe(true)
   })
 
   it('treats every day as measured when the report has no tracking_since', () => {
     const result = periodDays({ daily }, 7, '2026-12-04')
     expect(result.since).toBeNull()
-    expect(result.complete).toBe(true)
+    expect(result.historyDays).toBeNull()
     expect(result.rows.every((row) => row.measured)).toBe(true)
   })
 

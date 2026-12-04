@@ -20,6 +20,7 @@ import { periodDays, summarizeMetrics, todayInBuenosAires } from '@/lib/site-met
 import type { Channel, MetricsDay, SiteMetrics, SitePage } from '@/lib/site-metrics'
 
 const RANGES = [7, 30, 90] as const
+const LONGEST_RANGE = 90
 const number = new Intl.NumberFormat('es-AR')
 
 const DAY_FORMATS = {
@@ -43,22 +44,22 @@ function listRanges(ranges: ReadonlyArray<number>) {
   return `${names.slice(0, -1).join(', ')} y ${names.at(-1)} días`
 }
 
-/** Why the periods look alike while there are fewer days of data than the period asks for. */
-function ShortHistory({ since, measuredDays }: { since: string; measuredDays: number }) {
-  const alike = RANGES.filter((range) => range >= measuredDays)
+/** Why the periods look alike while there are fewer days of data than the longest period. */
+function ShortHistory({ since, historyDays }: { since: string; historyDays: number }) {
+  const alike = RANGES.filter((range) => range >= historyDays)
   return (
     <p className="rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
       Hay{' '}
       <b className="font-semibold text-foreground">
-        {measuredDays} {measuredDays === 1 ? 'día' : 'días'} de datos
+        {historyDays} {historyDays === 1 ? 'día' : 'días'} de datos
       </b>
       {alike.length > 1 ? (
         <>
           , por eso {listRanges(alike)} muestran los mismos números. Desde el{' '}
           <b className="font-semibold text-foreground">
             {formatDay(addDays(since, alike[0]), 'date')}
-          </b>{' '}
-          vas a ver diferencias entre {alike[0]} y {alike[1]} días.
+          </b>
+          , “{alike[0]} días” empieza a dejar afuera los primeros días medidos.
         </>
       ) : (
         <>. Los días anteriores al {formatDay(since, 'date')} aparecen en gris: no medíamos.</>
@@ -71,7 +72,12 @@ export function MetricsTab() {
   const [days, setDays] = useState<number>(30)
   const metrics = useSiteMetrics(days)
   const period = metrics.data ? periodDays(metrics.data, days, todayInBuenosAires()) : null
-  const since = period && !period.complete ? period.since : null
+  // Explained until there is enough history to fill the longest period.
+  const history =
+    period?.since && period.historyDays !== null && period.historyDays < LONGEST_RANGE
+      ? { since: period.since, historyDays: period.historyDays }
+      : null
+  const since = history?.since ?? null
   const links = usePriceListLinks()
   const labels = new Map(
     (links.data ?? []).map((link) => [
@@ -118,7 +124,7 @@ export function MetricsTab() {
           ))}
         </div>
       </div>
-      {since && period && <ShortHistory since={since} measuredDays={period.measuredDays} />}
+      {history && <ShortHistory since={history.since} historyDays={history.historyDays} />}
       {metrics.isLoading && (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-hidden="true">
           {Array.from({ length: 4 }, (_, index) => (
