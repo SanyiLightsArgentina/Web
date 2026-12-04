@@ -424,7 +424,7 @@ begin
     'totals', (
       select jsonb_build_object(
         'product_views', count(*) filter (where kind = 'product_view' and not from_panel),
-        'price_item_views', count(*) filter (where kind = 'price_item_view'),
+        'price_item_views', count(*) filter (where kind = 'price_item_view' and not from_panel),
         'searches', count(*) filter (where kind = 'search' and not from_panel),
         'price_list_views', count(*) filter (where kind = 'price_list_view'),
         'whatsapp_clicks', count(*) filter (where kind = 'whatsapp_click' and not from_panel),

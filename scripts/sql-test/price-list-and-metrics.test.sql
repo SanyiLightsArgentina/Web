@@ -119,8 +119,9 @@ select public.test_check((select count(*) from public.site_events) = :before + 2
   and (select bool_and(from_panel) from public.site_events where session_id = 'admin'), 'an admin''s open and taps on a client link count for the link, marked as panel activity');
 select public.test_check((select (report -> 'totals' ->> 'visitors')::int = (select count(distinct session_id) from public.site_events where not from_panel)
     and (report -> 'totals' ->> 'price_list_views')::int = (select count(*) from public.site_events where kind = 'price_list_view')
-    and (report -> 'totals' ->> 'price_item_views')::int = (select count(*) from public.site_events where kind = 'price_item_view')
-  from (select public.site_metrics(30) as report) r), 'site metrics leave panel activity out of visitors but keep it in the price-list numbers');
+    and (report -> 'totals' ->> 'price_item_views')::int = (select count(*) from public.site_events where kind = 'price_item_view' and not from_panel)
+    and (report -> 'top_price_items' -> 0 ->> 'views')::int >= 1
+  from (select public.site_metrics(30) as report) r), 'site metrics leave panel activity out of visitors and the products-seen total, but keep it in link opens and the price-list ranking');
 
 -- A new upload renumbers every item; views keep their labels.
 select public.replace_price_list('[{"sector":"Iluminación","family":"Beam","name":"Beam 260","model":"","price":120,"price_per":"pack","pack_type":"Flight case","pack_qty":2,"pack_area":1.5}]'::jsonb, current_date, array['Iluminación']);
