@@ -280,8 +280,12 @@ export function createMediaUploadSession(
       // Variants upload together, so detail can finish while another failed:
       // only skip the work once every variant is stored.
       const paths = IMAGE_SIZES.map((size) => variantPath(destination.path, size))
+      const detailPath = variantPath(destination.path, 'detail')
       if (paths.every((path) => completed.has(path))) {
-        return completed.get(paths[IMAGE_SIZES.indexOf('detail')])
+        const existing = completed.get(detailPath)
+        if (existing) {
+          return existing
+        }
       }
       // Only the optimized variants are stored: the catalog never serves the
       // uploaded original, and keeping it would multiply Storage use ~20x.

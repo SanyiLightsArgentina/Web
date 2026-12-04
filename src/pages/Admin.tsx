@@ -87,10 +87,9 @@ function AdminWorkspace({ onLogout }: { onLogout: () => Promise<void> }) {
     return () => query.removeEventListener('change', update)
   }, [])
   const [searchParams, setSearchParams] = useSearchParams()
-  const initialTab = adminSections.some((s) => s.value === searchParams.get('tab'))
-    ? searchParams.get('tab')
-    : 'products'
-  const [activeTab, setActiveTab] = useState(initialTab)
+  const initialTab =
+    adminSections.find((s) => s.value === searchParams.get('tab'))?.value ?? 'products'
+  const [activeTab, setActiveTab] = useState<string>(initialTab)
   const handleTabChange = (next: string) => {
     setActiveTab(next)
     const updated = new URLSearchParams(searchParams)

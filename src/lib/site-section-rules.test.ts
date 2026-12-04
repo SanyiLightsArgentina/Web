@@ -19,13 +19,14 @@ const makeClient = (id: string, company = 'Co') => ({ id, company, logo: '', lin
 describe('Site section rules: TS and save_site_section agree', () => {
   it('accepts exactly the Site section keys', () => {
     const keys = Object.keys(defaultSettings).sort()
-    for (const list of sql.match(/not in \(([^)]+)\)/g).filter((list) => list.includes("'hero'"))) {
-      expect(
-        list
-          .match(/'([^']+)'/g)
-          .map((key) => key.slice(1, -1))
-          .sort(),
-      ).toEqual(keys)
+    const heroLists = (sql.match(/not in \(([^)]+)\)/g) ?? []).filter((list) =>
+      list.includes("'hero'"),
+    )
+    expect(heroLists.length).toBeGreaterThan(0)
+    for (const list of heroLists) {
+      const listed = (list.match(/'([^']+)'/g) ?? []).map((key) => key.slice(1, -1)).sort()
+      expect(listed.length).toBeGreaterThan(0)
+      expect(listed).toEqual(keys)
     }
   })
 

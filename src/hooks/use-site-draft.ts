@@ -74,8 +74,12 @@ export function useSiteDraft(initial: SiteSettings, section: keyof SiteSettings)
         saved = await save.mutateAsync(sectionUpdate(draft, section))
         return siteSectionMediaUrls(saved)
       })
-      published.current = siteSectionMediaUrls(saved)
-      setDraft((previous) => ({ ...previous, [saved.key]: saved.value }))
+      if (!saved) {
+        return
+      }
+      const savedSection = saved
+      published.current = siteSectionMediaUrls(savedSection)
+      setDraft((previous) => ({ ...previous, [savedSection.key]: savedSection.value }))
     } catch {
       // The admin write session reports the failure; the draft stays editable.
     } finally {
