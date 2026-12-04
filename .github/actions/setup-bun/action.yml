@@ -1,0 +1,22 @@
+name: Set up pinned Bun
+description: Install the exact Bun build pinned in package.json#packageManager.
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve pinned Bun version
+      id: version
+      shell: bash
+      run: |
+        version=$(node -p "require('./package.json').packageManager.replace(/^bun@/, '')")
+        echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+    - name: Cache pinned Bun
+      uses: actions/cache@v4
+      with:
+        path: ~/.bun-pinned
+        key: bun-pinned-${{ runner.os }}-${{ runner.arch }}-${{ steps.version.outputs.version }}
+
+    - name: Install pinned Bun
+      shell: bash
+      run: ./scripts/ci/install-bun.sh "${{ steps.version.outputs.version }}"

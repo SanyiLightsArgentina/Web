@@ -1,6 +1,7 @@
 {
-  "installCommand": "bun install --frozen-lockfile",
+  "installCommand": "bun ci",
   "buildCommand": "bun run build",
+  "bunVersion": "1.4.x",
   "outputDirectory": "dist",
   "framework": "vite",
   "rewrites": [
