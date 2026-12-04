@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, vi } from 'bun:test'
 import {
   channelFor,
+  createMemoryTrackingSession,
+  createSupabaseSiteMetrics,
   isAutomatedVisit,
   normalizeSearch,
   pageFor,
@@ -212,5 +214,155 @@ describe('periodDays', () => {
 
   it('reads today in Buenos Aires, not UTC', () => {
     expect(todayInBuenosAires(new Date('2026-12-05T01:30:00Z'))).toBe('2026-12-04')
+  })
+})
+
+const report: SiteMetrics = {
+  totals: {
+    product_views: 0,
+    price_item_views: 0,
+    searches: 0,
+    price_list_views: 0,
+    whatsapp_clicks: 0,
+    quote_adds: 0,
+    page_views: 0,
+    visits: 0,
+    visitors: 0,
+  },
+  daily: [],
+  pages: [],
+  channels: [],
+  top_categories: [],
+  top_products: [],
+  top_price_items: [],
+  top_searches: [],
+  empty_searches: [],
+  links: [],
+}
+
+function fakeClient(response: { data?: unknown; error?: unknown } = { data: null, error: null }) {
+  const rpc = vi.fn(async () => response)
+  const client: any = { rpc }
+  return { client, rpc }
+}
+
+describe('createSupabaseSiteMetrics', () => {
+  it('records an event with the session visitor, link and channel', async () => {
+    const { client, rpc } = fakeClient()
+    const store = createSupabaseSiteMetrics(
+      client,
+      createMemoryTrackingSession({ visitorId: 'visitor-1', priceLink: 'tok' }),
+    )
+
+    await store.track({ kind: 'page_view', page: 'home', channel: 'google' })
+
+    expect(rpc).toHaveBeenCalledWith('track_site_event', {
+      p_kind: 'page_view',
+      p_source: 'site',
+      p_product_id: null,
+      p_item_id: null,
+      p_query: null,
+      p_results: null,
+      p_session: 'visitor-1',
+      p_token: 'tok',
+      p_page: 'home',
+      p_channel: 'google',
+    })
+  })
+
+  it('drops events from opted-out and automated browsers', async () => {
+    const { client, rpc } = fakeClient()
+    const optedOut = createMemoryTrackingSession()
+    optedOut.setTrackingOptOut(true)
+
+    await createSupabaseSiteMetrics(client, optedOut).track({ kind: 'whatsapp_click' })
+    await createSupabaseSiteMetrics(client, createMemoryTrackingSession({ visitorId: null })).track(
+      { kind: 'whatsapp_click' },
+    )
+
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('normalizes searches and drops searches too short to be useful', async () => {
+    const { client, rpc } = fakeClient()
+    const store = createSupabaseSiteMetrics(client, createMemoryTrackingSession())
+
+    await store.track({ kind: 'search', query: '  Beam   380 ', results: 4 })
+    expect(rpc).toHaveBeenCalledWith(
+      'track_site_event',
+      expect.objectContaining({ p_kind: 'search', p_query: 'beam 380', p_results: 4 }),
+    )
+
+    rpc.mockClear()
+    await store.track({ kind: 'search', query: 'b', results: 0 })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('never rejects when recording fails', async () => {
+    const rpc = vi.fn(async () => {
+      throw new Error('offline')
+    })
+    const client: any = { rpc }
+    const store = createSupabaseSiteMetrics(client, createMemoryTrackingSession())
+
+    await expect(store.track({ kind: 'whatsapp_click' })).resolves.toBeUndefined()
+  })
+
+  it('routes link attribution and visit starts through the session', () => {
+    const { client } = fakeClient()
+    const session = createMemoryTrackingSession()
+    const store = createSupabaseSiteMetrics(client, session)
+
+    store.rememberPriceLink('tok')
+    expect(session.rememberedPriceLink()).toBe('tok')
+    expect(store.startsVisit()).toBe(true)
+    expect(store.startsVisit()).toBe(false)
+  })
+
+  it('loads the report for the requested window', async () => {
+    const { client, rpc } = fakeClient({ data: report, error: null })
+
+    expect(await createSupabaseSiteMetrics(client).load(7)).toBe(report)
+    expect(rpc).toHaveBeenCalledWith('site_metrics', { p_days: 7 })
+  })
+
+  it('rejects a failed or malformed report', async () => {
+    const failed = fakeClient({ data: null, error: { message: 'offline' } })
+    await expect(createSupabaseSiteMetrics(failed.client).load(7)).rejects.toThrow(
+      'No se pudieron cargar las métricas',
+    )
+    const malformed = fakeClient({ data: { daily: [] }, error: null })
+    await expect(createSupabaseSiteMetrics(malformed.client).load(7)).rejects.toThrow(
+      'No se pudieron cargar las métricas',
+    )
+  })
+
+  it('loads per-link numbers for the requested window', async () => {
+    const links = [
+      {
+        link_id: 'l1',
+        opens: 2,
+        visitors: 1,
+        item_views: 3,
+        product_views: 0,
+        whatsapp_clicks: 1,
+        last_seen: '2026-12-01T00:00:00Z',
+      },
+    ]
+    const { client, rpc } = fakeClient({ data: links, error: null })
+
+    expect(await createSupabaseSiteMetrics(client).loadLinks(30)).toEqual(links)
+    expect(rpc).toHaveBeenCalledWith('price_list_link_metrics', { p_days: 30 })
+  })
+
+  it('rejects failed or malformed per-link numbers', async () => {
+    const failed = fakeClient({ data: null, error: { message: 'offline' } })
+    await expect(createSupabaseSiteMetrics(failed.client).loadLinks(30)).rejects.toThrow(
+      'No se pudieron cargar las métricas',
+    )
+    const malformed = fakeClient({ data: [{}], error: null })
+    await expect(createSupabaseSiteMetrics(malformed.client).loadLinks(30)).rejects.toThrow(
+      'No se pudieron cargar las métricas',
+    )
   })
 })

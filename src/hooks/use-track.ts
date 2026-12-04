@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom'
 import { useBackend } from '@/hooks/use-backend'
 import { useQuoteList } from '@/hooks/use-quote-list'
 import { queryKeys } from '@/lib/queries'
-import { channelFor, normalizeSearch, pageFor, startsVisit } from '@/lib/site-metrics'
+import { channelFor, normalizeSearch, pageFor } from '@/lib/site-metrics'
 import type { EventSource, SiteEvent } from '@/lib/site-metrics'
 
 /** Records a site event without waiting for it; tracking never blocks or breaks a page. */
@@ -54,13 +54,14 @@ export function useQuoteToggle() {
 /** Records each page the visitor opens; the visit's first page also records where they came from. */
 export function useTrackPageViews(): void {
   const { pathname } = useLocation()
+  const metrics = useBackend().metrics
   const track = useTrack()
   useEffect(() => {
     const page = pageFor(pathname)
     if (!page) {
       return
     }
-    const channel = startsVisit()
+    const channel = metrics.startsVisit()
       ? channelFor({
           pathname,
           search: window.location.search,
@@ -70,7 +71,7 @@ export function useTrackPageViews(): void {
       : null
     track({ kind: 'page_view', page, channel })
     // Only a change of page counts, not a change of filters on the same page.
-  }, [pathname, track])
+  }, [pathname, track, metrics])
 }
 
 /** Admin metrics report for the given day window. */

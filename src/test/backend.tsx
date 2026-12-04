@@ -63,6 +63,8 @@ export function testBackend(parts: TestBackendParts): Backend {
       track: async () => {},
       load: unprovided('metrics.load'),
       loadLinks: unprovided('metrics.loadLinks'),
+      rememberPriceLink: () => {},
+      startsVisit: () => false,
       ...parts.metrics,
     },
     sellers: {

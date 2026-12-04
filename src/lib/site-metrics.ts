@@ -174,6 +174,24 @@ export interface SiteMetricsStore {
   load(days: number): Promise<SiteMetrics>
   /** Per-link numbers: every link for admins, only their own for sellers. */
   loadLinks(days: number): Promise<Array<LinkMetrics>>
+  /** Remembers which price-list link brought this visit, so later activity is credited to it. */
+  rememberPriceLink(token: string): void
+  /** True once per browser tab session: the first page of a visit, which carries its channel. */
+  startsVisit(): boolean
+}
+
+/**
+ * The browser state tracking depends on: who is visiting, whether they are counted, and
+ * which price-list link and page opened this tab. Injected so tracking is testable without
+ * browser globals.
+ */
+export interface TrackingSession {
+  /** The visitor id to send with events: '' when storage is unavailable, null when not counted. */
+  countedVisitorId(): string | null
+  setTrackingOptOut(optOut: boolean): void
+  rememberedPriceLink(): string | null
+  rememberPriceLink(token: string): void
+  startsVisit(): boolean
 }
 
 const VISITOR_KEY = 'sanyi_visitor'
@@ -202,7 +220,7 @@ export function visitorId(): string {
 }
 
 /** Admins browsing their own site should not count as visitors. */
-export function setTrackingOptOut(optOut: boolean): void {
+function setOptOut(optOut: boolean): void {
   safely(
     () => (optOut ? localStorage.setItem(OPT_OUT_KEY, '1') : localStorage.removeItem(OPT_OUT_KEY)),
     undefined,
@@ -251,29 +269,77 @@ function isCounted(): boolean {
   return !isTrackingOptedOut() && !isAutomatedBrowser()
 }
 
+/** The production TrackingSession: this browser's localStorage, sessionStorage and navigator. */
+export const browserTrackingSession: TrackingSession = {
+  countedVisitorId: () => (isCounted() ? visitorId() : null),
+  setTrackingOptOut: setOptOut,
+  rememberedPriceLink: () => safely(() => sessionStorage.getItem(PRICE_LINK_KEY), null),
+  rememberPriceLink: (token) =>
+    safely(() => sessionStorage.setItem(PRICE_LINK_KEY, token), undefined),
+  startsVisit: () =>
+    safely(() => {
+      if (sessionStorage.getItem(VISIT_KEY)) {
+        return false
+      }
+      sessionStorage.setItem(VISIT_KEY, '1')
+      return true
+    }, false),
+}
+
 /** The visitor id to send with a price-list open: '' when it has none, null when this browser is not counted. */
 export function countedVisitorId(): string | null {
-  return isCounted() ? visitorId() : null
+  return browserTrackingSession.countedVisitorId()
 }
 
 /** Remembers which price-list link brought this visit, so later activity is credited to it. */
 export function rememberPriceLink(token: string): void {
-  safely(() => sessionStorage.setItem(PRICE_LINK_KEY, token), undefined)
+  browserTrackingSession.rememberPriceLink(token)
 }
 
 export function rememberedPriceLink(): string | null {
-  return safely(() => sessionStorage.getItem(PRICE_LINK_KEY), null)
+  return browserTrackingSession.rememberedPriceLink()
 }
 
 /** True once per browser tab session: the first page of a visit, which carries its channel. */
 export function startsVisit(): boolean {
-  return safely(() => {
-    if (sessionStorage.getItem(VISIT_KEY)) {
-      return false
-    }
-    sessionStorage.setItem(VISIT_KEY, '1')
-    return true
-  }, false)
+  return browserTrackingSession.startsVisit()
+}
+
+export function setTrackingOptOut(optOut: boolean): void {
+  browserTrackingSession.setTrackingOptOut(optOut)
+}
+
+/**
+ * A TrackingSession with no browser globals, for tests. `visitorId: null` models an
+ * automated browser; opt-out can be toggled through setTrackingOptOut.
+ */
+export function createMemoryTrackingSession({
+  visitorId: id = 'test-visitor',
+  priceLink = null,
+  firstPage = true,
+}: {
+  visitorId?: string | null
+  priceLink?: string | null
+  firstPage?: boolean
+} = {}): TrackingSession {
+  let link = priceLink
+  let first = firstPage
+  let optedOut = false
+  return {
+    countedVisitorId: () => (optedOut ? null : id),
+    setTrackingOptOut: (next) => {
+      optedOut = next
+    },
+    rememberedPriceLink: () => link,
+    rememberPriceLink: (token) => {
+      link = token
+    },
+    startsVisit: () => {
+      const wasFirst = first
+      first = false
+      return wasFirst
+    },
+  }
 }
 
 export const MAX_QUERY_LENGTH = 80
@@ -373,10 +439,14 @@ function isLinkMetricsList(value: unknown): value is Array<LinkMetrics> {
   )
 }
 
-export function createSupabaseSiteMetrics(client: SupabaseClient): SiteMetricsStore {
+export function createSupabaseSiteMetrics(
+  client: SupabaseClient,
+  session: TrackingSession = browserTrackingSession,
+): SiteMetricsStore {
   return {
     async track(event) {
-      if (!isCounted()) {
+      const visitor = session.countedVisitorId()
+      if (visitor === null) {
         return
       }
       const query = event.kind === 'search' ? normalizeSearch(event.query) : null
@@ -392,8 +462,8 @@ export function createSupabaseSiteMetrics(client: SupabaseClient): SiteMetricsSt
           p_item_id: 'itemId' in event ? event.itemId : null,
           p_query: query,
           p_results: event.kind === 'search' ? event.results : null,
-          p_session: visitorId() || null,
-          p_token: rememberedPriceLink(),
+          p_session: visitor || null,
+          p_token: session.rememberedPriceLink(),
           p_page: event.kind === 'page_view' ? event.page : null,
           p_channel: event.kind === 'page_view' ? event.channel : null,
         })
@@ -419,6 +489,14 @@ export function createSupabaseSiteMetrics(client: SupabaseClient): SiteMetricsSt
         throw new Error('No se pudieron cargar las métricas')
       }
       return raw
+    },
+
+    rememberPriceLink(token) {
+      session.rememberPriceLink(token)
+    },
+
+    startsVisit() {
+      return session.startsVisit()
     },
   }
 }

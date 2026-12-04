@@ -50,9 +50,10 @@ function renderAt(
   loadByToken = vi.fn(async (value: string) => (value === 'ok' ? list : null)),
 ) {
   const track = vi.fn(async () => {})
+  const rememberPriceLink = vi.fn()
   const backend = testBackend({
     priceList: { loadByToken },
-    metrics: { track, load: vi.fn() },
+    metrics: { track, load: vi.fn(), rememberPriceLink },
     catalog: {
       loadProducts: async () => [
         { id: 9, model: 'SPL-380', description: '', category_id: 1, new: false },
@@ -76,7 +77,7 @@ function renderAt(
       </QueryClientProvider>
     </BackendProvider>,
   )
-  return { track, loadByToken }
+  return { track, rememberPriceLink, loadByToken }
 }
 
 it('refuses unknown or revoked links without showing prices', async () => {
@@ -89,7 +90,7 @@ it('refuses unknown or revoked links without showing prices', async () => {
 
 it('walks sectors in saved order, shows prices, and records item opens against the link', async () => {
   const user = userEvent.setup()
-  const { track } = renderAt('ok')
+  const { track, rememberPriceLink } = renderAt('ok')
   expect(await screen.findByText(/actualizado al 01\/12\/2026/)).toBeInTheDocument()
   const tiles = screen.getAllByRole('button', { name: /modelo/ })
   expect(tiles.map((tile) => within(tile).getByText(/Láser|Iluminación/).textContent)).toEqual([
@@ -112,7 +113,7 @@ it('walks sectors in saved order, shows prices, and records item opens against t
     '/producto/SPL-380',
   )
   expect(track).toHaveBeenCalledWith({ kind: 'price_item_view', itemId: 1, source: 'price_list' })
-  expect(sessionStorage.getItem('sanyi_price_link')).toBe('ok')
+  expect(rememberPriceLink).toHaveBeenCalledWith('ok')
 })
 
 it('searches across sectors and shows "Consultar" for items without price', async () => {
