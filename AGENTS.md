@@ -3,3 +3,17 @@
 - Seeing admin or price-list UI in a browser → `bun run dev:mock` ([README](README.md#probar-sin-tocar-producción)).
 - Changing `scripts/*.sql` → add a check to `scripts/sql-test/` and run `bun run test:sql`.
 - Production Supabase (SQL, Storage, keys) → [docs/supabase-ops.md](docs/supabase-ops.md); the `supabase` CLI is logged in.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as GitHub issues in `SanyiLightsArgentina/Web`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical triage labels keep their default names (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the repo root, ADRs in `docs/adr/`. See `docs/agents/domain.md`.
