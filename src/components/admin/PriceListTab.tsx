@@ -503,20 +503,20 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
                         </div>
                       </div>
                     </td>
-                    <td className="hidden px-3 py-2 text-muted-foreground md:table-cell">
+                    <td className="hidden px-3 py-2 text-muted-foreground [overflow-wrap:anywhere] md:table-cell">
                       {item.family}
                     </td>
-                    <td className="hidden px-3 py-2 text-muted-foreground lg:table-cell">
+                    <td className="hidden px-3 py-2 text-muted-foreground [overflow-wrap:anywhere] lg:table-cell">
                       {formatPack(item) || '—'}
                     </td>
                     <td className="py-2 pl-3 pr-4 text-right sm:pr-6">
                       <p
-                        className={`font-semibold tabular-nums ${item.price === null ? 'text-muted-foreground' : ''}`}
+                        className={`font-semibold tabular-nums [overflow-wrap:anywhere] ${item.price === null ? 'text-muted-foreground' : ''}`}
                       >
                         {formatPrice(item.price) ?? 'Consultar'}
                       </p>
                       {item.price !== null && item.price_per && (
-                        <p className="text-xs leading-tight text-muted-foreground">
+                        <p className="text-xs leading-tight text-muted-foreground [overflow-wrap:anywhere]">
                           {formatPricePer(item)}
                         </p>
                       )}
