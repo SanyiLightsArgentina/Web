@@ -150,8 +150,8 @@ export function PriceListTab() {
       )}
 
       <Card>
-        <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4 sm:px-6">
-          <div className="mr-auto flex items-baseline gap-3">
+        <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-3 sm:px-6">
+          <div className="flex items-baseline gap-3 sm:mr-auto">
             <span className="text-3xl font-bold tabular-nums">{items.length}</span>
             <span className="text-sm text-muted-foreground">
               equipos
@@ -166,10 +166,11 @@ export function PriceListTab() {
           <p className="hidden text-xs text-muted-foreground lg:block">
             Arrastrá la planilla o pegá las celdas (Ctrl+V)
           </p>
-          <div className="flex gap-2">
+          <div className="grid gap-2 sm:flex">
             <Button
               type="button"
               variant="outline"
+              className="w-full sm:w-auto"
               disabled={!items.length}
               onClick={() =>
                 download(
@@ -183,6 +184,7 @@ export function PriceListTab() {
             </Button>
             <Button
               type="button"
+              className="w-full sm:w-auto"
               disabled={admin.isSaving}
               onClick={() => fileInput.current?.click()}
             >
@@ -217,7 +219,7 @@ export function PriceListTab() {
         />
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
         <ItemsCard admin={admin} items={items} />
         <div className="xl:sticky xl:top-6">
           <PriceListLinks role="admin" />
@@ -382,7 +384,7 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
       <CardHeader className="space-y-3 pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle className="mr-auto text-lg">Equipos</CardTitle>
-          <label className="relative w-full sm:w-64">
+          <label className="relative order-3 w-full sm:order-none sm:w-64">
             <span className="sr-only">Buscar equipos</span>
             <Search
               className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -403,7 +405,7 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
             type="button"
             size="sm"
             variant="outline"
-            className="h-9"
+            className="order-2 h-9 shrink-0 sm:order-none"
             onClick={() => setEditing({ ...EMPTY, sector })}
           >
             <Plus className="mr-1.5 h-4 w-4" />
@@ -411,7 +413,11 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
           </Button>
         </div>
         {sectors.length > 1 && (
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sector">
+          <div
+            className="flex gap-1.5 overflow-x-auto pb-1 pr-6 [mask-image:linear-gradient(to_right,black,black_calc(100%-1.5rem),transparent)] [-webkit-mask-image:linear-gradient(to_right,black,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0 sm:pr-0 sm:[mask-image:none] sm:[-webkit-mask-image:none]"
+            role="group"
+            aria-label="Sector"
+          >
             {[['', items.length] as const, ...sectors].map(([name, count]) => (
               <button
                 key={name || 'all'}
@@ -447,13 +453,15 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
         )}
         {shown.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full table-fixed text-sm">
               <thead>
                 <tr className="border-y bg-muted/40 text-left text-xs font-medium text-muted-foreground">
-                  <th className="py-2 pl-6 pr-3 font-medium">Equipo</th>
-                  <th className="hidden px-3 py-2 font-medium md:table-cell">Familia</th>
-                  <th className="hidden px-3 py-2 font-medium lg:table-cell">Embalaje</th>
-                  <th className="py-2 pl-3 pr-6 text-right font-medium">Precio</th>
+                  <th className="py-2 pl-4 pr-3 font-medium sm:pl-6">Equipo</th>
+                  <th className="hidden px-3 py-2 font-medium md:table-cell md:w-24">Familia</th>
+                  <th className="hidden px-3 py-2 font-medium lg:table-cell lg:w-28">Embalaje</th>
+                  <th className="w-[7.5rem] py-2 pl-3 pr-4 text-right font-medium sm:pr-6 md:w-32">
+                    Precio
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -470,17 +478,17 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
                     className="cursor-pointer hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
                     aria-label={`Editar ${item.name}`}
                   >
-                    <td className="py-2 pl-6 pr-3">
-                      <div className="flex items-center gap-3">
+                    <td className="py-2 pl-4 pr-3 sm:pl-6">
+                      <div className="flex min-w-0 items-center gap-3">
                         {item.image ? (
                           <img
                             src={item.image}
                             alt=""
                             loading="lazy"
-                            className="h-10 w-10 shrink-0 rounded-md border bg-white object-contain"
+                            className="h-9 w-9 shrink-0 rounded-md border bg-white object-contain sm:h-10 sm:w-10"
                           />
                         ) : (
-                          <span className="h-10 w-10 shrink-0 rounded-md bg-muted" />
+                          <span className="h-9 w-9 shrink-0 rounded-md bg-muted sm:h-10 sm:w-10" />
                         )}
                         <div className="min-w-0">
                           <p className="truncate font-medium">
@@ -495,20 +503,22 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
                         </div>
                       </div>
                     </td>
-                    <td className="hidden px-3 py-2 text-muted-foreground md:table-cell">
+                    <td className="hidden px-3 py-2 text-muted-foreground [overflow-wrap:anywhere] md:table-cell">
                       {item.family}
                     </td>
-                    <td className="hidden px-3 py-2 text-muted-foreground lg:table-cell">
+                    <td className="hidden px-3 py-2 text-muted-foreground [overflow-wrap:anywhere] lg:table-cell">
                       {formatPack(item) || '—'}
                     </td>
-                    <td className="py-2 pl-3 pr-6 text-right">
+                    <td className="py-2 pl-3 pr-4 text-right sm:pr-6">
                       <p
-                        className={`font-semibold tabular-nums ${item.price === null ? 'text-muted-foreground' : ''}`}
+                        className={`font-semibold tabular-nums [overflow-wrap:anywhere] ${item.price === null ? 'text-muted-foreground' : ''}`}
                       >
                         {formatPrice(item.price) ?? 'Consultar'}
                       </p>
                       {item.price !== null && item.price_per && (
-                        <p className="text-xs text-muted-foreground">{formatPricePer(item)}</p>
+                        <p className="text-xs leading-tight text-muted-foreground [overflow-wrap:anywhere]">
+                          {formatPricePer(item)}
+                        </p>
                       )}
                     </td>
                   </tr>
@@ -640,10 +650,10 @@ function ItemEditor({
         }
       }}
     >
-      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0 max-sm:bottom-4 max-sm:inset-x-4 max-sm:top-auto max-sm:max-h-[82dvh] max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-2xl">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
-          <DialogHeader className="flex-row items-center gap-4 space-y-0 border-b px-6 py-5 text-left">
-            <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border bg-white">
+          <DialogHeader className="flex-row items-center gap-3 border-b px-4 py-4 text-left sm:gap-4 sm:px-6 sm:py-5">
+            <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border bg-white sm:h-16 sm:w-16">
               {draft.image ? (
                 <img src={draft.image} alt="" className="h-full w-full object-contain p-1.5" />
               ) : (
@@ -662,11 +672,12 @@ function ItemEditor({
             <button
               type="button"
               aria-pressed={draft.is_new}
+              aria-label="Marcar como nuevo"
               onClick={() => set({ is_new: !draft.is_new })}
-              className="mr-6 inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              className="mr-6 inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:px-3"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Nuevo
+              <span className="hidden sm:inline">Nuevo</span>
             </button>
           </DialogHeader>
 
@@ -721,8 +732,8 @@ function ItemEditor({
                   </select>
                 </EditorField>
               </div>
-              <div className="mt-3 grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] gap-3">
-                <EditorField label="Embalaje">
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem]">
+                <EditorField label="Embalaje" className="col-span-2 sm:col-span-1">
                   <Input
                     list="price-pack-types"
                     value={draft.pack_type}
@@ -858,7 +869,7 @@ function ItemEditor({
             </p>
           )}
 
-          <DialogFooter className="flex-row items-center gap-2 border-t bg-muted/40 px-6 py-4 sm:justify-between">
+          <DialogFooter className="flex-col gap-2 border-t bg-muted/40 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:space-x-0 sm:px-6">
             {existing !== undefined ? (
               confirmDelete ? (
                 <div className="flex items-center gap-2">
@@ -895,14 +906,22 @@ function ItemEditor({
                   Eliminar
                 </Button>
               )
-            ) : (
-              <span />
-            )}
-            <div className="ml-auto flex gap-2">
-              <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+            ) : null}
+            <div className="flex gap-2 sm:ml-auto">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1 sm:flex-none"
+                disabled={busy}
+                onClick={onClose}
+              >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={busy || price === undefined || areaInvalid}>
+              <Button
+                type="submit"
+                className="flex-1 sm:flex-none"
+                disabled={busy || price === undefined || areaInvalid}
+              >
                 {admin.isSaving ? 'Guardando…' : 'Guardar'}
               </Button>
             </div>

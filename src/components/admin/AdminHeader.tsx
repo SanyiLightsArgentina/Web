@@ -9,7 +9,7 @@ interface AdminHeaderProps {
 
 export function AdminHeader({ onLogout, section }: AdminHeaderProps) {
   return (
-    <header className="h-20 border-b border-border/70 bg-white/90 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+    <header className="hidden h-20 border-b border-border/70 bg-white/90 px-4 sm:px-6 lg:px-8 lg:flex items-center justify-between gap-3">
       <div className="flex items-center gap-2 text-sm min-w-0">
         <span className="hidden sm:inline text-muted-foreground">Administración</span>
         <ChevronRight className="hidden sm:block h-3.5 w-3.5 text-muted-foreground/60" />
