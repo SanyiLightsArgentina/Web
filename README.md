@@ -52,7 +52,7 @@ src/
 | Edición y guardado de secciones del sitio | [site-settings.ts](src/lib/site-settings.ts), [site-section-store.ts](src/lib/site-section-store.ts), [save-site-section.sql](scripts/save-site-section.sql) | [site-section-rules.test.ts](src/lib/site-section-rules.test.ts), [site-section-store.test.ts](src/lib/site-section-store.test.ts) |
 | Lista de precios privada (`/lista/:token`), enlaces por cliente o métricas del panel | [price-list.ts](src/lib/price-list.ts), [site-metrics.ts](src/lib/site-metrics.ts), [price-list-and-metrics.sql](scripts/price-list-and-metrics.sql) | [price-list.test.ts](src/lib/price-list.test.ts), [PriceList.test.tsx](src/pages/PriceList.test.tsx) |
 
-Los precios viven solo en Supabase: este repositorio es público, así que nunca se suben precios al código. La lista se carga desde el panel (Lista de precios → Subir lista CSV).
+Los precios viven solo en Supabase: este repositorio es público, así que nunca se suben precios al código. La lista se carga desde el panel (Lista de precios → Subir lista CSV). Las fotos de la lista están en Supabase Storage (`product-images/price-list/`) y se suben desde el modal de cada equipo.
 
 Los adaptadores de Supabase se conectan en [backend.ts](src/lib/backend.ts).
 

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { PRODUCT_IMAGE_BUCKET, resizeProductImage } from './product-images'
 
 /** One line of the price list. A null price is shown as "Consultar". */
 export interface PriceListItem {
@@ -257,6 +258,8 @@ export interface PriceListStore {
   createLink(label: string): Promise<PriceListLink>
   setLinkRevoked(id: string, revoked: boolean): Promise<void>
   deleteLink(id: string): Promise<void>
+  /** Stores an item photo in Supabase Storage and returns its public URL. */
+  uploadImage(file: File): Promise<string>
 }
 
 function fail(message: string): never {
@@ -329,6 +332,15 @@ export function createSupabasePriceListStore(client: SupabaseClient): PriceListS
     async deleteLink(id) {
       const { error } = await client.from('price_list_links').delete().eq('id', id)
       if (error) fail('No se pudo borrar el enlace')
+    },
+
+    async uploadImage(file) {
+      // Price-list photos live outside the catalog's managed folders, so catalog cleanup never removes them.
+      const image = await resizeProductImage(file, 'card')
+      const path = `price-list/${crypto.randomUUID()}.webp`
+      const { error } = await client.storage.from(PRODUCT_IMAGE_BUCKET).upload(path, image, { cacheControl: '31536000', contentType: 'image/webp', upsert: false })
+      if (error) fail('No se pudo subir la foto')
+      return client.storage.from(PRODUCT_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl
     },
   }
 }

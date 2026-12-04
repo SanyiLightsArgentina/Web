@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { WhatsAppIcon } from '@/components/ui/whatsapp-icon';
-import { ArrowRight, Copy, Download, ExternalLink, Package, Plus, Search, Sparkles, Trash2, Upload } from 'lucide-react';
+import { ArrowRight, Copy, Download, ExternalLink, ImagePlus, Package, Plus, Search, Sparkles, Trash2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -233,6 +233,7 @@ function ItemEditor({ item, items, onClose, admin }: { item: (PriceListDraft & {
   const [draft, setDraft] = useState(item ?? EMPTY);
   const [priceText, setPriceText] = useState(item?.price == null ? '' : String(item.price).replace('.', ','));
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
   const price = parsePrice(priceText);
   const set = (patch: Partial<PriceListDraft>) => setDraft(previous => ({ ...previous, ...patch }));
   const sectors = [...new Set(items.map(entry => entry.sector))];
@@ -248,6 +249,10 @@ function ItemEditor({ item, items, onClose, admin }: { item: (PriceListDraft & {
       else await admin.addItem(fields);
       onClose();
     } catch { /* reported */ }
+  };
+  const uploadPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    try { set({ image: await admin.uploadImage(file) }); } catch { /* reported */ }
   };
   const remove = async () => {
     if (existing == null) return;
@@ -302,7 +307,16 @@ function ItemEditor({ item, items, onClose, admin }: { item: (PriceListDraft & {
             <EditorField label="Embalaje"><Input value={draft.pack} maxLength={80} placeholder="Caja · 2 u." onChange={event => set({ pack: event.target.value })} className={field} /></EditorField>
             <EditorField label="Sector"><Input required list="price-sectors" value={draft.sector} maxLength={60} onChange={event => set({ sector: event.target.value })} className={field} /></EditorField>
             <EditorField label="Familia"><Input required list="price-families" value={draft.family} maxLength={60} onChange={event => set({ family: event.target.value })} className={field} /></EditorField>
-            <EditorField label="Imagen" className="sm:col-span-2"><Input value={draft.image} pattern="(https://|/).*" placeholder="https://… o /lista-precios/foto.webp" onChange={event => set({ image: event.target.value.trim() })} className={`${field} font-mono text-xs`} /></EditorField>
+            <div className="grid gap-1.5 text-xs font-medium text-muted-foreground sm:col-span-2">Foto
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" className="h-10" disabled={admin.isSaving} onClick={() => photoInput.current?.click()}>
+                  <ImagePlus className="mr-2 h-4 w-4" />{draft.image ? 'Cambiar foto' : 'Subir foto'}
+                </Button>
+                {draft.image && <Button type="button" variant="ghost" className="h-10 text-muted-foreground" onClick={() => set({ image: '' })}>Quitar</Button>}
+                <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-label="Elegir foto"
+                  onChange={event => { void uploadPhoto(event.target.files?.[0]); event.target.value = ''; }} />
+              </div>
+            </div>
           </section>
         </div>
 

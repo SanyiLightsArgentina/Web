@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { WhatsAppIcon } from '@/components/ui/whatsapp-icon';
+import HERO_IMAGE from '@/assets/price-list-hero.webp';
 import { ArrowLeft, ArrowRight, PlayCircle, Search } from 'lucide-react';
 import { Navigation } from '@/components/ui/navigation';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -16,7 +17,6 @@ import {
 import { rememberPriceLink } from '@/lib/site-metrics';
 import logo from '@/assets/logo.png';
 
-const HERO_IMAGE = '/lista-precios/escenario.webp';
 
 function whatsappHref(phone: string, text: string) {
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;

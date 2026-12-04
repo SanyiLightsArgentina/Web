@@ -39,6 +39,7 @@ export function usePriceListAdmin() {
     setLinkRevoked: (id: string, revoked: boolean) =>
       run('price-link', revoked ? 'Enlace desactivado' : 'Enlace reactivado', () => store.setLinkRevoked(id, revoked)),
     deleteLink: (id: string) => run('price-link', 'Enlace borrado', () => store.deleteLink(id)),
+    uploadImage: (file: File) => run('price-list', 'Foto subida', () => store.uploadImage(file)),
   }
 }
 
