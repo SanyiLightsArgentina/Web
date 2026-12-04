@@ -43,7 +43,10 @@ if (UPSTREAM.includes('127.0.0.1') || UPSTREAM.includes('localhost')) {
 // Price list -----------------------------------------------------------------
 
 let items = SAMPLE_ITEMS.map(
-  ([sector, family, name, model, unit, pack, price, is_new, photo], index) => ({
+  (
+    [sector, family, name, model, price_per, pack_type, pack_qty, pack_area, price, is_new, photo],
+    index,
+  ) => ({
     id: index + 1,
     sort: index + 1,
     sector,
@@ -51,8 +54,10 @@ let items = SAMPLE_ITEMS.map(
     name,
     model,
     price,
-    unit,
-    pack,
+    price_per,
+    pack_type,
+    pack_qty,
+    pack_area,
     is_new,
     image: `${ORIGIN}/storage/v1/object/public/product-images/price-list/${photo}`,
   }),
