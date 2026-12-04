@@ -5,6 +5,7 @@ import HERO_IMAGE from '@/assets/price-list-hero.webp'
 import { ArrowLeft, ArrowRight, PlayCircle, Search } from 'lucide-react'
 import { Navigation } from '@/components/ui/navigation'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { useBackend } from '@/hooks/use-backend'
 import { usePriceListByToken } from '@/hooks/use-price-list'
 import { useSiteSettings } from '@/hooks/use-site-settings'
 import { useCatalog } from '@/hooks/use-catalog'
@@ -24,11 +25,11 @@ import {
 } from '@/lib/price-list'
 import type { PriceListItem, PriceListSector } from '@/lib/price-list'
 import { PRICE_LIST_INQUIRY_MESSAGE, priceListItemMessage, whatsappUrl } from '@/lib/contact'
-import { rememberPriceLink } from '@/lib/site-metrics'
 import logo from '@/assets/logo.png'
 
 export default function PriceListRoute() {
   const { token = '' } = useParams<{ token: string }>()
+  const metrics = useBackend().metrics
   useSEO({
     title: 'Lista de precios',
     description: 'Lista de precios para clientes de Sanyi Lights Argentina.',
@@ -38,9 +39,9 @@ export default function PriceListRoute() {
   const isValidating = list.isPending || list.fetchStatus !== 'idle'
   useEffect(() => {
     if (list.data && !isValidating && !list.isError) {
-      rememberPriceLink(token)
+      metrics.rememberPriceLink(token)
     }
-  }, [list.data, isValidating, list.isError, token])
+  }, [list.data, isValidating, list.isError, token, metrics])
 
   if (isValidating) {
     return (
