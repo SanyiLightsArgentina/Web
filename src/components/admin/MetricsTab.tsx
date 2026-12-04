@@ -16,22 +16,68 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ClientLinkCard } from '@/components/admin/ClientLinkCard'
 import { usePriceListLinks } from '@/hooks/use-price-list'
 import { useSiteMetrics } from '@/hooks/use-track'
-import { summarizeMetrics } from '@/lib/site-metrics'
-import type { Channel, SiteMetrics, SitePage } from '@/lib/site-metrics'
+import { periodDays, summarizeMetrics, todayInBuenosAires } from '@/lib/site-metrics'
+import type { Channel, MetricsDay, SiteMetrics, SitePage } from '@/lib/site-metrics'
 
 const RANGES = [7, 30, 90] as const
+const LONGEST_RANGE = 90
 const number = new Intl.NumberFormat('es-AR')
 
-function formatDay(day: string, style: 'short' | 'long' = 'short') {
-  const date = new Date(`${day}T12:00:00`)
-  return style === 'short'
-    ? date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })
-    : date.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
+const DAY_FORMATS = {
+  short: { day: 'numeric', month: 'short' },
+  date: { day: 'numeric', month: 'long' },
+  long: { weekday: 'long', day: 'numeric', month: 'long' },
+} as const
+
+function formatDay(day: string, style: keyof typeof DAY_FORMATS = 'short') {
+  return new Date(`${day}T12:00:00`).toLocaleDateString('es-AR', DAY_FORMATS[style])
+}
+
+function addDays(day: string, count: number) {
+  const date = new Date(`${day}T12:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + count)
+  return date.toISOString().slice(0, 10)
+}
+
+function listRanges(ranges: ReadonlyArray<number>) {
+  const names = ranges.map((range) => `${range}`)
+  return `${names.slice(0, -1).join(', ')} y ${names.at(-1)} días`
+}
+
+/** Why the periods look alike while there are fewer days of data than the longest period. */
+function ShortHistory({ since, historyDays }: { since: string; historyDays: number }) {
+  const alike = RANGES.filter((range) => range >= historyDays)
+  return (
+    <p className="rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
+      Hay{' '}
+      <b className="font-semibold text-foreground">
+        {historyDays} {historyDays === 1 ? 'día' : 'días'} de datos
+      </b>
+      {alike.length > 1 ? (
+        <>
+          , por eso {listRanges(alike)} muestran los mismos números. Desde el{' '}
+          <b className="font-semibold text-foreground">
+            {formatDay(addDays(since, alike[0]), 'date')}
+          </b>
+          , “{alike[0]} días” empieza a dejar afuera los primeros días medidos.
+        </>
+      ) : (
+        <>. Los días anteriores al {formatDay(since, 'date')} aparecen en gris: no medíamos.</>
+      )}
+    </p>
+  )
 }
 
 export function MetricsTab() {
   const [days, setDays] = useState<number>(30)
   const metrics = useSiteMetrics(days)
+  const period = metrics.data ? periodDays(metrics.data, days, todayInBuenosAires()) : null
+  // Explained until there is enough history to fill the longest period.
+  const history =
+    period?.since && period.historyDays !== null && period.historyDays < LONGEST_RANGE
+      ? { since: period.since, historyDays: period.historyDays }
+      : null
+  const since = history?.since ?? null
   const links = usePriceListLinks()
   const labels = new Map(
     (links.data ?? []).map((link) => [
@@ -44,7 +90,21 @@ export function MetricsTab() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          {metrics.isFetching ? 'Actualizando…' : `Últimos ${days} días`}
+          {metrics.isFetching ? (
+            'Actualizando…'
+          ) : (
+            <>
+              Últimos {days} días
+              {since && (
+                <>
+                  {' · '}
+                  <b className="font-semibold text-foreground">
+                    medimos desde el {formatDay(since, 'date')}
+                  </b>
+                </>
+              )}
+            </>
+          )}
         </p>
         <div
           className="inline-flex rounded-lg border bg-background p-1 shadow-sm"
@@ -64,6 +124,7 @@ export function MetricsTab() {
           ))}
         </div>
       </div>
+      {history && <ShortHistory since={history.since} historyDays={history.historyDays} />}
       {metrics.isLoading && (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-hidden="true">
           {Array.from({ length: 4 }, (_, index) => (
@@ -81,8 +142,12 @@ export function MetricsTab() {
           </CardContent>
         </Card>
       )}
-      {metrics.data && (
-        <Board data={metrics.data} linkLabel={(id) => labels.get(id) ?? 'Link eliminado'} />
+      {metrics.data && period && (
+        <Board
+          data={metrics.data}
+          daily={period.rows}
+          linkLabel={(id) => labels.get(id) ?? 'Link eliminado'}
+        />
       )}
     </div>
   )
@@ -125,8 +190,16 @@ function percent(part: number, whole: number) {
   return whole ? `${Math.round((part / whole) * 100)}%` : '0%'
 }
 
-function Board({ data, linkLabel }: { data: SiteMetrics; linkLabel: (id: string) => string }) {
-  const { totals, daily } = data
+function Board({
+  data,
+  daily,
+  linkLabel,
+}: {
+  data: SiteMetrics
+  daily: Array<MetricsDay>
+  linkLabel: (id: string) => string
+}) {
+  const { totals } = data
   const { toSite, visits, searched } = summarizeMetrics(data)
 
   return (
@@ -136,13 +209,13 @@ function Board({ data, linkLabel }: { data: SiteMetrics; linkLabel: (id: string)
           icon={<Users className="h-4 w-4" />}
           label="Visitantes"
           value={totals.visitors}
-          series={daily.map((day) => day.visitors)}
+          series={{ rows: daily, field: 'visitors' }}
         />
         <Kpi
           icon={<MousePointerClick className="h-4 w-4" />}
           label="Páginas vistas"
           value={totals.page_views}
-          series={daily.map((day) => day.views)}
+          series={{ rows: daily, field: 'views' }}
         />
         <Kpi
           icon={<Eye className="h-4 w-4" />}
@@ -308,27 +381,52 @@ function ChannelsCard({ rows, total }: { rows: SiteMetrics['channels']; total: n
 
 // KPI with sparkline -----------------------------------------------------------
 
-function Sparkline({ values }: { values: Array<number> }) {
-  const gradient = useId()
-  if (values.length < 2) {
+type Field = 'views' | 'visitors'
+
+/** Diagonal stripes for the days before tracking began. */
+function NoDataPattern({ id }: { id: string }) {
+  return (
+    <pattern
+      id={id}
+      width="6"
+      height="6"
+      patternUnits="userSpaceOnUse"
+      patternTransform="rotate(45)"
+    >
+      <rect width="6" height="6" fill="hsl(var(--muted))" />
+      <line x1="0" y1="0" x2="0" y2="6" stroke="hsl(var(--border))" strokeWidth="3" />
+    </pattern>
+  )
+}
+
+function Sparkline({ rows, field }: { rows: Array<MetricsDay>; field: Field }) {
+  const id = useId()
+  if (rows.length < 2) {
     return null
   }
-  const max = Math.max(1, ...values)
-  const points = values.map(
-    (value, index) => [(index / (values.length - 1)) * 100, 30 - (value / max) * 26 - 2] as const,
+  const first = Math.max(
+    0,
+    rows.findIndex((row) => row.measured),
   )
+  const max = Math.max(1, ...rows.map((row) => row[field]))
+  const x = (index: number) => (index / (rows.length - 1)) * 100
+  const points = rows
+    .slice(first)
+    .map((row, index) => [x(first + index), 30 - (row[field] / max) * 26 - 2] as const)
   const line = points
-    .map(([x, y], index) => `${index ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`)
+    .map(([px, py], index) => `${index ? 'L' : 'M'}${px.toFixed(2)},${py.toFixed(2)}`)
     .join(' ')
   return (
     <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="h-10 w-full" aria-hidden="true">
       <defs>
-        <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+        <linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1">
           <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.25" />
           <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0" />
         </linearGradient>
+        <NoDataPattern id={`${id}-none`} />
       </defs>
-      <path d={`${line} L100,30 L0,30 Z`} fill={`url(#${gradient})`} />
+      {first > 0 && <rect x="0" y="0" width={x(first)} height="30" fill={`url(#${id}-none)`} />}
+      <path d={`${line} L100,30 L${x(first)},30 Z`} fill={`url(#${id}-fill)`} />
       <path
         d={line}
         fill="none"
@@ -351,7 +449,7 @@ function Kpi({
   icon: ReactNode
   label: string
   value: number
-  series?: Array<number>
+  series?: { rows: Array<MetricsDay>; field: Field }
   footer?: ReactNode
 }) {
   return (
@@ -372,7 +470,7 @@ function Kpi({
         <div className="mt-auto pt-2">
           {series ? (
             <div className="-mx-5">
-              <Sparkline values={series} />
+              <Sparkline rows={series.rows} field={series.field} />
             </div>
           ) : (
             <p className="pb-5 text-xs text-muted-foreground">{footer}</p>
@@ -385,8 +483,8 @@ function Kpi({
 
 // Activity chart ---------------------------------------------------------------
 
-function ActivityChart({ daily }: { daily: SiteMetrics['daily'] }) {
-  const [metric, setMetric] = useState<'views' | 'visitors'>('views')
+function ActivityChart({ daily }: { daily: Array<MetricsDay> }) {
+  const [metric, setMetric] = useState<Field>('views')
   const [hover, setHover] = useState<number | null>(null)
   const gradient = useId()
   const values = daily.map((day) => day[metric])
@@ -396,9 +494,18 @@ function ActivityChart({ daily }: { daily: SiteMetrics['daily'] }) {
   const H = 220
   const x = (index: number) => (daily.length < 2 ? W / 2 : (index / (daily.length - 1)) * W)
   const y = (value: number) => H - (value / top) * H
+  // The line starts the day tracking began: before it there is no data, not zero visits.
+  const first = Math.max(
+    0,
+    daily.findIndex((day) => day.measured),
+  )
   const line = values
-    .map((value, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(value).toFixed(1)}`)
+    .slice(first)
+    .map(
+      (value, index) => `${index ? 'L' : 'M'}${x(first + index).toFixed(1)},${y(value).toFixed(1)}`,
+    )
     .join(' ')
+  const measured = daily.slice(first)
   const active = hover === null ? null : daily[hover]
   const total = values.reduce((sum, value) => sum + value, 0)
   const label = metric === 'views' ? 'páginas vistas' : 'visitantes'
@@ -485,7 +592,11 @@ function ActivityChart({ daily }: { daily: SiteMetrics['daily'] }) {
                       <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.22" />
                       <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0" />
                     </linearGradient>
+                    <NoDataPattern id={`${gradient}-none`} />
                   </defs>
+                  {first > 0 && (
+                    <rect x="0" y="0" width={x(first)} height={H} fill={`url(#${gradient}-none)`} />
+                  )}
                   {[0.25, 0.5, 0.75].map((fraction) => (
                     <line
                       key={fraction}
@@ -506,7 +617,19 @@ function ActivityChart({ daily }: { daily: SiteMetrics['daily'] }) {
                     stroke="hsl(var(--border))"
                     vectorEffect="non-scaling-stroke"
                   />
-                  <path d={`${line} L${W},${H} L0,${H} Z`} fill={`url(#${gradient})`} />
+                  <path d={`${line} L${W},${H} L${x(first)},${H} Z`} fill={`url(#${gradient})`} />
+                  {first > 0 && (
+                    <line
+                      x1={x(first)}
+                      x2={x(first)}
+                      y1="0"
+                      y2={H}
+                      stroke="hsl(var(--foreground))"
+                      strokeOpacity="0.35"
+                      strokeDasharray="3 3"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  )}
                   <path
                     d={line}
                     fill="none"
@@ -528,15 +651,35 @@ function ActivityChart({ daily }: { daily: SiteMetrics['daily'] }) {
                     />
                   )}
                 </svg>
+                {/* Labelled only when the grey zone has room; the tooltip covers narrow ones. */}
+                {x(first) / W >= 0.3 && (
+                  <span
+                    className="pointer-events-none absolute top-2 hidden -translate-x-1/2 whitespace-nowrap rounded-full border bg-card px-2 py-0.5 text-[11px] text-muted-foreground sm:block"
+                    style={{ left: `${(x(first) / W) * 50}%` }}
+                  >
+                    Sin datos · medimos desde el {formatDay(daily[first].day)}
+                  </span>
+                )}
+                {measured.length === 1 && (
+                  <span
+                    className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary"
+                    style={{
+                      left: `${(x(first) / W) * 100}%`,
+                      top: `${(y(values[first]) / H) * 100}%`,
+                    }}
+                  />
+                )}
                 {active && hover !== null && (
                   <>
-                    <span
-                      className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary shadow"
-                      style={{
-                        left: `${(x(hover) / W) * 100}%`,
-                        top: `${(y(values[hover]) / H) * 100}%`,
-                      }}
-                    />
+                    {active.measured && (
+                      <span
+                        className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary shadow"
+                        style={{
+                          left: `${(x(hover) / W) * 100}%`,
+                          top: `${(y(values[hover]) / H) * 100}%`,
+                        }}
+                      />
+                    )}
                     <div
                       className="pointer-events-none absolute top-0 z-10 rounded-lg border bg-popover px-3 py-2 text-xs shadow-md"
                       style={{
@@ -547,18 +690,24 @@ function ActivityChart({ daily }: { daily: SiteMetrics['daily'] }) {
                       <p className="font-medium first-letter:uppercase">
                         {formatDay(active.day, 'long')}
                       </p>
-                      <p className="mt-1 text-muted-foreground">
-                        <b className="text-foreground tabular-nums">
-                          {number.format(active.views)}
-                        </b>{' '}
-                        páginas vistas
-                      </p>
-                      <p className="text-muted-foreground">
-                        <b className="text-foreground tabular-nums">
-                          {number.format(active.visitors)}
-                        </b>{' '}
-                        visitantes
-                      </p>
+                      {active.measured ? (
+                        <>
+                          <p className="mt-1 text-muted-foreground">
+                            <b className="text-foreground tabular-nums">
+                              {number.format(active.views)}
+                            </b>{' '}
+                            páginas vistas
+                          </p>
+                          <p className="text-muted-foreground">
+                            <b className="text-foreground tabular-nums">
+                              {number.format(active.visitors)}
+                            </b>{' '}
+                            visitantes
+                          </p>
+                        </>
+                      ) : (
+                        <p className="mt-1 text-muted-foreground">Sin datos: todavía no medíamos</p>
+                      )}
                     </div>
                   </>
                 )}
@@ -583,7 +732,7 @@ function ActivityChart({ daily }: { daily: SiteMetrics['daily'] }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {daily.map((day) => (
+                  {measured.map((day) => (
                     <tr key={day.day}>
                       <td>{formatDay(day.day)}</td>
                       <td className="text-right tabular-nums">{day.views}</td>

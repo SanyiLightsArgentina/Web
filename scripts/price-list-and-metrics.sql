@@ -435,6 +435,10 @@ begin
         from public.site_events where created_at >= v_since group by 1
       ) d
     ), '[]'::jsonb),
+    -- The first day anything was recorded, whatever the period: the panel greys out the days before it.
+    'tracking_since', (
+      select (min(created_at) at time zone 'America/Argentina/Buenos_Aires')::date from public.site_events
+    ),
     'top_products', coalesce((
       select jsonb_agg(jsonb_build_object('label', p.model, 'views', e.views, 'quote_adds', e.adds) order by e.views desc, e.adds desc)
       from (
