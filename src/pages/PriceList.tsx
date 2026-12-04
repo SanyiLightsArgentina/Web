@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, MessageCircle, PlayCircle, Search } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/whatsapp-icon';
+import { ArrowLeft, ArrowRight, PlayCircle, Search } from 'lucide-react';
 import { Navigation } from '@/components/ui/navigation';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { usePriceListByToken } from '@/hooks/use-price-list';
@@ -122,7 +123,7 @@ function PriceListView({ items, sectorOrder, updatedOn }: { items: PriceListItem
         <div className="mt-5 flex flex-wrap gap-2">
           <a href={whatsappHref(phone, 'Hola Sanyi Lights, quiero hacer una consulta.')} target="_blank" rel="noopener noreferrer" onClick={contact}
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 font-bold text-white hover:bg-primary-dark">
-            <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" />{settings.contact.phoneLabel || 'WhatsApp'}
+            <WhatsAppIcon className="h-[18px] w-[18px]" />{settings.contact.phoneLabel || 'WhatsApp'}
           </a>
           <Link to="/productos" className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-white/70 px-4 font-semibold text-white hover:bg-white/10">
             Fichas técnicas y videos<ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -238,7 +239,7 @@ function ItemDialog({ item, onClose, phone, siteModel, onContact }: { item: Pric
           <div className="mt-1.5 flex flex-wrap gap-2">
             <a href={whatsappHref(phone, `Hola Sanyi Lights, quiero consultar por el ${item.name} (modelo ${item.model}).`)} target="_blank" rel="noopener noreferrer" onClick={onContact}
               className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 font-bold text-white hover:bg-primary-dark">
-              <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" />Consultar por WhatsApp
+              <WhatsAppIcon className="h-[18px] w-[18px]" />Consultar por WhatsApp
             </a>
             {siteModel && <Link to={`/producto/${encodeURIComponent(siteModel)}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-foreground px-4 font-semibold hover:bg-muted">
               <PlayCircle className="h-4 w-4" aria-hidden="true" />Ver ficha y videos
