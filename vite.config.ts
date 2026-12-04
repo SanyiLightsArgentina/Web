@@ -1,40 +1,28 @@
 import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react-swc'
+import react from '@vitejs/plugin-react'
 import path from 'node:path'
 
-// https://vitejs.dev/config/
+// https://vite.dev/config/
 export default defineConfig({
   base: '/',
   server: {
     host: '::',
     port: 8080,
   },
+  // Final plugin order (later migration PRs slot in here):
+  // TanStack Router (autoCodeSplitting) → StyleX → react() → Babel with
+  // reactCompilerPreset() → redact() from @tanstack/redact/vite.
   plugins: [react()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   build: {
+    // The byte report (scripts/perf/bytes.mjs) and budgets read this manifest.
     manifest: true,
-    rollupOptions: {
-      output: {
-        manualChunks: (id) => {
-          if (id.includes('node_modules')) {
-            if (id.includes('react-router')) {
-              return 'router'
-            }
-            if (id.includes('@tanstack/react-query')) {
-              return 'query'
-            }
-            if (id.includes('@supabase')) {
-              return 'supabase'
-            }
-            return 'vendor'
-          }
-        },
-      },
-    },
+    // Keep Vite 5's browser target so Safari < 16.4 does not hit a parse error.
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
     chunkSizeWarningLimit: 600,
   },
 })
