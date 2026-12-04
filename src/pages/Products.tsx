@@ -12,6 +12,7 @@ import { applyCatalogQuery, paginate, parseCatalogQuery, updateCatalogQuery, typ
 import { presentProduct } from "@/lib/product-presentation";
 import { useCatalog } from "@/hooks/use-catalog";
 import { useSEO } from "@/hooks/useSEO";
+import { useTrackSearch } from "@/hooks/use-track";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 
 const Products = () => {
@@ -32,6 +33,7 @@ const Products = () => {
   const { products, categories, isLoaded, error, refetch } = useCatalog();
   const filteredProducts = applyCatalogQuery(products, criteria, categories);
   const page = paginate(filteredProducts, requestedPage);
+  useTrackSearch(isLoaded ? searchQuery : '', filteredProducts.length);
   useCatalogPosition(location.pathname + location.search, isLoaded);
 
   const goToPage = (next: number) => {

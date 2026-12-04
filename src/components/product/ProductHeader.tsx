@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowLeft } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import type { CatalogProduct } from "@/lib/catalog";
-import { useQuoteList } from "@/hooks/use-quote-list";
+import { useQuoteToggle } from "@/hooks/use-track";
 import { openWhatsAppForModel } from "@/lib/contact";
 import { catalogReturnHref } from '@/lib/catalog-location';
 
@@ -13,7 +13,7 @@ interface ProductHeaderProps {
 
 export const ProductHeader = ({ product }: ProductHeaderProps) => {
   const location = useLocation();
-  const { has, toggle } = useQuoteList();
+  const { has, toggle } = useQuoteToggle();
 
   return (
     <>
@@ -48,7 +48,7 @@ export const ProductHeader = ({ product }: ProductHeaderProps) => {
         <Button
           size="lg"
           variant={has(product.model) ? "secondary" : "default"}
-          onClick={() => toggle(product.model)}
+          onClick={() => toggle(product)}
         >
           {has(product.model) ? "Quitar de lista" : "Agregar a lista"}
         </Button>

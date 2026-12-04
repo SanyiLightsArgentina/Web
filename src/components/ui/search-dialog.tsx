@@ -13,6 +13,7 @@ import { applyCatalogQuery, newProducts } from "@/lib/catalog-query";
 import { presentProduct } from "@/lib/product-presentation";
 import { ProductCard } from "@/components/ui/product-card";
 import { useCatalog } from "@/hooks/use-catalog";
+import { useTrackSearch } from "@/hooks/use-track";
 
 export const SearchDialog = () => {
   const [open, setOpen] = useState(false);
@@ -21,6 +22,7 @@ export const SearchDialog = () => {
   const featuredProducts = newProducts(products, 8);
   const hasQuery = searchQuery.trim() !== "";
   const searchResults = hasQuery ? applyCatalogQuery(products, { text: searchQuery }) : [];
+  useTrackSearch(searchQuery, searchResults.length);
 
   const handleOpenChange = (newOpen: boolean) => {
     setOpen(newOpen);

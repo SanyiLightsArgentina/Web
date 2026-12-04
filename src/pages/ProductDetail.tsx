@@ -8,6 +8,7 @@ import { relatedProducts as selectRelatedProducts } from "@/lib/catalog-query";
 import { findProductByModel } from "@/lib/catalog";
 import { useCatalog } from "@/hooks/use-catalog";
 import { useSEO } from "@/hooks/useSEO";
+import { useTrack } from "@/hooks/use-track";
 import { primaryProductImage } from "@/lib/product-images";
 import {
   ProductHeader,
@@ -47,6 +48,12 @@ const ProductDetail = () => {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [model]);
+
+  const track = useTrack();
+  const productId = product?.id;
+  useEffect(() => {
+    if (productId != null) track({ kind: 'product_view', productId });
+  }, [productId, track]);
 
   if (error) {
     return (

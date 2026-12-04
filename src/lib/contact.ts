@@ -3,8 +3,10 @@ import { queryClient } from './query-client';
 import { queryKeys, SITE_SETTINGS_STALE_TIME_MS } from './query-keys';
 import { supabase } from './supabase';
 import { createSupabaseCatalogStore } from './catalog-store';
+import { getSupabaseBackend } from './backend';
 
 async function contact(message: string) {
+  void getSupabaseBackend().metrics.track({ kind: 'whatsapp_click' });
   const popup = window.open('about:blank', '_blank');
   if (popup) popup.opener = null;
   try {
