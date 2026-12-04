@@ -14,7 +14,7 @@ Catálogo de equipos de iluminación profesional y su contenido público.
 
 **Price list**: Lista privada de precios y embalajes por sector y familia, accesible solo mediante un enlace activo por cliente.
 
-**Price-list link**: Enlace con token único por cliente que habilita la lectura de la Price list, permite medir su actividad y puede revocarse individualmente. Vence a los 7 días por defecto (7, 15 o 30 al crearlo); solo un admin puede crear uno que no vence.
+**Price-list link**: Enlace con token único por cliente que habilita la lectura de la Price list, permite medir su actividad y puede revocarse individualmente. Vence a los 7 días por defecto (7, 15 o 30 al crearlo); solo un admin puede crear uno que no vence. Publicar una lista nueva da de baja todos los links activos: cada vendedor manda uno nuevo con los precios actuales.
 
 **Seller**: Cuenta del panel con rol `seller`. Crea Price-list links para sus clientes, los desactiva y ve las métricas de esos links; no ve ni edita nada más.
 

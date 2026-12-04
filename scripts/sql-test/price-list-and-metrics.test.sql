@@ -26,7 +26,7 @@ insert into public.price_list_items (sort, sector, family, name, model, price) v
   (1, 'Iluminación', 'Beam', 'Beam 260', '', 100),
   (2, 'Iluminación', 'Beam', 'Beam 260', 'B2', 200);
 insert into public.price_list_links (label) values ('Cliente activo'), ('Cliente apagado');
-update public.price_list_links set revoked_at = now() where label = 'Cliente apagado';
+update public.price_list_links set revoked_at = now() - interval '1 day' where label = 'Cliente apagado';
 insert into public.price_list_links (label, expires_at) values ('Cliente vencido', now() - interval '1 hour');
 select token as active from public.price_list_links where label = 'Cliente activo' \gset
 select token as revoked from public.price_list_links where label = 'Cliente apagado' \gset
@@ -92,6 +92,11 @@ select public.test_check((select count(*) from public.site_events) = :before, 'a
 -- A new upload renumbers every item; views keep their labels.
 select public.replace_price_list('[{"sector":"Iluminación","family":"Beam","name":"Beam 260","model":"","price":120,"price_per":"pack","pack_type":"Flight case","pack_qty":2,"pack_area":1.5}]'::jsonb, current_date, array['Iluminación']);
 select public.test_check((select row(price_per, pack_type, pack_qty, pack_area)::text from public.price_list_items) = '(pack,"Flight case",2,1.50)', 'an upload stores price_per and the pack fields');
+-- An upload takes every active link down, so no client keeps old prices; expired and revoked links keep their state.
+select public.test_check(public.get_price_list(:'active', 'admin') is null, 'an upload revokes every active link');
+select public.test_check((select revoked_at is null from public.price_list_links where token = :'expired'), 'an upload leaves expired links as they were');
+select public.test_check((select revoked_at < now() - interval '1 second' from public.price_list_links where token = :'revoked'), 'an upload keeps the old revoked date');
+update public.price_list_links set revoked_at = null where token = :'active';
 select public.test_check(public.get_price_list(:'active', 'admin') -> 'items' -> 0 @> '{"price_per":"pack","pack_type":"Flight case","pack_qty":2,"pack_area":1.50}', 'the public read returns price_per and the pack fields');
 
 do $$

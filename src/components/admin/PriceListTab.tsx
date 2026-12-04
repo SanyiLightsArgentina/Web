@@ -35,6 +35,7 @@ import {
   formatPrice,
   formatPricePer,
   formatUpdatedOn,
+  linkStatus,
   parsePrice,
   parsePriceListCsv,
   priceListToCsv,
@@ -215,6 +216,9 @@ export function PriceListTab() {
       {pending && (
         <UploadPreview
           pending={pending}
+          activeLinks={
+            (admin.links.data ?? []).filter((link) => linkStatus(link) === 'active').length
+          }
           onPublish={publish}
           onCancel={() => setPending(null)}
           busy={admin.isSaving || isPublishing}
@@ -235,11 +239,13 @@ export function PriceListTab() {
 
 function UploadPreview({
   pending,
+  activeLinks,
   onPublish,
   onCancel,
   busy,
 }: {
   pending: Pending
+  activeLinks: number
   onPublish: () => void
   onCancel: () => void
   busy: boolean
@@ -278,6 +284,13 @@ function UploadPreview({
             <Stat value={diff.added} label="nuevos" />
             <Stat value={diff.removed} label="se quitan" />
           </div>
+          {activeLinks > 0 && (
+            <p className="text-sm leading-snug text-muted-foreground">
+              Al publicar se dan de baja{' '}
+              {activeLinks === 1 ? 'el link activo' : `los ${activeLinks} links activos`}. Los
+              vendedores tienen que mandar links nuevos.
+            </p>
+          )}
           <div className="mt-auto flex gap-2">
             <Button type="button" className="flex-1" disabled={busy} onClick={onPublish}>
               {busy ? 'Publicando...' : 'Publicar lista'}

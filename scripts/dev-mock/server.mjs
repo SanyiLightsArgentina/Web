@@ -366,6 +366,11 @@ async function handle(req, res, url) {
     if (Array.isArray(body.p_sectors)) {
       settings.sectors = body.p_sectors
     }
+    // Like the real function: a new list takes every active link down.
+    const now = new Date().toISOString()
+    for (const link of links.filter(isActive)) {
+      link.revoked_at = now
+    }
     return send(res, 200, items.length)
   }
   if (path === '/rest/v1/rpc/track_site_event' && method === 'POST') {
@@ -412,6 +417,10 @@ async function handle(req, res, url) {
 
   if (path === '/rest/v1/price_list_items') {
     if (method === 'GET') {
+      // Publishing asks for an exact count before it retires old photos (loadItemImages).
+      if (/count=exact/.test(String(req.headers.prefer ?? ''))) {
+        res.setHeader('Content-Range', `0-${Math.max(items.length - 1, 0)}/${items.length}`)
+      }
       return send(res, 200, sorted().map(toRow))
     }
     if (method === 'POST') {

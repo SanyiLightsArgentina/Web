@@ -93,7 +93,8 @@ create policy "Admin price settings" on public.price_list_settings for all to au
 using (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'))
 with check (((select auth.uid()) is not null and ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
 
--- Replaces the whole list in one transaction (the admin CSV import).
+-- Replaces the whole list in one transaction (the admin CSV import). It also revokes every
+-- active link, so no client keeps reading prices that changed; sellers send new links.
 create or replace function public.replace_price_list(p_items jsonb, p_updated_on date, p_sectors text[])
 returns integer language plpgsql security invoker set search_path = '' as $$
 declare v_count integer;
@@ -113,6 +114,8 @@ begin
   from jsonb_array_elements(p_items) with ordinality as t(i, ordinality);
   get diagnostics v_count = row_count;
   update public.price_list_settings set updated_on = coalesce(p_updated_on, current_date), sectors = coalesce(p_sectors, sectors) where id = 1;
+  update public.price_list_links set revoked_at = now()
+  where revoked_at is null and (expires_at is null or expires_at > now());
   return v_count;
 end;
 $$;
