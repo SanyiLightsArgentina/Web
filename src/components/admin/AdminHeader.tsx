@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ArrowUpRight, ChevronRight, LogOut } from 'lucide-react'
-import { toast } from '@/hooks/use-toast'
 
 interface AdminHeaderProps {
   onLogout: () => Promise<void>
@@ -9,14 +8,6 @@ interface AdminHeaderProps {
 }
 
 export function AdminHeader({ onLogout, section }: AdminHeaderProps) {
-  const logout = () =>
-    onLogout().catch((error: unknown) =>
-      toast({
-        variant: 'destructive',
-        title: 'No se pudo cerrar la sesión',
-        description: error instanceof Error ? error.message : 'Volvé a intentar.',
-      }),
-    )
   return (
     <header className="h-20 border-b border-border/70 bg-white/90 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
       <div className="flex items-center gap-2 text-sm min-w-0">
@@ -33,7 +24,7 @@ export function AdminHeader({ onLogout, section }: AdminHeaderProps) {
         </Button>
         <span className="h-5 w-px bg-border mx-1 hidden sm:block" aria-hidden="true" />
         <Button
-          onClick={logout}
+          onClick={onLogout}
           variant="ghost"
           size="sm"
           className="rounded-lg text-muted-foreground"

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'bun:test'
 import { QueryClient } from '@tanstack/react-query'
-import { invalidateAfterWrite } from './queries'
+import { clearPanelQueries, invalidateAfterWrite, queryKeys } from './queries'
 
 function fakeClient() {
   const client = new QueryClient()
@@ -42,5 +42,33 @@ describe('invalidateAfterWrite', () => {
     await invalidateAfterWrite(linkClient, 'price-link')
     expect(linkClient.invalidateQueries).toHaveBeenCalledTimes(1)
     expect(linkClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['price-list-links'] })
+  })
+})
+
+describe('clearPanelQueries', () => {
+  it('evicts every panel read and metrics period, leaving public reads alone', () => {
+    const client = new QueryClient()
+    const panelKeys = [
+      queryKeys.priceListLinks,
+      queryKeys.priceListItems,
+      queryKeys.priceListSettings,
+      queryKeys.sellers,
+      queryKeys.linkMetrics(7),
+      queryKeys.linkMetrics(30),
+      queryKeys.siteMetrics(90),
+    ]
+    for (const queryKey of panelKeys) {
+      client.setQueryData(queryKey, { private: true })
+    }
+    client.setQueryData(queryKeys.products, ['public'])
+    client.setQueryData(queryKeys.categories, ['public'])
+
+    clearPanelQueries(client)
+
+    for (const queryKey of panelKeys) {
+      expect(client.getQueryData(queryKey)).toBeUndefined()
+    }
+    expect(client.getQueryData(queryKeys.products)).toEqual(['public'])
+    expect(client.getQueryData(queryKeys.categories)).toEqual(['public'])
   })
 })

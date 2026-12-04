@@ -6,7 +6,6 @@ import { ClientLinkCard } from '@/components/admin/ClientLinkCard'
 import { PriceListLinks } from '@/components/admin/PriceListLinks'
 import { usePriceListLinks } from '@/hooks/use-price-list'
 import { useLinkMetrics } from '@/hooks/use-track'
-import { toast } from '@/hooks/use-toast'
 
 const RANGES = [7, 30, 90] as const
 
@@ -21,14 +20,6 @@ export function SellerWorkspace({
   username: string
   onLogout: () => Promise<void>
 }) {
-  const logout = () =>
-    onLogout().catch((error: unknown) =>
-      toast({
-        variant: 'destructive',
-        title: 'No se pudo cerrar la sesión',
-        description: error instanceof Error ? error.message : 'Volvé a intentar.',
-      }),
-    )
   return (
     <div className="min-h-screen bg-muted/30">
       <header className="flex h-16 items-center justify-between gap-3 border-b border-border/70 bg-white/90 px-4 sm:px-6">
@@ -37,7 +28,7 @@ export function SellerWorkspace({
           <span className="font-medium">{username}</span>
         </p>
         <Button
-          onClick={logout}
+          onClick={onLogout}
           variant="ghost"
           size="sm"
           className="rounded-lg text-muted-foreground"

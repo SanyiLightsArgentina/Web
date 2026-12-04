@@ -8,6 +8,9 @@ export const queryClient = new QueryClient({
   },
 })
 
+const siteMetricsKey = ['site-metrics'] as const
+const linkMetricsKey = ['link-metrics'] as const
+
 export const queryKeys = {
   products: ['products'] as const,
   categories: ['categories'] as const,
@@ -16,9 +19,27 @@ export const queryKeys = {
   priceListItems: ['price-list-items'] as const,
   priceListSettings: ['price-list-settings'] as const,
   priceListLinks: ['price-list-links'] as const,
-  siteMetrics: (days: number) => ['site-metrics', days] as const,
-  linkMetrics: (days: number) => ['link-metrics', days] as const,
+  siteMetrics: (days: number) => [...siteMetricsKey, days] as const,
+  linkMetrics: (days: number) => [...linkMetricsKey, days] as const,
   sellers: ['sellers'] as const,
+}
+
+/** Reads that depend on who is signed in: a seller only sees their own links. */
+const panelQueryKeys = [
+  queryKeys.priceListLinks,
+  queryKeys.priceListItems,
+  queryKeys.priceListSettings,
+  queryKeys.sellers,
+  // Prefixes, so every period the metrics board asked for is evicted too.
+  linkMetricsKey,
+  siteMetricsKey,
+]
+
+/** Drops every panel read, so one account's data cannot show up for the next one. */
+export function clearPanelQueries(client: QueryClient): void {
+  for (const queryKey of panelQueryKeys) {
+    client.removeQueries({ queryKey })
+  }
 }
 
 export const SUPABASE_STALE_TIME_MS = 5 * 60 * 1000
