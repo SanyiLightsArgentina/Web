@@ -23,14 +23,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useBackend } from '@/hooks/use-backend'
 import { usePriceListAdmin } from '@/hooks/use-price-list'
 import { PriceListLinks } from '@/components/admin/PriceListLinks'
-import { useToast } from '@/hooks/use-toast'
+import { useMediaDraft } from '@/hooks/use-media-draft'
 import {
   PACK_TYPES,
   PRICE_LIST_LIMITS,
   comparePriceLists,
+  formatDecimal,
   formatPack,
   formatPrice,
   formatPricePer,
@@ -38,6 +38,7 @@ import {
   linkStatus,
   parsePrice,
   parsePriceListCsv,
+  preparePriceListItem,
   priceListToCsv,
   searchPriceList,
 } from '@/lib/price-list'
@@ -73,19 +74,17 @@ export function PriceListTab() {
   const items = useMemo(() => admin.items.data ?? [], [admin.items.data])
   const [pending, setPending] = useState<Pending | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [isPublishing, setIsPublishing] = useState(false)
-  const publishing = useRef(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
   const load = (text: string, source: string) => {
-    if (publishing.current) {
+    if (admin.isSaving) {
       return
     }
     const parsed = parsePriceListCsv(text)
     setPending({ ...parsed, source, diff: comparePriceLists(items, parsed.items) })
   }
   const readFile = async (file?: File) => {
-    if (file && !publishing.current) {
+    if (file && !admin.isSaving) {
       load(await file.text(), file.name)
     }
   }
@@ -93,7 +92,7 @@ export function PriceListTab() {
   // Pasting spreadsheet cells anywhere on the tab starts an upload.
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
-      if (isTyping(event.target) || publishing.current) {
+      if (isTyping(event.target) || admin.isSaving) {
         return
       }
       const text = event.clipboardData?.getData('text') ?? ''
@@ -109,7 +108,7 @@ export function PriceListTab() {
     }
     document.addEventListener('paste', paste)
     return () => document.removeEventListener('paste', paste)
-  }, [items])
+  }, [items, admin.isSaving])
 
   const drop = (event: DragEvent) => {
     event.preventDefault()
@@ -117,19 +116,12 @@ export function PriceListTab() {
     void readFile(event.dataTransfer.files[0])
   }
   const publish = async () => {
-    if (!pending || pending.errors.length || publishing.current) {
+    if (!pending || pending.errors.length || admin.isSaving) {
       return
     }
-    publishing.current = true
-    setIsPublishing(true)
-    try {
-      await admin.replaceAll(pending.items)
+    const result = await admin.replaceAll(pending.items)
+    if (result.ok) {
       setPending(null)
-    } catch {
-      /* the admin write session shows the error */
-    } finally {
-      publishing.current = false
-      setIsPublishing(false)
     }
   }
   const updated = formatUpdatedOn(admin.settings.data?.updated_on ?? null)
@@ -191,7 +183,7 @@ export function PriceListTab() {
             </Button>
             <Button
               type="button"
-              disabled={admin.isSaving || isPublishing}
+              disabled={admin.isSaving}
               onClick={() => fileInput.current?.click()}
             >
               <Upload className="mr-2 h-4 w-4" />
@@ -221,7 +213,7 @@ export function PriceListTab() {
           }
           onPublish={publish}
           onCancel={() => setPending(null)}
-          busy={admin.isSaving || isPublishing}
+          busy={admin.isSaving}
         />
       )}
 
@@ -563,25 +555,20 @@ function ItemEditor({
   onClose: () => void
   admin: Admin
 }) {
-  const { media: publication } = useBackend()
-  const { toast } = useToast()
-  const [media] = useState(() => publication.start())
+  const { isUploading, isPublishing, upload, publish } = useMediaDraft()
   const [draft, setDraft] = useState(item)
-  const [priceText, setPriceText] = useState(
-    item.price === null ? '' : String(item.price).replace('.', ','),
-  )
-  const [areaText, setAreaText] = useState(
-    item.pack_area === null ? '' : String(item.pack_area).replace('.', ','),
-  )
+  const [priceText, setPriceText] = useState(formatDecimal(item.price))
+  const [areaText, setAreaText] = useState(formatDecimal(item.pack_area))
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [uploads, setUploads] = useState(0)
-  const submitting = useRef(false)
+  const [error, setError] = useState('')
   const photoInput = useRef<HTMLInputElement>(null)
   const price = parsePrice(priceText)
   const packArea = parsePrice(areaText)
   const areaInvalid = packArea === undefined || packArea === 0
-  const set = (patch: Partial<PriceListDraft>) =>
+  const set = (patch: Partial<PriceListDraft>) => {
+    setError('')
     setDraft((previous) => ({ ...previous, ...patch }))
+  }
   const sectors = [...new Set(items.map((entry) => entry.sector))]
   const packTypes = [
     ...new Set([...PACK_TYPES, ...items.map((entry) => entry.pack_type).filter(Boolean)]),
@@ -590,77 +577,50 @@ function ItemEditor({
     ...new Set(items.filter((entry) => entry.sector === draft.sector).map((entry) => entry.family)),
   ]
   const existing = item.id
-  const isUploading = uploads > 0
-  const busy = admin.isSaving || isUploading
-
-  useEffect(
-    () => () => {
-      void media.discard()
-    },
-    [media],
-  )
+  const busy = admin.isSaving || isUploading || isPublishing
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (price === undefined || areaInvalid || busy || submitting.current) {
+    if (price === undefined || areaInvalid || busy) {
       return
     }
-    submitting.current = true
-    const fields = {
-      ...draft,
-      price,
-      pack_type: draft.pack_type.trim(),
-      pack_area: packArea,
-      sector: draft.sector.trim(),
-      family: draft.family.trim(),
-      name: draft.name.trim(),
-      model: draft.model.trim(),
-    }
+    const { id: _id, ...current } = draft
+    let fields: PriceListDraft
     try {
-      await media.publish(item.image ? [item.image] : [], async () => {
-        if (existing !== undefined) {
-          await admin.saveItem({ ...fields, id: existing })
-        } else {
-          await admin.addItem(fields)
-        }
-        return fields.image ? [fields.image] : []
-      })
+      fields = preparePriceListItem({ ...current, price, pack_area: packArea ?? null })
+    } catch (error_) {
+      setError(error_ instanceof Error ? error_.message : 'Revisá los datos del equipo.')
+      return
+    }
+    setError('')
+    const ok = await publish(item.image ? [item.image] : [], async () => {
+      if (existing !== undefined) {
+        await admin.saveItem({ ...fields, id: existing })
+      } else {
+        await admin.addItem(fields)
+      }
+      return fields.image ? [fields.image] : []
+    })
+    if (ok) {
       onClose()
-    } catch {
-      /* reported */
-    } finally {
-      submitting.current = false
     }
   }
   const uploadPhoto = async (file: File | undefined) => {
     if (!file) {
       return
     }
-    setUploads((count) => count + 1)
-    try {
-      set({ image: await media.upload(file, { kind: 'price-list-image' }) })
-    } catch (error) {
-      toast({
-        variant: 'destructive',
-        title: 'No se pudo subir la foto',
-        description: error instanceof Error ? error.message : 'Volvé a intentar.',
-      })
-    } finally {
-      setUploads((count) => count - 1)
+    const image = await upload(file, { kind: 'price-list-image' }, 'No se pudo subir la foto')
+    if (image) {
+      set({ image })
     }
   }
   const remove = async () => {
-    if (existing === undefined || busy || submitting.current) {
+    if (existing === undefined || busy) {
       return
     }
-    submitting.current = true
-    try {
-      await admin.deleteItem({ id: existing, image: item.image })
+    const result = await admin.deleteItem({ id: existing, image: item.image })
+    if (result.ok) {
       onClose()
-    } catch {
-      /* reported */
-    } finally {
-      submitting.current = false
     }
   }
 
@@ -675,7 +635,7 @@ function ItemEditor({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !submitting.current) {
+        if (!open && !busy) {
           onClose()
         }
       }}
@@ -891,6 +851,12 @@ function ItemEditor({
               </div>
             </section>
           </div>
+
+          {error && (
+            <p role="alert" className="border-t px-6 py-2 text-sm text-destructive">
+              {error}
+            </p>
+          )}
 
           <DialogFooter className="flex-row items-center gap-2 border-t bg-muted/40 px-6 py-4 sm:justify-between">
             {existing !== undefined ? (

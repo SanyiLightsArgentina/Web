@@ -6,7 +6,6 @@ import { useSiteSettings } from '@/hooks/use-site-settings'
 import { useSiteDraft } from '@/hooks/use-site-draft'
 import { isWebUrl } from '@/lib/site-settings'
 import type { SiteSettings } from '@/lib/site-settings'
-import { useToast } from '@/hooks/use-toast'
 import { ArrowUp, ArrowDown, Trash2, Plus } from 'lucide-react'
 
 type Section = 'hero' | 'videos' | 'contact'
@@ -105,7 +104,6 @@ function ContentEditor({ section, initial }: { section: Section; initial: SiteSe
     initial,
     section,
   )
-  const { toast } = useToast()
   const setHero = (index: number, updates: Partial<SiteSettings['hero'][number]>) =>
     setDraft((d) => ({
       ...d,
@@ -124,20 +122,13 @@ function ContentEditor({ section, initial }: { section: Section; initial: SiteSe
     if (!file || busy) {
       return
     }
-    try {
-      const url = await upload(file, {
-        kind: 'site-video',
-        section: section === 'hero' ? 'hero' : 'videos',
-      })
-      if (url) {
-        update(url)
-      }
-    } catch (error) {
-      toast({
-        title: 'No se pudo subir el video',
-        description: error instanceof Error ? error.message : 'Volvé a intentar.',
-        variant: 'destructive',
-      })
+    const url = await upload(
+      file,
+      { kind: 'site-video', section: section === 'hero' ? 'hero' : 'videos' },
+      'No se pudo subir el video',
+    )
+    if (url) {
+      update(url)
     }
   }
 

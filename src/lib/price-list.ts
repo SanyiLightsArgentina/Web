@@ -43,6 +43,99 @@ export interface PriceListItem {
 
 export type PriceListDraft = Omit<PriceListItem, 'id'>
 
+const LENGTH_RULES: ReadonlyArray<
+  readonly [
+    keyof Pick<PriceListDraft, 'sector' | 'family' | 'name' | 'model' | 'pack_type'>,
+    string,
+    number,
+  ]
+> = [
+  ['sector', 'sector', PRICE_LIST_LIMITS.sector],
+  ['family', 'familia', PRICE_LIST_LIMITS.family],
+  ['name', 'nombre', PRICE_LIST_LIMITS.name],
+  ['model', 'modelo', PRICE_LIST_LIMITS.model],
+  ['pack_type', 'embalaje', PRICE_LIST_LIMITS.packType],
+]
+
+function normalizePriceListDraft({
+  sector,
+  family,
+  name,
+  model,
+  price,
+  price_per,
+  pack_type,
+  pack_qty,
+  pack_area,
+  is_new,
+  image,
+}: PriceListDraft): PriceListDraft {
+  return {
+    sector: sector.trim(),
+    family: family.trim(),
+    name: name.trim(),
+    model: model.trim(),
+    price,
+    price_per,
+    pack_type: pack_type.trim(),
+    pack_qty,
+    pack_area,
+    is_new,
+    image: image.trim(),
+  }
+}
+
+function priceListItemProblems(item: PriceListDraft): Array<string> {
+  const errors: Array<string> = []
+  if (!item.sector || !item.family || !item.name) {
+    errors.push('sector, familia y nombre son obligatorios.')
+  }
+  for (const [field, label, max] of LENGTH_RULES) {
+    if (Array.from(item[field]).length > max) {
+      errors.push(`${label} supera los ${max} caracteres.`)
+    }
+  }
+  if (
+    item.pack_qty !== null &&
+    (!Number.isInteger(item.pack_qty) ||
+      item.pack_qty < 1 ||
+      item.pack_qty > PRICE_LIST_LIMITS.packQty)
+  ) {
+    errors.push(`la cantidad debe ser un número entero entre 1 y ${PRICE_LIST_LIMITS.packQty}.`)
+  }
+  if (item.pack_area !== null && (!Number.isFinite(item.pack_area) || item.pack_area <= 0)) {
+    errors.push('los m2 deben ser un número mayor a 0.')
+  }
+  if (item.price !== null && (!Number.isFinite(item.price) || item.price < 0)) {
+    errors.push('el precio debe ser un número mayor o igual a 0.')
+  }
+  if (!PRICE_PER.includes(item.price_per)) {
+    errors.push('precio_por debe ser unidad, embalaje, kit o vacío.')
+  }
+  if (item.price_per === 'pack' && !item.pack_qty) {
+    errors.push('el precio es por embalaje pero falta la cantidad.')
+  }
+  if (item.image && !/^(https:\/\/|\/)/.test(item.image)) {
+    errors.push('la imagen debe ser una URL https o una ruta del sitio.')
+  }
+  return errors
+}
+
+/** Every rule a single item must satisfy, checked on the trimmed values that get stored. */
+export function validatePriceListDraft(draft: PriceListDraft): Array<string> {
+  return priceListItemProblems(normalizePriceListDraft(draft))
+}
+
+/** Trimmed item for storage; throws the first rule it breaks. */
+export function preparePriceListItem(draft: PriceListDraft): PriceListDraft {
+  const item = normalizePriceListDraft(draft)
+  const errors = priceListItemProblems(item)
+  if (errors.length) {
+    throw new Error(errors[0])
+  }
+  return item
+}
+
 export interface PriceList {
   updated_on: string | null
   sectors: Array<string>
@@ -299,7 +392,10 @@ const PRICE_PER_CSV: Record<PricePer, string> = {
   kit: 'kit',
 }
 
-const decimal = (value: number | null) => (value === null ? '' : String(value).replace('.', ','))
+/** Decimal text for the CSV and the admin fields: "2,5"; blank for no value. */
+export function formatDecimal(value: number | null): string {
+  return value === null ? '' : String(value).replace('.', ',')
+}
 
 function csvCell(value: string): string {
   return /[";\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
@@ -312,11 +408,11 @@ export function priceListToCsv(items: ReadonlyArray<PriceListDraft>): string {
       item.family,
       item.name,
       item.model,
-      decimal(item.price),
+      formatDecimal(item.price),
       PRICE_PER_CSV[item.price_per],
       item.pack_type,
       item.pack_qty === null ? '' : String(item.pack_qty),
-      decimal(item.pack_area),
+      formatDecimal(item.pack_area),
       item.is_new ? 'si' : '',
       item.image,
     ]
@@ -418,19 +514,6 @@ export function parsePriceListCsv(text: string): CsvImport {
   if (dataRows.length > PRICE_LIST_LIMITS.maxItems) {
     errors.push(`La lista no puede tener más de ${PRICE_LIST_LIMITS.maxItems} equipos.`)
   }
-  const lengthRules: ReadonlyArray<
-    [
-      keyof Pick<PriceListDraft, 'sector' | 'family' | 'name' | 'model' | 'pack_type'>,
-      string,
-      number,
-    ]
-  > = [
-    ['sector', 'sector', PRICE_LIST_LIMITS.sector],
-    ['family', 'familia', PRICE_LIST_LIMITS.family],
-    ['name', 'nombre', PRICE_LIST_LIMITS.name],
-    ['model', 'modelo', PRICE_LIST_LIMITS.model],
-    ['pack_type', 'embalaje', PRICE_LIST_LIMITS.packType],
-  ]
   dataRows.forEach((cells, index) => {
     const line = index + 2
     const get = (name: (typeof CSV_COLUMNS)[number]) => {
@@ -460,14 +543,6 @@ export function parsePriceListCsv(text: string): CsvImport {
       is_new: /^(si|sí|s|1|x|true|nuevo)$/i.test(get('nuevo')),
       image,
     }
-    if (!draft.sector || !draft.family || !draft.name) {
-      errors.push(`Fila ${line}: sector, familia y nombre son obligatorios.`)
-    }
-    for (const [field, label, max] of lengthRules) {
-      if (Array.from(draft[field]).length > max) {
-        errors.push(`Fila ${line}: ${label} supera los ${max} caracteres.`)
-      }
-    }
     if (price === undefined) {
       errors.push(`Fila ${line}: el precio "${get('precio')}" no es un número.`)
     }
@@ -479,21 +554,14 @@ export function parsePriceListCsv(text: string): CsvImport {
     if (!pack) {
       errors.push(`Fila ${line}: no se entiende el embalaje "${get('embalaje')}".`)
     }
-    if (
-      (!legacyPack && qtyText && qty === undefined) ||
-      (draft.pack_qty !== null &&
-        (draft.pack_qty < 1 || draft.pack_qty > PRICE_LIST_LIMITS.packQty))
-    ) {
+    if (!legacyPack && qtyText && qty === undefined) {
       errors.push(`Fila ${line}: la cantidad "${qtyText}" debe ser un número entero mayor a 0.`)
     }
-    if (packArea === undefined || draft.pack_area === 0) {
+    if (packArea === undefined) {
       errors.push(`Fila ${line}: los m2 "${areaText}" deben ser un número mayor a 0.`)
     }
-    if (draft.price_per === 'pack' && !draft.pack_qty) {
-      errors.push(`Fila ${line}: el precio es por embalaje pero falta la cantidad.`)
-    }
-    if (image && !/^(https:\/\/|\/)/.test(image)) {
-      errors.push(`Fila ${line}: la imagen debe ser una URL https o una ruta del sitio.`)
+    for (const problem of validatePriceListDraft(draft)) {
+      errors.push(`Fila ${line}: ${problem}`)
     }
     items.push(draft)
   })
@@ -710,9 +778,10 @@ export function createSupabasePriceListStore(client: SupabaseClient) {
     },
 
     async saveItem({ id, ...fields }) {
+      const item = preparePriceListItem(fields)
       const { error } = await client
         .from('price_list_items')
-        .update({ ...fields, updated_at: new Date().toISOString() })
+        .update({ ...item, updated_at: new Date().toISOString() })
         .eq('id', id)
       if (error) {
         fail('No se pudo guardar el equipo')
@@ -720,7 +789,10 @@ export function createSupabasePriceListStore(client: SupabaseClient) {
     },
 
     async addItem(item) {
-      const { error } = await client.from('price_list_items').insert(item)
+      const { sort, ...fields } = item
+      const { error } = await client
+        .from('price_list_items')
+        .insert({ ...preparePriceListItem(fields), sort })
       if (error) {
         fail('No se pudo agregar el equipo')
       }

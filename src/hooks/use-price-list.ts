@@ -27,7 +27,7 @@ export function usePriceListLinks() {
 /** Everything the admin Price list tab reads and writes. */
 export function usePriceListAdmin() {
   const { priceList: store, media } = useBackend()
-  const { run } = useAdminWrite()
+  const { run, tryRun } = useAdminWrite()
   const items = useQuery({ queryKey: queryKeys.priceListItems, queryFn: () => store.loadItems() })
   const settings = useQuery({
     queryKey: queryKeys.priceListSettings,
@@ -44,23 +44,27 @@ export function usePriceListAdmin() {
     addItem: (item: PriceListDraft) =>
       run('price-list', 'Equipo agregado', () => store.addItem({ ...item, sort: 1_000_000 })),
     deleteItem: (item: Pick<PriceListItem, 'id' | 'image'>) =>
-      media.remove(item.image ? [item.image] : [], () =>
-        run('price-list', 'Equipo eliminado', () => store.deleteItem(item.id)),
+      tryRun('price-list', 'Equipo eliminado', () =>
+        media.remove(item.image ? [item.image] : [], () => store.deleteItem(item.id)),
       ),
     /** Publishes a new list, dated today, and retires any dropped managed photos. */
-    replaceAll: async (drafts: Array<PriceListDraft>) => {
+    replaceAll: (drafts: Array<PriceListDraft>) => {
       const sectors = [...new Set(drafts.map((item) => item.sector))]
       const today = new Date().toLocaleDateString('en-CA')
-      let previousImages: Array<string> = []
-      await run('price-list', 'Lista publicada', async () => {
-        previousImages = await store.loadItemImages()
-        return store.replaceAll(drafts, today, sectors)
+      return tryRun('price-list', 'Lista publicada', async () => {
+        const session = media.start()
+        try {
+          const previousImages = await store.loadItemImages()
+          let written = 0
+          await session.publish(previousImages, async () => {
+            written = await store.replaceAll(drafts, today, sectors)
+            return drafts.flatMap((draft) => (draft.image ? [draft.image] : []))
+          })
+          return written
+        } finally {
+          await session.discard()
+        }
       })
-      await media
-        .start()
-        .publish(previousImages, async () =>
-          drafts.flatMap((draft) => (draft.image ? [draft.image] : [])),
-        )
     },
     ...usePriceListLinkActions(),
   }

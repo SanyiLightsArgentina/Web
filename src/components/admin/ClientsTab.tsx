@@ -7,7 +7,6 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { ClientLogo } from '@/components/ui/client-logo'
 import { useSiteSettings } from '@/hooks/use-site-settings'
 import { useSiteDraft } from '@/hooks/use-site-draft'
-import { useToast } from '@/hooks/use-toast'
 import { SITE_SECTION_LIMITS } from '@/lib/site-settings'
 import type { SiteClient, SiteSettings } from '@/lib/site-settings'
 
@@ -37,7 +36,6 @@ function ClientsEditor({ initial }: { initial: SiteSettings }) {
       ...previous,
       clients: typeof action === 'function' ? action(previous.clients) : action,
     }))
-  const { toast } = useToast()
   const update = (id: string, updates: Partial<SiteClient>) =>
     setClients((items) => items.map((item) => (item.id === id ? { ...item, ...updates } : item)))
   const move = (index: number, direction: number) =>
@@ -47,18 +45,13 @@ function ClientsEditor({ initial }: { initial: SiteSettings }) {
     if (!file || busy) {
       return
     }
-    try {
-      const logo = await upload(file, { kind: 'client-logo', clientId: id })
+    const logo = await upload(
+      file,
+      { kind: 'client-logo', clientId: id },
+      'No se pudo subir el logo',
+    )
+    if (logo) {
       update(id, { logo })
-    } catch (error) {
-      toast({
-        title: 'No se pudo subir el logo',
-        description:
-          error instanceof Error
-            ? error.message
-            : 'Volvé a intentar. Los datos ingresados se conservan.',
-        variant: 'destructive',
-      })
     }
   }
 

@@ -8,6 +8,7 @@ import {
   siteModelFor,
   siteProductIndex,
   formatPack,
+  formatDecimal,
   formatPrice,
   formatPricePer,
   formatUpdatedOn,
@@ -15,8 +16,11 @@ import {
   createSupabasePriceListStore,
   describeExpiry,
   linkStatus,
+  preparePriceListItem,
+  PRICE_LIST_LIMITS,
+  validatePriceListDraft,
 } from './price-list'
-import type { PriceListItem } from './price-list'
+import type { PriceListDraft, PriceListItem } from './price-list'
 
 const item = (id: number, fields: Partial<PriceListItem>): PriceListItem => ({
   id,
@@ -24,6 +28,21 @@ const item = (id: number, fields: Partial<PriceListItem>): PriceListItem => ({
   family: 'Beam',
   name: `Equipo ${id}`,
   model: `M-${id}`,
+  price: 100,
+  price_per: '',
+  pack_type: '',
+  pack_qty: null,
+  pack_area: null,
+  is_new: false,
+  image: '',
+  ...fields,
+})
+
+const draft = (fields: Partial<PriceListDraft> = {}): PriceListDraft => ({
+  sector: 'Iluminación',
+  family: 'Beam',
+  name: 'Equipo',
+  model: 'M-1',
   price: 100,
   price_per: '',
   pack_type: '',
@@ -311,4 +330,72 @@ describe('pack and price per', () => {
       expect.stringMatching(/Fila 5: los m2/),
     ])
   })
+})
+
+describe('price-list item rules', () => {
+  it('trims the fields it stores', () => {
+    expect(
+      preparePriceListItem(
+        draft({
+          sector: ' Luces ',
+          family: ' Beam ',
+          name: ' Equipo ',
+          model: ' M-1 ',
+          pack_type: ' Caja ',
+          image: ' https://cdn.test/a.webp ',
+        }),
+      ),
+    ).toEqual(
+      draft({
+        sector: 'Luces',
+        family: 'Beam',
+        name: 'Equipo',
+        model: 'M-1',
+        pack_type: 'Caja',
+        image: 'https://cdn.test/a.webp',
+      }),
+    )
+  })
+
+  it('requires sector, family and name, and enforces the length limits', () => {
+    expect(validatePriceListDraft(draft({ sector: '  ' }))).toEqual([
+      'sector, familia y nombre son obligatorios.',
+    ])
+    expect(validatePriceListDraft(draft({ name: 'x'.repeat(PRICE_LIST_LIMITS.name + 1) }))).toEqual(
+      [`nombre supera los ${PRICE_LIST_LIMITS.name} caracteres.`],
+    )
+  })
+
+  it('requires a quantity for a pack price and checks quantity, area and image values', () => {
+    expect(validatePriceListDraft(draft({ price_per: 'pack', pack_qty: null }))).toEqual([
+      'el precio es por embalaje pero falta la cantidad.',
+    ])
+    expect(validatePriceListDraft(draft({ pack_qty: 0 }))).toEqual([
+      `la cantidad debe ser un número entero entre 1 y ${PRICE_LIST_LIMITS.packQty}.`,
+    ])
+    expect(validatePriceListDraft(draft({ pack_qty: 1.5 }))).toEqual([
+      `la cantidad debe ser un número entero entre 1 y ${PRICE_LIST_LIMITS.packQty}.`,
+    ])
+    expect(validatePriceListDraft(draft({ pack_area: 0 }))).toEqual([
+      'los m2 deben ser un número mayor a 0.',
+    ])
+    expect(validatePriceListDraft(draft({ image: 'http://x.test/a.jpg' }))).toEqual([
+      'la imagen debe ser una URL https o una ruta del sitio.',
+    ])
+  })
+
+  it('rejects values that cannot reach the database', () => {
+    expect(validatePriceListDraft(draft({ price: -1 }))).toEqual([
+      'el precio debe ser un número mayor o igual a 0.',
+    ])
+    expect(() => preparePriceListItem(draft({ sector: '' }))).toThrow(
+      'sector, familia y nombre son obligatorios.',
+    )
+  })
+})
+
+it('formats compact decimals the way the admin writes them', () => {
+  expect(formatDecimal(2.5)).toBe('2,5')
+  expect(formatDecimal(1200)).toBe('1200')
+  expect(formatDecimal(null)).toBe('')
 })
