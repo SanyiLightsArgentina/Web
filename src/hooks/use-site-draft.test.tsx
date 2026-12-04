@@ -97,7 +97,7 @@ describe('site draft', () => {
     const { result } = renderHook(() => useSiteDraft(defaultSettings, 'clients'), {
       wrapper: wrapperWith(publication),
     })
-    let uploading!: Promise<string>
+    let uploading!: Promise<string | undefined>
     act(() => {
       uploading = result.current.upload(logo('a.png'), { kind: 'client-logo', clientId: '1' })
     })
@@ -127,7 +127,9 @@ describe('site draft', () => {
     let kept = ''
     await act(async () => {
       await result.current.upload(logo('unused.png'), { kind: 'client-logo', clientId: '0' })
-      kept = await result.current.upload(logo('kept.png'), { kind: 'client-logo', clientId: '0' })
+      kept =
+        (await result.current.upload(logo('kept.png'), { kind: 'client-logo', clientId: '0' })) ??
+        ''
     })
     act(() =>
       result.current.setDraft((d) => ({ ...d, clients: [{ ...d.clients[0], logo: kept }] })),

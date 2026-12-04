@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { MediaTarget } from '@/lib/media'
 import { siteSectionMediaUrls } from '@/lib/site-settings'
 import type { SiteSectionUpdate, SiteSettings } from '@/lib/site-settings'
-import { useBackend } from './use-backend'
+import { useMediaDraft } from './use-media-draft'
 import { useSaveSiteSection } from './use-site-settings'
 
 function sectionUpdate(settings: SiteSettings, section: keyof SiteSettings): SiteSectionUpdate {
@@ -36,55 +35,28 @@ function moved<T>(items: Array<T>, from: number, to: number): Array<T> {
  * and abandoned uploads are retired once nothing references them.
  */
 export function useSiteDraft(initial: SiteSettings, section: keyof SiteSettings) {
-  const publication = useBackend().media
   const [draft, setDraft] = useState(() => structuredClone(initial))
-  const [media] = useState(() => publication.start())
   const published = useRef(siteSectionMediaUrls(sectionUpdate(initial, section)))
-  const [uploads, setUploads] = useState(0)
+  const { isUploading, isPublishing, upload, publish } = useMediaDraft()
   const save = useSaveSiteSection()
-  const submitting = useRef(false)
-  const isUploading = uploads > 0
-  const busy = isUploading || save.isPending
-
-  useEffect(
-    () => () => {
-      void media.discard()
-    },
-    [media],
-  )
-
-  const upload = async (file: File, target: MediaTarget): Promise<string> => {
-    setUploads((count) => count + 1)
-    try {
-      return await media.upload(file, target)
-    } finally {
-      setUploads((count) => count - 1)
-    }
-  }
+  const busy = isUploading || isPublishing || save.isPending
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (busy || submitting.current) {
+    if (busy) {
       return
     }
-    submitting.current = true
-    try {
-      let saved: SiteSectionUpdate | undefined
-      await media.publish(published.current, async () => {
-        saved = await save.mutateAsync(sectionUpdate(draft, section))
-        return siteSectionMediaUrls(saved)
-      })
-      if (!saved) {
-        return
-      }
-      const savedSection = saved
-      published.current = siteSectionMediaUrls(savedSection)
-      setDraft((previous) => ({ ...previous, [savedSection.key]: savedSection.value }))
-    } catch {
-      // The admin write session reports the failure; the draft stays editable.
-    } finally {
-      submitting.current = false
+    let saved: SiteSectionUpdate | undefined
+    const ok = await publish(published.current, async () => {
+      saved = await save.mutateAsync(sectionUpdate(draft, section))
+      return siteSectionMediaUrls(saved)
+    })
+    if (!ok || !saved) {
+      return
     }
+    const savedSection = saved
+    published.current = siteSectionMediaUrls(savedSection)
+    setDraft((previous) => ({ ...previous, [savedSection.key]: savedSection.value }))
   }
   return { draft, setDraft, busy, isSaving: save.isPending, isUploading, upload, submit, moved }
 }
