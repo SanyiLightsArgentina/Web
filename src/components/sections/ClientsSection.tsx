@@ -84,17 +84,24 @@ export function ClientsSection() {
         <div
           className={
             moving
-              ? // overflow-clip (not hidden) so tabbing to an offscreen link can't scroll the strip.
-                // With reduced motion the row stands still and keeps its scrollbar.
-                'group/marquee [container-type:inline-size] overflow-x-auto py-2 motion-safe:overflow-clip motion-safe:[mask-image:linear-gradient(to_right,transparent,#000_10%,#000_90%,transparent)]'
+              ? // overflow-clip (not hidden) so focus can't leave the moving strip offset. Keyboard
+                // focus stops the strip and makes it scrollable, so the focused logo scrolls into
+                // view. With reduced motion the row stands still and keeps its scrollbar.
+                'group/marquee [container-type:inline-size] overflow-x-auto py-2 motion-safe:overflow-clip motion-safe:has-[:focus-visible]:overflow-x-auto motion-safe:has-[:focus-visible]:[mask-image:none] motion-safe:[mask-image:linear-gradient(to_right,transparent,#000_10%,#000_90%,transparent)]'
               : 'py-2'
           }
+          onBlur={(event) => {
+            // Back to the start when focus leaves, so the loop resumes without a gap.
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              event.currentTarget.scrollLeft = 0
+            }
+          }}
         >
           <ul
             aria-label="Clientes"
             className={
               moving
-                ? 'flex w-max motion-safe:animate-marquee group-hover/marquee:[animation-play-state:paused] group-focus-within/marquee:[animation-play-state:paused]'
+                ? 'flex w-max motion-safe:animate-marquee group-hover/marquee:[animation-play-state:paused] group-focus-within/marquee:[animation-play-state:paused] group-has-[:focus-visible]/marquee:animate-none'
                 : 'flex flex-wrap justify-center gap-y-8'
             }
             style={moving ? { animationDuration: `${clients.length * 3.5}s` } : undefined}
