@@ -15,6 +15,16 @@ npm run dev
 npm run build
 ```
 
+### Probar sin tocar producción
+
+```bash
+npm run dev:mock   # la app contra un Supabase falso local (scripts/dev-mock/)
+```
+
+- `/admin` entra con cualquier usuario y contraseña.
+- La lista de precios, los links, las métricas y las fotos nuevas de la lista viven en memoria, con precios de ejemplo. La consola muestra el link de un cliente de prueba.
+- El catálogo se lee del proyecto real con la clave anónima (de `.env.local`): cualquier escritura ahí la rechaza Supabase.
+
 ## 🧪 Tests
 
 El proyecto usa [Vitest](https://vitest.dev/) con React Testing Library y `jsdom`.
@@ -25,7 +35,10 @@ npm run test:watch # modo interactivo
 npm run test:coverage
 npm run typecheck  # tsc sobre src
 npm run check      # tipos, lint, tests y build de producción
+npm run test:sql   # aplica scripts/*.sql dos veces sobre Postgres (Docker) y corre sus tests
 ```
+
+Los tests de SQL viven en `scripts/sql-test/`: `stub.sql` imita lo mínimo de Supabase (roles, `auth.uid()`, `auth.jwt()`) y cada migración tiene su `<nombre>.test.sql`. CI los corre en el job `sql`.
 
 Los tests viven junto al código (`src/**/*.test.ts|tsx`). Los helpers puros del catálogo, medios, configuración y presentación se prueban directamente; los componentes se montan con React Testing Library.
 
