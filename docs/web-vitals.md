@@ -41,7 +41,7 @@ the same `is_automated_request()` used by `track_site_event`, and the client ski
 `isCountedVisit()` before loading `web-vitals`.
 
 Route templates come from `routeTemplateFor(pathname)` in
-[src/lib/site-metrics.ts](../../src/lib/site-metrics.ts): `/`, `/productos`,
+[src/lib/site-metrics.ts](../src/lib/site-metrics.ts): `/`, `/productos`,
 `/producto/$model`, `/lista/$token`, `/about`, `/videos`, `/soporte`; the panel
 (`/admin`, `/vendedores`) and redirects (`/products`, `/download-center`) are not measured;
 anything else collapses to `/$`.
