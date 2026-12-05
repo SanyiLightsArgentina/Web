@@ -1,23 +1,57 @@
 import { AdminNavigation } from '@/components/admin/AdminNavigation'
-import { adminSections } from '@/components/admin/admin-sections'
-import { ClientsTab } from '@/components/admin/ClientsTab'
-import { SiteContentTab } from '@/components/admin/SiteContentTab'
-import { useState, useEffect } from 'react'
+import { adminSections, adminTabLoaders } from '@/components/admin/admin-sections'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { Navigate, useNavigate, useSearch } from '@tanstack/react-router'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
-import { CategoryManager } from '@/components/ui/category-manager'
-import { AdminStats } from '@/components/ui/admin-stats'
 import { useSEO } from '@/hooks/useSEO'
 import { ProductAdminProvider } from '@/hooks/use-product-admin'
 import { AdminWriteProvider } from '@/hooks/use-admin-write'
 import { useAdminSession } from '@/hooks/use-admin-session'
 import { LoginForm } from '@/components/admin/LoginForm'
 import { AdminHeader } from '@/components/admin/AdminHeader'
-import { ProductsTab } from '@/components/admin/ProductsTab'
-import { PriceListTab } from '@/components/admin/PriceListTab'
-import { MetricsTab } from '@/components/admin/MetricsTab'
-import { SellersTab } from '@/components/admin/SellersTab'
 import { SELLER_PATH } from '@/lib/auth'
+
+// Admin tabs are tools, not part of signing in: each one loads when its tab opens.
+const ProductsTab = lazy(() =>
+  adminTabLoaders.products().then((module) => ({ default: module.ProductsTab })),
+)
+const CategoryManager = lazy(() =>
+  adminTabLoaders.categories().then((module) => ({ default: module.CategoryManager })),
+)
+const PriceListTab = lazy(() =>
+  adminTabLoaders.prices().then((module) => ({ default: module.PriceListTab })),
+)
+const SellersTab = lazy(() =>
+  adminTabLoaders.sellers().then((module) => ({ default: module.SellersTab })),
+)
+const SiteContentTab = lazy(() =>
+  adminTabLoaders.hero().then((module) => ({ default: module.SiteContentTab })),
+)
+const ClientsTab = lazy(() =>
+  adminTabLoaders.clients().then((module) => ({ default: module.ClientsTab })),
+)
+const MetricsTab = lazy(() =>
+  adminTabLoaders.metrics().then((module) => ({ default: module.MetricsTab })),
+)
+const AdminStats = lazy(() =>
+  adminTabLoaders.overview().then((module) => ({ default: module.AdminStats })),
+)
+
+function AdminTabLoading() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex items-center gap-3 rounded-xl border bg-white p-5 text-sm text-muted-foreground"
+    >
+      <span
+        className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"
+        aria-hidden="true"
+      />
+      Cargando sección...
+    </div>
+  )
+}
 
 export default function AdminRoute() {
   useSEO({ title: 'Administración', description: 'Panel de administración', noIndex: true })
@@ -88,32 +122,34 @@ function AdminWorkspace({ onLogout }: { onLogout: () => Promise<void> }) {
               </h1>
               <p className="text-sm text-muted-foreground">{activeSection.description}</p>
             </div>
-            <TabsContent value="products">
-              <ProductsTab />
-            </TabsContent>
-            <TabsContent value="categories" className="space-y-6">
-              <CategoryManager />
-            </TabsContent>
-            <TabsContent value="prices">
-              <PriceListTab />
-            </TabsContent>
-            <TabsContent value="sellers">
-              <SellersTab />
-            </TabsContent>
-            <TabsContent value="metrics">
-              <MetricsTab />
-            </TabsContent>
-            {(['hero', 'videos', 'contact'] as const).map((section) => (
-              <TabsContent key={section} value={section}>
-                <SiteContentTab section={section} />
+            <Suspense fallback={<AdminTabLoading />}>
+              <TabsContent value="products">
+                <ProductsTab />
               </TabsContent>
-            ))}
-            <TabsContent value="clients">
-              <ClientsTab />
-            </TabsContent>
-            <TabsContent value="overview" className="space-y-6">
-              <AdminStats />
-            </TabsContent>
+              <TabsContent value="categories" className="space-y-6">
+                <CategoryManager />
+              </TabsContent>
+              <TabsContent value="prices">
+                <PriceListTab />
+              </TabsContent>
+              <TabsContent value="sellers">
+                <SellersTab />
+              </TabsContent>
+              <TabsContent value="metrics">
+                <MetricsTab />
+              </TabsContent>
+              {(['hero', 'videos', 'contact'] as const).map((section) => (
+                <TabsContent key={section} value={section}>
+                  <SiteContentTab section={section} />
+                </TabsContent>
+              ))}
+              <TabsContent value="clients">
+                <ClientsTab />
+              </TabsContent>
+              <TabsContent value="overview" className="space-y-6">
+                <AdminStats />
+              </TabsContent>
+            </Suspense>
           </main>
         </div>
       </Tabs>

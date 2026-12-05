@@ -83,3 +83,39 @@ export const adminSections = [
     description: 'Una mirada al contenido y los equipos de tu catálogo.',
   },
 ] as const
+
+export type AdminSectionValue = (typeof adminSections)[number]['value']
+
+// One import() per tab, shared by the lazy component and the intent preload so a
+// hovered tab is already in the module cache when it opens.
+const loadProductsTab = () => import('./ProductsTab')
+const loadCategoryManager = () => import('@/components/ui/category-manager')
+const loadPriceListTab = () => import('./PriceListTab')
+const loadSellersTab = () => import('./SellersTab')
+const loadSiteContentTab = () => import('./SiteContentTab')
+const loadClientsTab = () => import('./ClientsTab')
+const loadMetricsTab = () => import('./MetricsTab')
+const loadAdminStats = () => import('@/components/ui/admin-stats')
+
+export const adminTabLoaders = {
+  products: loadProductsTab,
+  categories: loadCategoryManager,
+  prices: loadPriceListTab,
+  sellers: loadSellersTab,
+  hero: loadSiteContentTab,
+  videos: loadSiteContentTab,
+  contact: loadSiteContentTab,
+  clients: loadClientsTab,
+  metrics: loadMetricsTab,
+  overview: loadAdminStats,
+} satisfies Record<AdminSectionValue, () => Promise<object>>
+
+const isAdminSection = (value: string): value is AdminSectionValue =>
+  Object.hasOwn(adminTabLoaders, value)
+
+/** Start downloading a tab without opening it. A failed preload must not surface. */
+export function warmAdminTab(value: string) {
+  if (isAdminSection(value)) {
+    void adminTabLoaders[value]().catch(() => {})
+  }
+}

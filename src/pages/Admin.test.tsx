@@ -13,7 +13,11 @@ function Location() {
   return <p data-testid="location">{useLocation().pathname}</p>
 }
 
-async function renderAdmin(auth: AdminAuthStore, parts: Parameters<typeof testBackend>[0] = {}) {
+async function renderAdmin(
+  auth: AdminAuthStore,
+  parts: Parameters<typeof testBackend>[0] = {},
+  entry = '/admin',
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const backend = testBackend({
     auth,
@@ -25,7 +29,7 @@ async function renderAdmin(auth: AdminAuthStore, parts: Parameters<typeof testBa
     ...parts,
   })
   const router = createTestRouter(
-    '/admin',
+    entry,
     [{ path: '/admin', element: <AdminRoute /> }, { path: '/vendedores' }],
     (children) => (
       <>
@@ -67,6 +71,22 @@ describe('AdminRoute', () => {
       expect(authenticate).toHaveBeenCalledWith('sanyi', 'secret')
     })
     await screen.findByRole('heading', { level: 1 })
+  })
+
+  it('opens a direct link to a lazy admin tab', async () => {
+    const admin: PanelUser = { id: 'u1', username: 'sanyi', role: 'admin' }
+    await renderAdmin(
+      {
+        authenticate: async () => admin,
+        getSession: async () => admin,
+        signOut: async () => {},
+        observe: () => () => {},
+      },
+      {},
+      '/admin?tab=overview',
+    )
+
+    expect(await screen.findByText('Total Productos')).toBeTruthy()
   })
 
   it('sends a signed-in seller to their own login page', async () => {
