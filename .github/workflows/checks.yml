@@ -46,6 +46,18 @@ jobs:
       - run: bun ci
       - run: bun run build
 
+  budgets:
+    runs-on: ubuntu-latest
+    env:
+      VITE_PUBLIC_SUPABASE_URL: https://budget-check.supabase.co
+      VITE_PUBLIC_SUPABASE_ANON_KEY: budget-check-anon-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-bun
+      - run: bun ci
+      - run: bun run build
+      - run: bun run perf:budgets
+
   sql:
     runs-on: ubuntu-latest
     steps:

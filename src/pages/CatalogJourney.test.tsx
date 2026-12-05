@@ -137,6 +137,14 @@ describe('catalog → Product → catalog', () => {
     expect(screen.getByRole('heading', { name: 'Lamp 20' })).toBeInTheDocument()
   })
 
+  it('prioritizes only the first catalog card image', async () => {
+    await renderJourney('/productos')
+    const first = await screen.findByRole('heading', { name: 'Lamp 00' })
+    const second = screen.getByRole('heading', { name: 'Lamp 01' })
+    expect(within(closestLink(first)).getByRole('img')).toHaveAttribute('fetchpriority', 'high')
+    expect(within(closestLink(second)).getByRole('img')).not.toHaveAttribute('fetchpriority')
+  })
+
   it('preserves ordinary card navigation and browser Back', async () => {
     const user = userEvent.setup()
     const origin = '/productos?categoria=Lights&pagina=2'

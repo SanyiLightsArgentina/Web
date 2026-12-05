@@ -27,6 +27,17 @@ import type { PriceListItem, PriceListSector } from '@/lib/price-list'
 import { PRICE_LIST_INQUIRY_MESSAGE, priceListItemMessage, whatsappUrl } from '@/lib/contact'
 import logo from '@/assets/logo.png'
 
+// The route loader waits for the private list before rendering the header, so
+// start the static hero as soon as this route chunk runs on a cold entry.
+if (typeof document !== 'undefined' && window.location.pathname.startsWith('/lista/')) {
+  const preload = document.createElement('link')
+  preload.rel = 'preload'
+  preload.as = 'image'
+  preload.href = HERO_IMAGE
+  preload.setAttribute('fetchpriority', 'high')
+  document.head.append(preload)
+}
+
 export const PriceListLoadError = ({ onRetry }: { onRetry: () => void }) => (
   <main className="min-h-screen grid place-items-center bg-neutral-950 px-4 text-center text-white">
     <div className="max-w-md">
@@ -66,13 +77,16 @@ export default function PriceListRoute() {
 
   if (isValidating) {
     return (
-      <div
-        className="min-h-screen grid place-items-center bg-neutral-950"
-        role="status"
-        aria-label="Cargando lista de precios"
-      >
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      <>
+        <link rel="preload" as="image" href={HERO_IMAGE} fetchPriority="high" />
+        <div
+          className="min-h-screen grid place-items-center bg-neutral-950"
+          role="status"
+          aria-label="Cargando lista de precios"
+        >
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        </div>
+      </>
     )
   }
   if (list.isError) {
@@ -236,6 +250,8 @@ function PriceListView({
           src={HERO_IMAGE}
           alt=""
           className="absolute inset-0 h-full w-full object-cover object-[50%_70%] opacity-90"
+          loading="eager"
+          fetchPriority="high"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-neutral-950/95 via-neutral-950/75 to-neutral-950/10" />
         <div className="relative mx-auto max-w-[1240px] px-4 sm:px-[4vw] pt-28 pb-8">

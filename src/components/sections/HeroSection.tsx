@@ -12,7 +12,15 @@ import { prefetchRoute } from '@/lib/route-prefetch'
 
 const renderVideoContent = (video: HeroSlide) => {
   if (video.type === 'image') {
-    return <img src={video.src} alt={video.title} className="w-full h-full object-cover" />
+    return (
+      <img
+        src={video.src}
+        alt={video.title}
+        className="w-full h-full object-cover"
+        loading="eager"
+        fetchPriority="high"
+      />
+    )
   }
   const source = parseVideoSource(video.src)
   if (source.kind !== 'youtube') {
