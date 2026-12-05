@@ -61,7 +61,7 @@ function ClientItem({
 export function ClientsSection() {
   const { settings } = useSiteSettings()
   const clients = settings.clients
-  if (!clients.length) {
+  if (!settings.clients_visible || !clients.length) {
     return null
   }
   // A second, hidden copy makes the loop seamless; with few clients the row stays still.

@@ -17,8 +17,12 @@ export function useSiteSettings() {
   return { ...query, settings: query.data ?? parseSiteSettings(null) }
 }
 
-const successMessage = (update: SiteSectionUpdate) =>
-  update.key === 'clients' ? 'Clientes guardados' : 'Cambios guardados'
+const successMessage = (update: SiteSectionUpdate) => {
+  if (update.key === 'clients_visible') {
+    return update.value ? 'Clientes visibles en el inicio' : 'Clientes ocultos en el inicio'
+  }
+  return update.key === 'clients' ? 'Clientes guardados' : 'Cambios guardados'
+}
 
 /** Site section saves share the admin session with catalog writes. */
 export function useSaveSiteSection() {

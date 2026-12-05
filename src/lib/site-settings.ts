@@ -31,6 +31,8 @@ export interface SiteClient {
 }
 export interface SiteSettings {
   clients: Array<SiteClient>
+  /** Whether the home page shows the clients section. Hidden until an admin turns it on. */
+  clients_visible: boolean
   hero: Array<HeroSlide>
   videos: { items: Array<SiteVideo>; channelUrl: string }
   contact: ContactSettings
@@ -151,6 +153,11 @@ export function prepareSiteSection(update: SiteSectionUpdate): SiteSectionUpdate
       if (!update.value.every(isCategoryId) || new Set(update.value).size !== update.value.length) {
         throw new Error('Revisá el orden de las categorías.')
       }
+      break
+    case 'clients_visible':
+      if (typeof update.value !== 'boolean') {
+        throw new Error('Elegí si la sección de clientes se muestra o no.')
+      }
   }
   return update
 }
@@ -243,6 +250,7 @@ export const defaultSettings: SiteSettings = {
   },
   category_order: [],
   clients: [],
+  clients_visible: false,
 }
 
 export interface SiteSettingsRow {
@@ -401,6 +409,9 @@ export function parseSiteSettings(
         break
       case 'clients':
         settings.clients = parseClients(row.value)
+        break
+      case 'clients_visible':
+        settings.clients_visible = asBoolean(row.value, defaultSettings.clients_visible)
         break
       default:
         break
