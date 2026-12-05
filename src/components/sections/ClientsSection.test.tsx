@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
+import { queryKeys } from '@/lib/queries'
 import { parseSiteSettings } from '@/lib/site-settings'
 import type { SiteSettingsRow } from '@/lib/site-settings'
 import { testBackend } from '@/test/backend'
@@ -11,6 +12,8 @@ const clients = [{ id: 'c1', company: 'Teatro Colón', logo: '', link: '' }]
 
 function renderSection(rows: Array<SiteSettingsRow>) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  // Seeded, so the section renders with the settings already loaded.
+  queryClient.setQueryData(queryKeys.siteSettings, parseSiteSettings(rows))
   const backend = testBackend({
     catalog: { loadSiteSettings: async () => parseSiteSettings(rows) },
   })
@@ -24,12 +27,8 @@ function renderSection(rows: Array<SiteSettingsRow>) {
 }
 
 describe('ClientsSection', () => {
-  it('stays hidden by default, even with clients loaded', async () => {
+  it('stays hidden by default, even with clients loaded', () => {
     renderSection([{ key: 'clients', value: clients }])
-    // Let the settings query settle before asserting absence.
-    await new Promise((resolve) => {
-      setTimeout(resolve, 20)
-    })
     expect(screen.queryByText('Teatro Colón')).toBeNull()
     expect(screen.queryByRole('heading', { name: /Empresas que trabajan/ })).toBeNull()
   })
