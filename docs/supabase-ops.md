@@ -34,7 +34,19 @@ The `supabase` CLI on the maintainer's machine is already logged in and lists th
 
 ## Deploy de migraciones (GitHub)
 
-El workflow usa tres secrets en el environment `production` del repositorio (Settings → Environments → production):
+El deploy lo hace la integración oficial de Supabase: Dashboard → Project Settings → Integrations → GitHub.
+
+| Campo                  | Valor                      |
+| ---------------------- | -------------------------- |
+| Repository             | `SanyiLightsArgentina/Web` |
+| Working directory      | `.`                        |
+| Deploy to production   | encendido                  |
+| Production branch name | `main`                     |
+| Automatic branching    | apagado (es del plan Pro)  |
+
+Al mergear en `main` aplica las migraciones nuevas y, si están declaradas en `supabase/config.toml`, las Edge Functions y los buckets. No la reemplaces por un workflow: un `db push` en paralelo competiría por las mismas migraciones.
+
+El workflow [.github/workflows/supabase-migrations.yml](../.github/workflows/supabase-migrations.yml) solo revisa las PRs (una migración ya aplicada es inmutable) y corre el chequeo semanal de drift. Para que muestre en cada PR lo que se aplicaría y avise del drift, cargá estos secrets en el environment `production` del repositorio (Settings → Environments → production):
 
 | Secret                  | De dónde sale                         |
 | ----------------------- | ------------------------------------- |
@@ -42,9 +54,7 @@ El workflow usa tres secrets en el environment `production` del repositorio (Set
 | `SUPABASE_DB_PASSWORD`  | La contraseña de la base del proyecto |
 | `SUPABASE_PROJECT_ID`   | `yxldaywdnpzpfeftctpr`                |
 
-No actives la integración GitHub de Supabase (Settings → Integrations): aplicaría las mismas migraciones que el workflow y competirían por producción.
-
-Mientras falten los secrets, la PR muestra un warning y saltea el dry-run (el resto de los checks corre igual); el deploy de `main` sí falla, así que conviene cargarlos antes de mergear el primer cambio de esquema.
+Sin esos secrets la PR muestra un warning y saltea el dry-run; el resto de los checks y el deploy de la integración funcionan igual.
 
 ## Cuentas del panel
 
