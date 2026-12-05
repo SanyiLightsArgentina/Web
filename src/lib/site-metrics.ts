@@ -79,6 +79,36 @@ export function pageFor(pathname: string): SitePage | null {
   return PAGES.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'other'
 }
 
+/**
+ * Route templates: what a visitor opened without the identifying part of the URL.
+ * A model or price-list token never leaves the browser; unknown paths collapse to
+ * the splat route so they cannot become a free-form text field in the metrics.
+ */
+const ROUTE_TEMPLATES: Array<[RegExp, string]> = [
+  [/^\/$/, '/'],
+  [/^\/productos\/?$/, '/productos'],
+  [/^\/producto\/[^/]+\/?$/, '/producto/$model'],
+  [/^\/lista\/[^/]+\/?$/, '/lista/$token'],
+  [/^\/about\/?$/, '/about'],
+  [/^\/videos\/?$/, '/videos'],
+  [/^\/soporte\/?$/, '/soporte'],
+]
+
+/** Where the splat route (`/$`) renders: a path that matches no known template. */
+export const UNKNOWN_ROUTE_TEMPLATE = '/$'
+
+/**
+ * The template a pathname belongs to; null for the panel and redirects, which are
+ * not measured. Query strings and hashes are ignored, so only the shape is sent.
+ */
+export function routeTemplateFor(pathname: string): string | null {
+  const path = pathname.split(/[?#]/, 1)[0] || '/'
+  if (isPanelPath(path) || REDIRECTS.test(path)) {
+    return null
+  }
+  return ROUTE_TEMPLATES.find(([pattern]) => pattern.test(path))?.[1] ?? UNKNOWN_ROUTE_TEMPLATE
+}
+
 const CHANNEL_PATTERNS: Array<[RegExp, Channel]> = [
   [/(^|\.)google\./, 'google'],
   [/(^|\.)(bing\.com|duckduckgo\.com|yahoo\.|ecosia\.org)/, 'search'],
@@ -179,6 +209,55 @@ export interface SiteMetricsStore {
   rememberPriceLink(token: string): void
   /** True once per browser tab session: the first page of a visit, which carries its channel. */
   startsVisit(): boolean
+  /** Adds one field web-vital sample to its daily rollup; never rejects. */
+  recordWebVital(sample: WebVitalSample): Promise<void>
+  /** p75 per route template, release and renderer for the panel. */
+  loadWebVitals(days: number): Promise<WebVitalsReport>
+}
+
+/** The metrics kept in the daily rollup. `nav` is cached navigation to visible content. */
+export const WEB_VITAL_METRICS = ['lcp', 'inp', 'cls', 'ttfb', 'nav'] as const
+export type WebVitalMetric = (typeof WEB_VITAL_METRICS)[number]
+
+export const WEB_VITAL_RENDERERS = ['react-dom', 'redact'] as const
+export type WebVitalRenderer = (typeof WEB_VITAL_RENDERERS)[number]
+
+/** One measurement, already stripped of URLs, tokens and personal data by the reporter. */
+export interface WebVitalSample {
+  metric: WebVitalMetric
+  value: number
+  /** Template such as `/producto/$model`, never a real model or token. */
+  route: string
+  /** Commit SHA from the build, or 'dev'. */
+  release: string
+  renderer: WebVitalRenderer
+  /** Coarse element label (tag#id / tag.class) or ''. */
+  attribution: string
+}
+
+/** A p75 cell of the report: one metric for one route, release and renderer. */
+export interface WebVitalRow {
+  route: string
+  release: string
+  renderer: WebVitalRenderer
+  metric: WebVitalMetric
+  samples: number
+  /** Upper bound of the bucket that contains the 75th percentile. */
+  p75: number
+}
+
+/** Frequent element labels, so the panel can point at the slow element without showing the URL. */
+export interface WebVitalAttribution {
+  metric: WebVitalMetric
+  attribution: string
+  samples: number
+}
+
+export interface WebVitalsReport {
+  /** First day with samples in the requested period, or null. */
+  since: string | null
+  rows: Array<WebVitalRow>
+  attribution: Array<WebVitalAttribution>
 }
 
 /**
@@ -258,6 +337,14 @@ function isAutomatedBrowser(): boolean {
  */
 function isCounted(): boolean {
   return !isAutomatedBrowser()
+}
+
+/**
+ * Whether this browser is a real visit: not a crawler, a test browser or localhost.
+ * Shared with field web-vitals so both use the same automated-visit rules.
+ */
+export function isCountedVisit(): boolean {
+  return isCounted()
 }
 
 /** The production TrackingSession: this browser's localStorage, sessionStorage and navigator. */
@@ -421,6 +508,17 @@ function isLinkMetricsList(value: unknown): value is Array<LinkMetrics> {
   )
 }
 
+function isWebVitalsReport(value: unknown): value is WebVitalsReport {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'rows' in value &&
+    Array.isArray(value.rows) &&
+    'attribution' in value &&
+    Array.isArray(value.attribution)
+  )
+}
+
 export function createSupabaseSiteMetrics(
   client: SupabaseClient,
   session: TrackingSession = browserTrackingSession,
@@ -479,6 +577,35 @@ export function createSupabaseSiteMetrics(
 
     startsVisit() {
       return session.startsVisit()
+    },
+
+    async recordWebVital(sample) {
+      if (session.countedVisitorId() === null) {
+        return
+      }
+      // Aggregated server-side: one RPC updates one daily bucket row, never one row per event.
+      await client
+        .rpc('record_web_vital', {
+          p_metric: sample.metric,
+          p_value: sample.value,
+          p_route: sample.route,
+          p_release: sample.release,
+          p_renderer: sample.renderer,
+          p_attribution: sample.attribution,
+        })
+        .then(
+          () => undefined,
+          () => undefined,
+        )
+    },
+
+    async loadWebVitals(days) {
+      const response = await client.rpc('web_vitals_metrics', { p_days: days })
+      const raw: unknown = response.data
+      if (response.error || !isWebVitalsReport(raw)) {
+        throw new Error('No se pudieron cargar las métricas')
+      }
+      return raw
     },
   }
 }

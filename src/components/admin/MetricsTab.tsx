@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import {
   Compass,
   Eye,
+  Gauge,
   Info,
   LayoutGrid,
   Link2,
@@ -16,9 +17,16 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ClientLinkCard } from '@/components/admin/ClientLinkCard'
 import { usePriceListLinks } from '@/hooks/use-price-list'
-import { useSiteMetrics } from '@/hooks/use-track'
+import { useSiteMetrics, useWebVitalMetrics } from '@/hooks/use-track'
 import { periodDays, summarizeMetrics, todayInBuenosAires } from '@/lib/site-metrics'
-import type { Channel, MetricsDay, SiteMetrics, SitePage } from '@/lib/site-metrics'
+import type {
+  Channel,
+  MetricsDay,
+  SiteMetrics,
+  SitePage,
+  WebVitalMetric,
+  WebVitalsReport,
+} from '@/lib/site-metrics'
 
 const RANGES = [7, 30, 90] as const
 const LONGEST_RANGE = 90
@@ -169,7 +177,169 @@ export function MetricsTab() {
           linkLabel={(id) => labels.get(id) ?? 'Link eliminado'}
         />
       )}
+      <WebVitalsCard days={days} />
     </div>
+  )
+}
+
+// Field web-vitals -------------------------------------------------------------
+
+const VITAL_LABELS: Record<WebVitalMetric, string> = {
+  lcp: 'LCP',
+  inp: 'INP',
+  cls: 'CLS',
+  ttfb: 'TTFB',
+  nav: 'Navegación',
+}
+const VITAL_ORDER: Array<WebVitalMetric> = ['lcp', 'inp', 'cls', 'ttfb', 'nav']
+
+function formatVital(metric: WebVitalMetric, value: number | undefined) {
+  if (value === undefined) {
+    return '—'
+  }
+  if (metric === 'cls') {
+    return value.toFixed(2)
+  }
+  return value >= 1000 ? `${(value / 1000).toFixed(2)} s` : `${Math.round(value)} ms`
+}
+
+interface VitalGroup {
+  route: string
+  release: string
+  renderer: string
+  samples: number
+  values: Partial<Record<WebVitalMetric, number>>
+}
+
+/** One row per route template, release and renderer, with a p75 per metric. */
+export function summarizeWebVitals(data: WebVitalsReport): Array<VitalGroup> {
+  const groups = new Map<string, VitalGroup>()
+  for (const row of data.rows) {
+    const key = `${row.route}\u0000${row.release}\u0000${row.renderer}`
+    const group = groups.get(key) ?? {
+      route: row.route,
+      release: row.release,
+      renderer: row.renderer,
+      samples: 0,
+      values: {},
+    }
+    group.values[row.metric] = row.p75
+    // LCP is reported once per page load, so it is the page sample count.
+    if (row.metric === 'lcp') {
+      group.samples = row.samples
+    } else {
+      group.samples = Math.max(group.samples, row.samples)
+    }
+    groups.set(key, group)
+  }
+  return [...groups.values()].sort(
+    (a, b) =>
+      a.route.localeCompare(b.route) ||
+      a.release.localeCompare(b.release) ||
+      a.renderer.localeCompare(b.renderer),
+  )
+}
+
+function topAttribution(data: WebVitalsReport): string {
+  const labels = new Map<WebVitalMetric, string>()
+  for (const row of data.attribution) {
+    if (!labels.has(row.metric)) {
+      labels.set(row.metric, row.attribution)
+    }
+  }
+  return VITAL_ORDER.flatMap((metric) => {
+    const label = labels.get(metric)
+    return label ? [`${VITAL_LABELS[metric]} ${label}`] : []
+  }).join(' · ')
+}
+
+function WebVitalsCard({ days }: { days: number }) {
+  const vitals = useWebVitalMetrics(days)
+  const rows = vitals.data ? summarizeWebVitals(vitals.data) : []
+  const attribution = vitals.data ? topAttribution(vitals.data) : ''
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-lg">
+          <Gauge className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          Velocidad en el campo (p75)
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Visitas reales, 1 de cada 10 cargas. LCP ≤ 2,5 s · INP ≤ 200 ms · CLS ≤ 0,10 · navegación
+          ≤ 200 ms
+        </p>
+      </CardHeader>
+      <CardContent>
+        {vitals.isLoading && <p className="text-sm text-muted-foreground">Cargando muestras…</p>}
+        {vitals.isError && (
+          <p className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+            No se pudieron cargar las mediciones de campo.
+            <Button size="sm" variant="outline" onClick={() => vitals.refetch()}>
+              Reintentar
+            </Button>
+          </p>
+        )}
+        {vitals.data && !rows.length && (
+          <p className="py-4 text-sm text-muted-foreground">
+            Todavía no hay muestras de campo. Se activan en la próxima visita a la versión
+            publicada.
+          </p>
+        )}
+        {rows.length > 0 && (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm">
+                <thead>
+                  <tr className="border-b text-left text-xs text-muted-foreground">
+                    <th className="pb-2 pr-3 font-medium">Ruta</th>
+                    <th className="pb-2 pr-3 font-medium">Release</th>
+                    <th className="pb-2 pr-3 font-medium">Renderer</th>
+                    <th className="pb-2 pr-3 text-right font-medium">Muestras</th>
+                    {VITAL_ORDER.map((metric) => (
+                      <th key={metric} className="pb-2 pl-3 text-right font-medium">
+                        {VITAL_LABELS[metric]}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr
+                      key={`${row.route}|${row.release}|${row.renderer}`}
+                      className="border-b last:border-0"
+                    >
+                      <td className="py-2 pr-3 font-mono text-xs">{row.route}</td>
+                      <td className="py-2 pr-3 font-mono text-xs">{row.release}</td>
+                      <td className="py-2 pr-3 text-xs text-muted-foreground">{row.renderer}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">
+                        {number.format(row.samples)}
+                      </td>
+                      {VITAL_ORDER.map((metric) => (
+                        <td key={metric} className="py-2 pl-3 text-right tabular-nums">
+                          {formatVital(metric, row.values[metric])}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {attribution && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Elementos más frecuentes: {attribution}
+              </p>
+            )}
+            {vitals.data?.since && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Muestras desde el {formatDay(vitals.data.since, 'date')}. Sin URLs, tokens ni datos
+                personales.
+              </p>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 

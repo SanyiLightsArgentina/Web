@@ -65,6 +65,8 @@ export function testBackend(parts: TestBackendParts): Backend {
       loadLinks: unprovided('metrics.loadLinks'),
       rememberPriceLink: () => {},
       startsVisit: () => false,
+      recordWebVital: async () => {},
+      loadWebVitals: unprovided('metrics.loadWebVitals'),
       ...parts.metrics,
     },
     sellers: {

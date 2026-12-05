@@ -7,10 +7,11 @@ import {
   normalizeSearch,
   pageFor,
   periodDays,
+  routeTemplateFor,
   summarizeMetrics,
   todayInBuenosAires,
 } from './site-metrics'
-import type { SiteMetrics } from './site-metrics'
+import type { SiteMetrics, WebVitalsReport } from './site-metrics'
 
 describe('pageFor', () => {
   it('groups paths into site sections', () => {
@@ -30,6 +31,32 @@ describe('pageFor', () => {
     expect(pageFor('/vendedoresx')).toBe('other')
     expect(pageFor('/products')).toBeNull()
     expect(pageFor('/download-center')).toBeNull()
+  })
+})
+
+describe('routeTemplateFor', () => {
+  it('keeps the route shape and drops models, tokens and query strings', () => {
+    expect(routeTemplateFor('/')).toBe('/')
+    expect(routeTemplateFor('/productos')).toBe('/productos')
+    expect(routeTemplateFor('/productos/')).toBe('/productos')
+    expect(routeTemplateFor('/producto/SPL-LED-800')).toBe('/producto/$model')
+    expect(routeTemplateFor('/producto/RGB.Laser%20Pro')).toBe('/producto/$model')
+    expect(routeTemplateFor('/producto/SPL-LED-800?utm_source=ig')).toBe('/producto/$model')
+    expect(routeTemplateFor('/lista/k7Qm2xVp9LrT4wNa')).toBe('/lista/$token')
+    expect(routeTemplateFor('/lista/k7Qm2xVp9LrT4wNa?x=1#top')).toBe('/lista/$token')
+    expect(routeTemplateFor('/about')).toBe('/about')
+    expect(routeTemplateFor('/videos')).toBe('/videos')
+    expect(routeTemplateFor('/soporte')).toBe('/soporte')
+  })
+
+  it('skips the panel and redirects, and folds unknown paths into the splat route', () => {
+    expect(routeTemplateFor('/admin')).toBeNull()
+    expect(routeTemplateFor('/admin/productos')).toBeNull()
+    expect(routeTemplateFor('/vendedores')).toBeNull()
+    expect(routeTemplateFor('/products')).toBeNull()
+    expect(routeTemplateFor('/download-center')).toBeNull()
+    expect(routeTemplateFor('/no-existe')).toBe('/$')
+    expect(routeTemplateFor('/producto/a/b')).toBe('/$')
   })
 })
 
@@ -242,8 +269,11 @@ const report: SiteMetrics = {
   links: [],
 }
 
-function fakeClient(response: { data?: unknown; error?: unknown } = { data: null, error: null }) {
-  const rpc = vi.fn(async () => response)
+function fakeClient(
+  response: { data?: unknown; error?: unknown } = { data: null, error: null },
+  rpcImpl?: () => Promise<{ data?: unknown; error?: unknown }>,
+) {
+  const rpc = vi.fn(rpcImpl ?? (async () => response))
   const client: any = { rpc }
   return { client, rpc }
 }
@@ -360,6 +390,94 @@ describe('createSupabaseSiteMetrics', () => {
     )
     const malformed = fakeClient({ data: [{}], error: null })
     await expect(createSupabaseSiteMetrics(malformed.client).loadLinks(30)).rejects.toThrow(
+      'No se pudieron cargar las métricas',
+    )
+  })
+
+  it('records a web-vital sample without the visitor id', async () => {
+    const { client, rpc } = fakeClient()
+    const store = createSupabaseSiteMetrics(
+      client,
+      createMemoryTrackingSession({ visitorId: 'visitor-1' }),
+    )
+    const sample = {
+      metric: 'lcp' as const,
+      value: 1800,
+      route: '/producto/$model',
+      release: 'abc1234',
+      renderer: 'react-dom' as const,
+      attribution: 'img#hero',
+    }
+
+    await store.recordWebVital(sample)
+
+    expect(rpc).toHaveBeenCalledWith('record_web_vital', {
+      p_metric: 'lcp',
+      p_value: 1800,
+      p_route: '/producto/$model',
+      p_release: 'abc1234',
+      p_renderer: 'react-dom',
+      p_attribution: 'img#hero',
+    })
+  })
+
+  it('drops web-vital samples from automated browsers and never rejects', async () => {
+    const { client, rpc } = fakeClient()
+    const automated = createSupabaseSiteMetrics(
+      client,
+      createMemoryTrackingSession({ visitorId: null }),
+    )
+    await automated.recordWebVital({
+      metric: 'cls',
+      value: 0.1,
+      route: '/',
+      release: 'dev',
+      renderer: 'react-dom',
+      attribution: '',
+    })
+    expect(rpc).not.toHaveBeenCalled()
+
+    const { client: offline } = fakeClient(undefined, async () => {
+      throw new Error('offline')
+    })
+    const store = createSupabaseSiteMetrics(offline, createMemoryTrackingSession())
+    await expect(
+      store.recordWebVital({
+        metric: 'inp',
+        value: 120,
+        route: '/productos',
+        release: 'dev',
+        renderer: 'react-dom',
+        attribution: 'button.cta',
+      }),
+    ).resolves.toBeUndefined()
+  })
+
+  it('loads the field p75 report and rejects a malformed one', async () => {
+    const vitals: WebVitalsReport = {
+      since: '2026-12-01',
+      rows: [
+        {
+          route: '/producto/$model',
+          release: 'abc1234',
+          renderer: 'react-dom',
+          metric: 'lcp',
+          samples: 10,
+          p75: 2500,
+        },
+      ],
+      attribution: [],
+    }
+    const { client, rpc } = fakeClient({ data: vitals, error: null })
+    expect(await createSupabaseSiteMetrics(client).loadWebVitals(30)).toEqual(vitals)
+    expect(rpc).toHaveBeenCalledWith('web_vitals_metrics', { p_days: 30 })
+
+    const failed = fakeClient({ data: null, error: { message: 'offline' } })
+    await expect(createSupabaseSiteMetrics(failed.client).loadWebVitals(30)).rejects.toThrow(
+      'No se pudieron cargar las métricas',
+    )
+    const malformed = fakeClient({ data: { rows: 'nope' }, error: null })
+    await expect(createSupabaseSiteMetrics(malformed.client).loadWebVitals(30)).rejects.toThrow(
       'No se pudieron cargar las métricas',
     )
   })

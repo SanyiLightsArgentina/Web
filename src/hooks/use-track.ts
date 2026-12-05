@@ -85,3 +85,13 @@ export function useLinkMetrics(days: number) {
   const backend = useBackend()
   return useQuery(linkMetricsQueryOptions(backend, days))
 }
+
+/** Field p75 per route template and release for the admin Metrics tab. */
+export function useWebVitalMetrics(days: number) {
+  const metrics = useBackend().metrics
+  return useQuery({
+    queryKey: ['web-vitals', days],
+    queryFn: () => metrics.loadWebVitals(days),
+    staleTime: 60_000,
+  })
+}
