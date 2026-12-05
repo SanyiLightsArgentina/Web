@@ -2,7 +2,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Eye } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from '@tanstack/react-router'
+import { Link } from '@/components/ui/app-link'
 import { useQuoteToggle } from '@/hooks/use-track'
 import type { ProductPresentation } from '@/lib/product-presentation'
 import { productNavigation } from '@/lib/catalog-location'
@@ -16,11 +17,16 @@ export const ProductCard = ({
   onNavigate?: () => void
 }) => {
   const location = useLocation()
+  const { to, state } = productNavigation(
+    { pathname: location.pathname, search: location.searchStr, state: location.state },
+    product.href,
+  )
   const { has, toggle } = useQuoteToggle()
 
   return (
     <Link
-      {...productNavigation(location, product.href)}
+      to={to}
+      state={state}
       onClick={onNavigate}
       onMouseEnter={() => prefetchRoute(product.href)}
       onFocus={() => prefetchRoute(product.href)}

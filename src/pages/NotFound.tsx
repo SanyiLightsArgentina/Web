@@ -1,4 +1,5 @@
-import { useLocation, Link } from 'react-router-dom'
+import { useLocation } from '@tanstack/react-router'
+import { Link } from '@/components/ui/app-link'
 import { Button } from '@/components/ui/button'
 import { Home, Search, Lightbulb, Zap } from 'lucide-react'
 import { useWhatsAppContact } from '@/hooks/use-contact'

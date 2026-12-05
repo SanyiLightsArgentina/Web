@@ -3,7 +3,7 @@ import { adminSections } from '@/components/admin/admin-sections'
 import { ClientsTab } from '@/components/admin/ClientsTab'
 import { SiteContentTab } from '@/components/admin/SiteContentTab'
 import { useState, useEffect } from 'react'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearch } from '@tanstack/react-router'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { CategoryManager } from '@/components/ui/category-manager'
 import { AdminStats } from '@/components/ui/admin-stats'
@@ -55,15 +55,18 @@ function AdminWorkspace({ onLogout }: { onLogout: () => Promise<void> }) {
     query.addEventListener('change', update)
     return () => query.removeEventListener('change', update)
   }, [])
-  const [searchParams, setSearchParams] = useSearchParams()
-  const initialTab =
-    adminSections.find((s) => s.value === searchParams.get('tab'))?.value ?? 'products'
+  const search = useSearch({ from: '/admin' })
+  const navigate = useNavigate()
+  const initialTab = adminSections.find((s) => s.value === search.tab)?.value ?? 'products'
   const [activeTab, setActiveTab] = useState<string>(initialTab)
   const handleTabChange = (next: string) => {
     setActiveTab(next)
-    const updated = new URLSearchParams(searchParams)
-    updated.set('tab', next)
-    setSearchParams(updated, { replace: true })
+    void navigate({
+      to: '/admin',
+      search: { ...search, tab: next },
+      replace: true,
+      resetScroll: false,
+    })
   }
   const activeSection =
     adminSections.find((section) => section.value === activeTab) || adminSections[0]

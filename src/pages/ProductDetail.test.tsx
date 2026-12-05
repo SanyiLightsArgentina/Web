@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { RouterProvider } from '@tanstack/react-router'
 import { expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import { QuoteListProvider } from '@/hooks/use-quote-list'
 import { defaultSettings } from '@/lib/site-settings'
 import { testBackend } from '@/test/backend'
+import { createTestRouter, loadTestRouter } from '@/test/router'
 import ProductDetail from './ProductDetail'
 
 it('renders not-found rather than loading for a loaded empty catalog', async () => {
@@ -18,16 +19,21 @@ it('renders not-found rather than loading for a loaded empty catalog', async () 
     },
   })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const router = createTestRouter('/producto/missing', [
+    {
+      path: '/producto/$model',
+      element: (
+        <QuoteListProvider>
+          <ProductDetail />
+        </QuoteListProvider>
+      ),
+    },
+  ])
+  await loadTestRouter(router)
   render(
     <BackendProvider backend={backend}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/producto/missing']}>
-          <QuoteListProvider>
-            <Routes>
-              <Route path="/producto/:model" element={<ProductDetail />} />
-            </Routes>
-          </QuoteListProvider>
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>
     </BackendProvider>,
   )

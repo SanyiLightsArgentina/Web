@@ -1,4 +1,5 @@
 import { updateCatalogQuery } from './catalog-query'
+import type { HistoryState } from '@tanstack/react-router'
 
 /** Category absence means all products; display labels are never sentinels. */
 export function catalogHref(categoryName: string | null = null): string {
@@ -23,6 +24,11 @@ export function catalogReturnHref(location: CatalogLocation): string {
     : catalogHref()
 }
 
-export function productNavigation(location: CatalogLocation, href: string) {
+export interface ProductNavigation {
+  to: string
+  state: HistoryState & { catalogUrl: string }
+}
+
+export function productNavigation(location: CatalogLocation, href: string): ProductNavigation {
   return { to: href, state: { catalogUrl: catalogReturnHref(location) } }
 }

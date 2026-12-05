@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from '@tanstack/react-router'
+import { Link } from '@/components/ui/app-link'
 import { ChevronDown } from 'lucide-react'
 import { Button } from './button'
 import { useCatalog } from '@/hooks/use-catalog'

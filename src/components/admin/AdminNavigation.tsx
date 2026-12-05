@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '@/components/ui/app-link'
 import { ArrowUpRight, LogOut, Menu } from 'lucide-react'
 import { adminSections } from './admin-sections'
 import { TabsList, TabsTrigger } from '@/components/ui/tabs'

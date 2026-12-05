@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { RouterProvider } from '@tanstack/react-router'
 import { expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import { GENERAL_WHATSAPP_MESSAGE, whatsappUrl } from '@/lib/contact'
 import { defaultSettings } from '@/lib/site-settings'
 import { testBackend } from '@/test/backend'
+import { createTestRouter, loadTestRouter } from '@/test/router'
 import NotFound from './NotFound'
 
 it('opens WhatsApp through the backend seam and tracks the click on the 404 page', async () => {
@@ -32,12 +33,12 @@ it('opens WhatsApp through the backend seam and tracks the click on the 404 page
   })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
+  const router = createTestRouter('/missing', [{ path: '/missing', element: <NotFound /> }])
+  await loadTestRouter(router)
   render(
     <BackendProvider backend={backend}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/missing']}>
-          <NotFound />
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>
     </BackendProvider>,
   )

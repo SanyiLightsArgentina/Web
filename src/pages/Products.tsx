@@ -6,7 +6,7 @@ import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { useCatalogPosition } from '@/hooks/use-catalog-position'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearch } from '@tanstack/react-router'
 import { Footer } from '@/components/sections/Footer'
 import {
   applyCatalogQuery,
@@ -15,6 +15,7 @@ import {
   updateCatalogQuery,
 } from '@/lib/catalog-query'
 import type { CatalogQueryPatch } from '@/lib/catalog-query'
+import { toSearchParams } from '@/lib/router-search'
 import { presentProduct } from '@/lib/product-presentation'
 import { useCatalog } from '@/hooks/use-catalog'
 import { useSEO } from '@/hooks/useSEO'
@@ -23,13 +24,15 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-r
 
 const Products = () => {
   const location = useLocation()
+  const navigate = useNavigate()
+  const search = useSearch({ from: '/productos' })
+  const params = toSearchParams(search)
 
   useSEO({
     title: 'Productos',
     description:
       'Catálogo de equipos de iluminación profesional Sanyi: cabezales móviles LED, barras zoom, proyectores. Cotizá por WhatsApp.',
   })
-  const [params, setParams] = useSearchParams()
   const criteria = parseCatalogQuery(params)
   const {
     text: searchQuery,
@@ -38,17 +41,26 @@ const Products = () => {
     page: requestedPage,
   } = criteria
   const changeQuery = (patch: CatalogQueryPatch) => {
-    setParams((previous) => updateCatalogQuery(previous, patch), { replace: true })
+    void navigate({
+      to: '/productos',
+      search: Object.fromEntries(updateCatalogQuery(params, patch)),
+      replace: true,
+      resetScroll: false,
+    })
   }
 
   const { products, categories, isLoaded, error, refetch } = useCatalog()
   const filteredProducts = applyCatalogQuery(products, criteria, categories)
   const page = paginate(filteredProducts, requestedPage)
   useTrackSearch(isLoaded ? searchQuery : '', filteredProducts.length)
-  useCatalogPosition(location.pathname + location.search, isLoaded)
+  useCatalogPosition(location.pathname + location.searchStr, isLoaded)
 
   const goToPage = (next: number) => {
-    setParams((previous) => updateCatalogQuery(previous, { pagina: next }))
+    void navigate({
+      to: '/productos',
+      search: Object.fromEntries(updateCatalogQuery(params, { pagina: next })),
+      resetScroll: false,
+    })
   }
 
   const goToFirstPage = () => goToPage(1)

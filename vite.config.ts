@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
+import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import path from 'node:path'
 
 // https://vite.dev/config/
@@ -13,7 +14,11 @@ export default defineConfig({
   // Final plugin order (later migration PRs slot in here):
   // TanStack Router (autoCodeSplitting) → StyleX → react() → Babel with
   // reactCompilerPreset() → redact() from @tanstack/redact/vite.
-  plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
+  plugins: [
+    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    react(),
+    babel({ presets: [reactCompilerPreset()] }),
+  ],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

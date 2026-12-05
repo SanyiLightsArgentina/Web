@@ -1,18 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { RouterProvider, useLocation } from '@tanstack/react-router'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import type { AdminAuthStore, PanelUser } from '@/lib/auth'
 import { defaultSettings } from '@/lib/site-settings'
 import { testBackend } from '@/test/backend'
+import { createTestRouter, loadTestRouter } from '@/test/router'
 import AdminRoute from './Admin'
 
 function Location() {
   return <p data-testid="location">{useLocation().pathname}</p>
 }
 
-function renderAdmin(auth: AdminAuthStore, parts: Parameters<typeof testBackend>[0] = {}) {
+async function renderAdmin(auth: AdminAuthStore, parts: Parameters<typeof testBackend>[0] = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const backend = testBackend({
     auth,
@@ -23,15 +24,21 @@ function renderAdmin(auth: AdminAuthStore, parts: Parameters<typeof testBackend>
     },
     ...parts,
   })
+  const router = createTestRouter(
+    '/admin',
+    [{ path: '/admin', element: <AdminRoute /> }, { path: '/vendedores' }],
+    (children) => (
+      <>
+        <Location />
+        {children}
+      </>
+    ),
+  )
+  await loadTestRouter(router)
   return render(
     <BackendProvider backend={backend}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/admin']}>
-          <Routes>
-            <Route path="/admin" element={<AdminRoute />} />
-            <Route path="*" element={<Location />} />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>
     </BackendProvider>,
   )
@@ -48,7 +55,7 @@ describe('AdminRoute', () => {
       observe: () => () => {},
     }
 
-    renderAdmin(auth)
+    await renderAdmin(auth)
 
     const userInput = await screen.findByLabelText(/^usuario$/i)
     const passInput = screen.getByLabelText(/^contraseña$/i)
@@ -64,7 +71,7 @@ describe('AdminRoute', () => {
 
   it('sends a signed-in seller to their own login page', async () => {
     const seller: PanelUser = { id: 'u2', username: 'juan', role: 'seller' }
-    renderAdmin({
+    await renderAdmin({
       authenticate: async () => seller,
       getSession: async () => seller,
       signOut: async () => {},

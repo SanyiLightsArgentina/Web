@@ -1,11 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { RouterProvider } from '@tanstack/react-router'
 import { expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import { QuoteListProvider } from '@/hooks/use-quote-list'
 import { testBackend } from '@/test/backend'
+import { createTestRouter, loadTestRouter } from '@/test/router'
 import { parseSiteSettings } from '@/lib/site-settings'
 import type { PriceList } from '@/lib/price-list'
 import PriceListRoute from './PriceList'
@@ -45,7 +46,7 @@ const list: PriceList = {
   ],
 }
 
-function renderAt(
+async function renderAt(
   token: string,
   loadByToken = vi.fn(async (value: string) => (value === 'ok' ? list : null)),
 ) {
@@ -62,18 +63,23 @@ function renderAt(
       loadSiteSettings: async () => parseSiteSettings(null),
     },
   })
+  const router = createTestRouter(`/lista/${token}`, [
+    {
+      path: '/lista/$token',
+      element: (
+        <QuoteListProvider>
+          <PriceListRoute />
+        </QuoteListProvider>
+      ),
+    },
+  ])
+  await loadTestRouter(router)
   render(
     <BackendProvider backend={backend}>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <MemoryRouter initialEntries={[`/lista/${token}`]}>
-          <QuoteListProvider>
-            <Routes>
-              <Route path="/lista/:token" element={<PriceListRoute />} />
-            </Routes>
-          </QuoteListProvider>
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>
     </BackendProvider>,
   )
@@ -81,7 +87,7 @@ function renderAt(
 }
 
 it('refuses unknown or revoked links without showing prices', async () => {
-  renderAt('nope')
+  await renderAt('nope')
   expect(
     await screen.findByRole('heading', { name: 'Este enlace no está disponible' }),
   ).toBeInTheDocument()
@@ -90,7 +96,7 @@ it('refuses unknown or revoked links without showing prices', async () => {
 
 it('walks sectors in saved order, shows prices, and records item opens against the link', async () => {
   const user = userEvent.setup()
-  const { track, rememberPriceLink } = renderAt('ok')
+  const { track, rememberPriceLink } = await renderAt('ok')
   expect(await screen.findByText(/actualizado al 01\/12\/2026/)).toBeInTheDocument()
   const tiles = screen.getAllByRole('button', { name: /modelo/ })
   expect(tiles.map((tile) => within(tile).getByText(/Láser|Iluminación/).textContent)).toEqual([
@@ -118,7 +124,7 @@ it('walks sectors in saved order, shows prices, and records item opens against t
 
 it('searches across sectors and shows "Consultar" for items without price', async () => {
   const user = userEvent.setup()
-  renderAt('ok')
+  await renderAt('ok')
   await user.type(await screen.findByRole('searchbox', { name: /Buscar equipo/ }), 'laser')
   expect(screen.getByRole('heading', { name: /Resultados para/ })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /Láser RGB 10W/ })).toHaveTextContent('Consultar')

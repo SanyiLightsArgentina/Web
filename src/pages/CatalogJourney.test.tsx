@@ -1,14 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { RouterProvider, useLocation, useRouter } from '@tanstack/react-router'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import type { Mock } from 'bun:test'
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BackendProvider } from '@/hooks/use-backend'
 import { QuoteListProvider } from '@/hooks/use-quote-list'
 import type { CatalogProduct } from '@/lib/catalog'
 import { defaultSettings } from '@/lib/site-settings'
 import { testBackend } from '@/test/backend'
+import { createTestRouter, loadTestRouter } from '@/test/router'
 import ProductDetail from './ProductDetail'
 import Products from './Products'
 
@@ -36,18 +37,21 @@ function closestLink(element: Element): HTMLAnchorElement {
 
 function LocationProbe() {
   const location = useLocation()
-  const navigate = useNavigate()
+  const router = useRouter()
   return (
     <>
-      <output data-testid="location">{location.pathname + location.search}</output>
-      <button type="button" onClick={() => navigate(-1)}>
+      <output data-testid="location">{location.pathname + location.searchStr}</output>
+      <button type="button" onClick={() => router.history.back()}>
         Browser Back
       </button>
     </>
   )
 }
 
-function renderJourney(entry: string, loadProductsImpl?: () => Promise<Array<CatalogProduct>>) {
+async function renderJourney(
+  entry: string,
+  loadProductsImpl?: () => Promise<Array<CatalogProduct>>,
+) {
   let products = makeProducts()
   const loadProducts = loadProductsImpl ?? (async () => products)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -58,18 +62,24 @@ function renderJourney(entry: string, loadProductsImpl?: () => Promise<Array<Cat
       loadSiteSettings: async () => defaultSettings,
     },
   })
+  const router = createTestRouter(
+    entry,
+    [
+      { path: '/productos', element: <Products /> },
+      { path: '/producto/$model', element: <ProductDetail /> },
+    ],
+    (children) => (
+      <QuoteListProvider>
+        <LocationProbe />
+        {children}
+      </QuoteListProvider>
+    ),
+  )
+  await loadTestRouter(router)
   render(
     <BackendProvider backend={backend}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[entry]}>
-          <QuoteListProvider>
-            <LocationProbe />
-            <Routes>
-              <Route path="/productos" element={<Products />} />
-              <Route path="/producto/:model" element={<ProductDetail />} />
-            </Routes>
-          </QuoteListProvider>
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>
     </BackendProvider>,
   )
@@ -104,7 +114,7 @@ describe('catalog → Product → catalog', () => {
   it('preserves filters, page and position through search and related Products', async () => {
     const user = userEvent.setup()
     const origin = '/productos?categoria=Lights&q=Lamp&nuevos=1&pagina=2'
-    renderJourney(origin)
+    await renderJourney(origin)
     await screen.findByRole('heading', { name: 'Lamp 20' })
     Object.defineProperty(window, 'scrollY', { value: 640 })
     fireEvent.scroll(window)
@@ -112,12 +122,15 @@ describe('catalog → Product → catalog', () => {
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByRole('textbox', { name: 'Buscar productos' }), 'Lamp 00')
     await user.click(within(dialog).getByRole('button', { name: 'Ver Detalles' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Lamp 00' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Volver a Productos' })).toHaveAttribute('href', origin)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lamp 00' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Volver a Productos' })).toHaveAttribute(
+      'href',
+      origin,
+    )
     await user.click(closestLink(screen.getByRole('heading', { name: 'Lamp 01' })))
-    expect(screen.getByRole('heading', { level: 1, name: 'Lamp 01' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lamp 01' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Volver a Productos' }))
-    expect(screen.getByTestId('location')).toHaveTextContent(origin)
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(origin))
     await waitFor(() =>
       expect(scrollToSpy).toHaveBeenLastCalledWith({ top: 640, behavior: 'instant' }),
     )
@@ -127,17 +140,20 @@ describe('catalog → Product → catalog', () => {
   it('preserves ordinary card navigation and browser Back', async () => {
     const user = userEvent.setup()
     const origin = '/productos?categoria=Lights&pagina=2'
-    renderJourney(origin)
+    await renderJourney(origin)
     const lamp20 = await screen.findByRole('heading', { name: 'Lamp 20' })
     await user.click(closestLink(lamp20))
-    expect(screen.getByRole('link', { name: 'Volver a Productos' })).toHaveAttribute('href', origin)
+    expect(await screen.findByRole('link', { name: 'Volver a Productos' })).toHaveAttribute(
+      'href',
+      origin,
+    )
     await user.click(screen.getByRole('button', { name: 'Browser Back' }))
-    expect(screen.getByTestId('location')).toHaveTextContent(origin)
-    expect(screen.getByRole('heading', { name: 'Lamp 20' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(origin))
+    expect(await screen.findByRole('heading', { name: 'Lamp 20' })).toBeInTheDocument()
   })
 
   it('falls back to the unfiltered catalog on direct Product entry', async () => {
-    renderJourney('/producto/Lamp%2000')
+    await renderJourney('/producto/Lamp%2000')
     expect(await screen.findByRole('link', { name: 'Volver a Productos' })).toHaveAttribute(
       'href',
       '/productos',
@@ -147,7 +163,7 @@ describe('catalog → Product → catalog', () => {
   it('retains return context when a Product is no longer available', async () => {
     const user = userEvent.setup()
     const origin = '/productos?categoria=Lights&pagina=2'
-    const { setProducts } = renderJourney(origin)
+    const { setProducts } = await renderJourney(origin)
     const lamp20 = await screen.findByRole('heading', { name: 'Lamp 20' })
     await user.click(closestLink(lamp20))
     await setProducts([])
@@ -155,7 +171,7 @@ describe('catalog → Product → catalog', () => {
       await screen.findByRole('heading', { name: 'Producto no encontrado' }),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Volver a Productos' }))
-    expect(screen.getByTestId('location')).toHaveTextContent(origin)
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(origin))
   })
 
   it('restores position only after the returned catalog has loaded', async () => {
@@ -164,7 +180,7 @@ describe('catalog → Product → catalog', () => {
     const allProducts = makeProducts()
     let resolveReload!: (next: Array<CatalogProduct>) => void
     let deferReload = false
-    const { queryClient } = renderJourney(origin, () =>
+    const { queryClient } = await renderJourney(origin, () =>
       deferReload
         ? new Promise<Array<CatalogProduct>>((resolve) => {
             resolveReload = resolve
@@ -180,7 +196,7 @@ describe('catalog → Product → catalog', () => {
       queryClient.removeQueries({ queryKey: ['products'] })
     })
     scrollToSpy.mockClear()
-    await user.click(screen.getByRole('link', { name: 'Volver a Productos' }))
+    await user.click(await screen.findByRole('link', { name: 'Volver a Productos' }))
     expect(scrollToSpy).not.toHaveBeenCalled()
     await act(async () => {
       resolveReload(allProducts)
@@ -191,12 +207,14 @@ describe('catalog → Product → catalog', () => {
   })
 
   it('resets pagination when changing filters', async () => {
-    renderJourney('/productos?q=Lamp&pagina=2')
+    await renderJourney('/productos?q=Lamp&pagina=2')
     await screen.findByRole('heading', { name: 'Lamp 20' })
     fireEvent.change(screen.getByPlaceholderText('Buscar productos...'), {
       target: { value: 'Lamp 01' },
     })
-    expect(screen.getByTestId('location')).toHaveTextContent('/productos?q=Lamp+01')
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/productos?q=Lamp+01'),
+    )
     expect(screen.getByTestId('location')).not.toHaveTextContent('pagina=')
   })
 })

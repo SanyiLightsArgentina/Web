@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate } from '@tanstack/react-router'
 import { LoginForm } from '@/components/admin/LoginForm'
 import { SellerWorkspace } from '@/components/admin/SellerWorkspace'
 import { AdminWriteProvider } from '@/hooks/use-admin-write'

@@ -8,7 +8,12 @@ export default defineConfig({
     browser: true,
   },
   // supabase/functions runs on Deno with npm: imports this project cannot type; deno checks it.
-  ignorePatterns: [...(cloudflare.ignorePatterns ?? []), 'dist/**', 'supabase/functions/**'],
+  ignorePatterns: [
+    ...(cloudflare.ignorePatterns ?? []),
+    'dist/**',
+    'supabase/functions/**',
+    'src/routeTree.gen.ts',
+  ],
   rules: {
     'no-unused-vars': [
       'error',

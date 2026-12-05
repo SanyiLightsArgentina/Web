@@ -1,29 +1,36 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { RouterProvider, useLocation } from '@tanstack/react-router'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import type { AdminAuthStore, PanelUser } from '@/lib/auth'
 import type { PriceListLink } from '@/lib/price-list'
 import { testBackend } from '@/test/backend'
+import { createTestRouter, loadTestRouter } from '@/test/router'
 import SellersRoute from './Sellers'
 
 function Location() {
   return <p data-testid="location">{useLocation().pathname}</p>
 }
 
-function renderSellers(auth: AdminAuthStore, parts: Parameters<typeof testBackend>[0] = {}) {
+async function renderSellers(auth: AdminAuthStore, parts: Parameters<typeof testBackend>[0] = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const backend = testBackend({ auth, priceList: { loadLinks: async () => [] }, ...parts })
+  const router = createTestRouter(
+    '/vendedores',
+    [{ path: '/vendedores', element: <SellersRoute /> }, { path: '/admin' }],
+    (children) => (
+      <>
+        <Location />
+        {children}
+      </>
+    ),
+  )
+  await loadTestRouter(router)
   return render(
     <BackendProvider backend={backend}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/vendedores']}>
-          <Routes>
-            <Route path="/vendedores" element={<SellersRoute />} />
-            <Route path="*" element={<Location />} />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>
     </BackendProvider>,
   )
@@ -33,7 +40,7 @@ describe('SellersRoute', () => {
   it('signs a seller in with a pasted password and opens their links', async () => {
     const seller: PanelUser = { id: 'u2', username: 'juan', role: 'seller' }
     const authenticate = vi.fn(async () => seller)
-    renderSellers({
+    await renderSellers({
       authenticate,
       getSession: async () => null,
       signOut: async () => {},
@@ -53,7 +60,7 @@ describe('SellersRoute', () => {
 
   it('sends a signed-in admin to the admin panel', async () => {
     const admin: PanelUser = { id: 'u1', username: 'sanyi', role: 'admin' }
-    renderSellers({
+    await renderSellers({
       authenticate: async () => admin,
       getSession: async () => admin,
       signOut: async () => {},
@@ -81,7 +88,7 @@ describe('SellersRoute', () => {
       label,
       expires_at: days === null ? null : link.expires_at,
     }))
-    renderSellers(
+    await renderSellers(
       {
         authenticate: async () => seller,
         getSession: async () => seller,
