@@ -5,11 +5,9 @@ import babel from '@rolldown/plugin-babel'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import { redact } from '@tanstack/redact/vite'
 import path from 'node:path'
+import { resolveRenderer } from './src/lib/renderer.ts'
 
-const renderer = process.env.RENDERER ?? 'react-dom'
-if (renderer !== 'react-dom' && renderer !== 'redact') {
-  throw new Error(`RENDERER must be "react-dom" or "redact", received "${renderer}"`)
-}
+const renderer = resolveRenderer(process.env.RENDERER)
 
 function isPluginOption(value: unknown): value is PluginOption {
   return typeof value === 'object' && value !== null && 'name' in value
