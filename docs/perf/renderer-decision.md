@@ -226,7 +226,8 @@ old copy through `cp -r` nesting.
 ```bash
 bun ci
 bunx playwright install chromium
-WORK="$(mktemp -d)"
+WORK=/tmp/renderer-compare
+rm -rf "$WORK" && mkdir -p "$WORK"
 
 VITE_PUBLIC_SUPABASE_URL=http://127.0.0.1:8091 \
   VITE_PUBLIC_SUPABASE_ANON_KEY=mock-anon-key bun run build:react-dom
@@ -237,13 +238,27 @@ VITE_PUBLIC_SUPABASE_URL=http://127.0.0.1:8091 \
   VITE_PUBLIC_SUPABASE_ANON_KEY=mock-anon-key bun run build:redact
 cp -r dist "$WORK/redact"
 bun run perf:bytes > "$WORK/redact-bytes.txt"
+```
 
-# Mock on 8091; serve each build from its saved output directory:
-DEV_MOCK_PORT=8091 node scripts/dev-mock/server.mjs   # prints the price-list token
-npx vite preview --port 8090 --strictPort --outDir "$WORK/dom"
-npx vite preview --port 18092 --strictPort --outDir "$WORK/redact"
+The mock runs in the foreground, so start it and both previews in three other
+terminals. The build paths are absolute, so they do not depend on a shared shell
+variable:
 
-# Six interleaved rounds: DOM first on rounds 1, 3, 5; Redact first on 2, 4, 6.
+```bash
+# Terminal 1: mock (prints the price-list token)
+DEV_MOCK_PORT=8091 node scripts/dev-mock/server.mjs
+
+# Terminal 2: React DOM
+npx vite preview --port 8090 --strictPort --outDir /tmp/renderer-compare/dom
+
+# Terminal 3: Redact
+npx vite preview --port 18092 --strictPort --outDir /tmp/renderer-compare/redact
+```
+
+Then run the six interleaved rounds from the build terminal: DOM first on rounds
+1, 3, 5 and Redact first on 2, 4, 6.
+
+```bash
 PERF_BASE_URL=http://127.0.0.1:8090 PERF_PRICE_LIST_TOKEN="<token>" \
   PERF_RUNS=3 PERF_OUTPUT=dom-round1.json bun run perf:scenarios
 PERF_BASE_URL=http://127.0.0.1:18092 PERF_PRICE_LIST_TOKEN="<token>" \
@@ -251,8 +266,11 @@ PERF_BASE_URL=http://127.0.0.1:18092 PERF_PRICE_LIST_TOKEN="<token>" \
 # Then reverse the order for round 2, swap back for round 3, and so on.
 ```
 
-Each scenario JSON keeps every run and sample; the tables above use the median
-of the six per-round medians. The raw per-round numbers are in the appendix.
+The cold-entry and warm-navigation tables use the median of the six per-round
+medians. Typing pools the 54 input → paint samples (9 keystrokes × 6 rounds) and
+takes their median; its Event Timing value is the median of the six per-round
+maxima. The interaction matrix uses the median of its five runs. Each scenario
+JSON keeps every run and sample; the raw per-round numbers are in the appendix.
 
 The forms/portals/Suspense matrix used five interleaved runs per scenario
 (alternating renderer order), a fresh browser context per run, cache on, and the
