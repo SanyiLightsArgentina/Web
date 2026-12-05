@@ -38,16 +38,16 @@ function useAdminWriteSession(): AdminWriteSession {
       await invalidateAfterWrite(client, kind)
       setLastSaved(new Date())
       toast({ title: success })
+      setPending((count) => count - 1)
       return result
     } catch (error) {
+      setPending((count) => count - 1)
       toast({
         variant: 'destructive',
         title: 'No se pudo guardar',
         description: messageOf(error),
       })
       throw error
-    } finally {
-      setPending((count) => count - 1)
     }
   }
 
@@ -62,11 +62,11 @@ function useAdminWriteSession(): AdminWriteSession {
     locked.current = true
     try {
       const value = await run(kind, success, action)
+      locked.current = false
       return { ok: true, value }
     } catch {
-      return { ok: false }
-    } finally {
       locked.current = false
+      return { ok: false }
     }
   }
 
