@@ -1,6 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { queryClient } from '@/lib/queries'
-import { Outlet, useLocation } from '@tanstack/react-router'
+import { Outlet, useLocation, useRouteContext } from '@tanstack/react-router'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 import { Button } from '@/components/ui/button'
@@ -8,10 +7,14 @@ import { Toaster } from '@/components/ui/toaster'
 import { useWhatsAppContact } from '@/hooks/use-contact'
 import { QuoteListProvider } from '@/hooks/use-quote-list'
 import { BackendProvider } from '@/hooks/use-backend'
-import { getSupabaseBackend } from '@/lib/backend'
 import { WhatsAppIcon } from '@/components/ui/whatsapp-icon'
 import { useTrackPageViews } from '@/hooks/use-track'
 import { isPanelPath } from '@/lib/auth'
+import { getSupabaseBackend } from '@/lib/backend'
+import { queryClient } from '@/lib/queries'
+
+/** The production composition root: the router and App share one Backend and cache. */
+export const appContext = { backend: getSupabaseBackend(), queryClient }
 
 export function PageLoader() {
   return (
@@ -54,8 +57,9 @@ function PageViews() {
 }
 
 function App() {
+  const { backend, queryClient } = useRouteContext({ from: '__root__' })
   return (
-    <BackendProvider backend={getSupabaseBackend()}>
+    <BackendProvider backend={backend}>
       <QueryClientProvider client={queryClient}>
         <Toaster />
         <PageViews />

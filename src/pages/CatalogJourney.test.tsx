@@ -127,7 +127,7 @@ describe('catalog → Product → catalog', () => {
       'href',
       origin,
     )
-    await user.click(closestLink(screen.getByRole('heading', { name: 'Lamp 01' })))
+    await user.click(closestLink(await screen.findByRole('heading', { name: 'Lamp 01' })))
     expect(await screen.findByRole('heading', { level: 1, name: 'Lamp 01' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Volver a Productos' }))
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(origin))

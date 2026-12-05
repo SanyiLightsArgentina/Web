@@ -49,7 +49,12 @@ const list: PriceList = {
 async function renderAt(
   token: string,
   loadByToken = vi.fn(async (value: string) => (value === 'ok' ? list : null)),
+  { seed = false }: { seed?: boolean } = {},
 ) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (seed) {
+    queryClient.setQueryData(['price-list', token], list)
+  }
   const track = vi.fn(async () => {})
   const rememberPriceLink = vi.fn()
   const backend = testBackend({
@@ -76,22 +81,27 @@ async function renderAt(
   await loadTestRouter(router)
   render(
     <BackendProvider backend={backend}>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+      <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
     </BackendProvider>,
   )
-  return { track, rememberPriceLink, loadByToken }
+  return { track, rememberPriceLink, loadByToken, queryClient }
 }
 
-it('refuses unknown or revoked links without showing prices', async () => {
+it('refuses unknown or revoked links without showing prices or a retry', async () => {
   await renderAt('nope')
   expect(
     await screen.findByRole('heading', { name: 'Este enlace no está disponible' }),
   ).toBeInTheDocument()
   expect(screen.queryByText(/US\$/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument()
+})
+
+it('does not reload a list the route loader already cached', async () => {
+  const { loadByToken } = await renderAt('ok', undefined, { seed: true })
+  expect(await screen.findByText(/actualizado al 01\/12\/2026/)).toBeInTheDocument()
+  expect(loadByToken).not.toHaveBeenCalled()
 })
 
 it('walks sectors in saved order, shows prices, and records item opens against the link', async () => {

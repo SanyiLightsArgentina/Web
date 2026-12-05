@@ -1,0 +1,95 @@
+import { queryOptions } from '@tanstack/react-query'
+import type { Backend } from '@/lib/backend'
+import {
+  queryKeys,
+  SITE_SETTINGS_STALE_TIME_MS,
+  SUPABASE_GC_TIME_MS,
+  SUPABASE_STALE_TIME_MS,
+} from '@/lib/queries'
+import { countedVisitorId } from '@/lib/site-metrics'
+
+// One definition per read, so route loaders, hooks and intent preloading share
+// the same query key, fetch and cache policy. Queries still run through the
+// Backend in scope, which is what tests replace.
+
+export function productsQueryOptions(backend: Backend) {
+  return queryOptions({
+    queryKey: queryKeys.products,
+    queryFn: () => backend.catalog.loadProducts(),
+    staleTime: SUPABASE_STALE_TIME_MS,
+    gcTime: SUPABASE_GC_TIME_MS,
+  })
+}
+
+export function categoriesQueryOptions(backend: Backend) {
+  return queryOptions({
+    queryKey: queryKeys.categories,
+    queryFn: () => backend.catalog.loadCategories(),
+    staleTime: SUPABASE_STALE_TIME_MS,
+    gcTime: SUPABASE_GC_TIME_MS,
+  })
+}
+
+export function siteSettingsQueryOptions(backend: Backend) {
+  return queryOptions({
+    queryKey: queryKeys.siteSettings,
+    queryFn: () => backend.catalog.loadSiteSettings(),
+    staleTime: SITE_SETTINGS_STALE_TIME_MS,
+  })
+}
+
+/** The client-facing read behind a private link; `data` is null for an unknown or revoked link. */
+export function priceListByTokenQueryOptions(backend: Backend, token: string) {
+  return queryOptions({
+    queryKey: queryKeys.priceList(token),
+    queryFn: () => backend.priceList.loadByToken(token, countedVisitorId()),
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    retry: 1,
+  })
+}
+
+export function priceListItemsQueryOptions(backend: Backend) {
+  return queryOptions({
+    queryKey: queryKeys.priceListItems,
+    queryFn: () => backend.priceList.loadItems(),
+  })
+}
+
+export function priceListSettingsQueryOptions(backend: Backend) {
+  return queryOptions({
+    queryKey: queryKeys.priceListSettings,
+    queryFn: () => backend.priceList.loadSettings(),
+  })
+}
+
+export function priceListLinksQueryOptions(backend: Backend) {
+  return queryOptions({
+    queryKey: queryKeys.priceListLinks,
+    queryFn: () => backend.priceList.loadLinks(),
+  })
+}
+
+export function siteMetricsQueryOptions(backend: Backend, days: number) {
+  return queryOptions({
+    queryKey: queryKeys.siteMetrics(days),
+    queryFn: () => backend.metrics.load(days),
+    staleTime: 60_000,
+  })
+}
+
+export function linkMetricsQueryOptions(backend: Backend, days: number) {
+  return queryOptions({
+    queryKey: queryKeys.linkMetrics(days),
+    queryFn: () => backend.metrics.loadLinks(days),
+    staleTime: 60_000,
+  })
+}
+
+export function sellerAccountsQueryOptions(backend: Backend) {
+  return queryOptions({
+    queryKey: queryKeys.sellers,
+    queryFn: () => backend.sellers.list(),
+  })
+}

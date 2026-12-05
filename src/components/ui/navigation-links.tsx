@@ -3,7 +3,7 @@ import { useLocation } from '@tanstack/react-router'
 import { Link } from '@/components/ui/app-link'
 import { ChevronDown } from 'lucide-react'
 import { Button } from './button'
-import { useCatalog } from '@/hooks/use-catalog'
+import { useCategories } from '@/hooks/use-catalog'
 import { catalogHref } from '@/lib/catalog-location'
 import { prefetchRoute } from '@/lib/route-prefetch'
 
@@ -26,7 +26,7 @@ export function NavigationLinks({
   onContact: (event: MouseEvent) => void
 }) {
   const { pathname } = useLocation()
-  const { categories } = useCatalog()
+  const { categories } = useCategories()
   const mobile = layout === 'mobile'
   const active = (path: string) => (path === '/' ? pathname === '/' : pathname.startsWith(path))
   const categoryLinks = [

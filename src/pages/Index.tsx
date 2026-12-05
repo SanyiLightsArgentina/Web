@@ -18,6 +18,8 @@ const WhyChooseUs = lazy(() =>
   import('@/components/sections/WhyChooseUs').then((m) => ({ default: m.WhyChooseUs })),
 )
 
+const sectionFallback = <div className="min-h-[20rem] bg-background" aria-hidden />
+
 const Index = () => {
   useSEO({
     title: 'Sanyi Lights Argentina - Iluminación Profesional',
@@ -33,10 +35,16 @@ const Index = () => {
     <div className="min-h-screen bg-background">
       <Navigation />
       <HeroSection />
-      <Suspense fallback={<div className="min-h-screen bg-background" aria-hidden />}>
+      <Suspense fallback={sectionFallback}>
         <FeaturedProducts />
+      </Suspense>
+      <Suspense fallback={sectionFallback}>
         <WhyChooseUs />
+      </Suspense>
+      <Suspense fallback={sectionFallback}>
         <ClientsSection />
+      </Suspense>
+      <Suspense fallback={sectionFallback}>
         <SupportSection />
       </Suspense>
       <Footer />

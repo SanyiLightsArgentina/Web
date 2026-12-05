@@ -1,27 +1,43 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { useBackend } from '@/hooks/use-backend'
 import { useAdminWrite } from '@/hooks/use-admin-write'
-import { queryKeys } from '@/lib/queries'
+import {
+  priceListByTokenQueryOptions,
+  priceListItemsQueryOptions,
+  priceListLinksQueryOptions,
+  priceListSettingsQueryOptions,
+  productsQueryOptions,
+} from '@/lib/query-options'
 import type { PriceListDraft, PriceListItem } from '@/lib/price-list'
-import { countedVisitorId } from '@/lib/site-metrics'
+import { siteProductIndex } from '@/lib/price-list'
 
 /** The client-facing read behind a private link. `data` is null for an unknown or revoked link. */
 export function usePriceListByToken(token: string) {
-  const store = useBackend().priceList
-  return useQuery({
-    queryKey: queryKeys.priceList(token),
-    queryFn: () => store.loadByToken(token, countedVisitorId()),
-    staleTime: 0,
-    gcTime: 0,
-    refetchOnMount: 'always',
-    retry: 1,
+  const backend = useBackend()
+  const queryClient = useQueryClient()
+  const options = priceListByTokenQueryOptions(backend, token)
+  // Route loaders await this read before rendering. If the cache already has
+  // the list, skipping the mount refetch keeps the link from loading (and
+  // counting a view) twice; without cached data the mount fetch is unchanged.
+  const alreadyLoaded = queryClient.getQueryData(options.queryKey) !== undefined
+  return useSuspenseQuery({
+    ...options,
+    refetchOnMount: alreadyLoaded ? false : options.refetchOnMount,
   })
+}
+
+/** Site products matched by model, but only once the first view needs the link. */
+export function usePriceListSiteIndex(enabled: boolean) {
+  const backend = useBackend()
+  const { data } = useQuery({ ...productsQueryOptions(backend), enabled })
+  return useMemo(() => siteProductIndex(data ?? []), [data])
 }
 
 /** Admin price-list links, shared by the Price list and Metrics tabs. */
 export function usePriceListLinks() {
-  const store = useBackend().priceList
-  return useQuery({ queryKey: queryKeys.priceListLinks, queryFn: () => store.loadLinks() })
+  const backend = useBackend()
+  return useQuery(priceListLinksQueryOptions(backend))
 }
 
 /** Releases a media session once the work settles. Kept outside hooks so React Compiler never sees a try/finally. */
@@ -35,13 +51,11 @@ async function discardAfter<T>(work: Promise<T>, discard: () => Promise<void>): 
 
 /** Everything the admin Price list tab reads and writes. */
 export function usePriceListAdmin() {
-  const { priceList: store, media } = useBackend()
+  const backend = useBackend()
+  const { priceList: store, media } = backend
   const { run, tryRun } = useAdminWrite()
-  const items = useQuery({ queryKey: queryKeys.priceListItems, queryFn: () => store.loadItems() })
-  const settings = useQuery({
-    queryKey: queryKeys.priceListSettings,
-    queryFn: () => store.loadSettings(),
-  })
+  const items = useQuery(priceListItemsQueryOptions(backend))
+  const settings = useQuery(priceListSettingsQueryOptions(backend))
   const links = usePriceListLinks()
   return {
     items,

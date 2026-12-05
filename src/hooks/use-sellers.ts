@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useBackend } from '@/hooks/use-backend'
 import { useAdminWrite } from '@/hooks/use-admin-write'
-import { queryKeys } from '@/lib/queries'
+import { sellerAccountsQueryOptions } from '@/lib/query-options'
 
 /** Seller accounts for the admin Vendedores tab. */
 export function useSellerAccounts() {
-  const store = useBackend().sellers
+  const backend = useBackend()
+  const { sellers: store } = backend
   const { tryRun, isSaving } = useAdminWrite()
-  const sellers = useQuery({ queryKey: queryKeys.sellers, queryFn: () => store.list() })
+  const sellers = useQuery(sellerAccountsQueryOptions(backend))
   return {
     sellers,
     isSaving,

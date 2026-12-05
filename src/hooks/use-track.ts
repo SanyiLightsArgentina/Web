@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
 import { useBackend } from '@/hooks/use-backend'
 import { useQuoteList } from '@/hooks/use-quote-list'
-import { queryKeys } from '@/lib/queries'
+import { linkMetricsQueryOptions, siteMetricsQueryOptions } from '@/lib/query-options'
 import { channelFor, normalizeSearch, pageFor } from '@/lib/site-metrics'
 import type { EventSource, SiteEvent } from '@/lib/site-metrics'
 
@@ -76,20 +76,12 @@ export function useTrackPageViews(): void {
 
 /** Admin metrics report for the given day window. */
 export function useSiteMetrics(days: number) {
-  const metrics = useBackend().metrics
-  return useQuery({
-    queryKey: queryKeys.siteMetrics(days),
-    queryFn: () => metrics.load(days),
-    staleTime: 60_000,
-  })
+  const backend = useBackend()
+  return useQuery(siteMetricsQueryOptions(backend, days))
 }
 
 /** Per-link numbers for the panel: every link for admins, only their own for sellers. */
 export function useLinkMetrics(days: number) {
-  const metrics = useBackend().metrics
-  return useQuery({
-    queryKey: queryKeys.linkMetrics(days),
-    queryFn: () => metrics.loadLinks(days),
-    staleTime: 60_000,
-  })
+  const backend = useBackend()
+  return useQuery(linkMetricsQueryOptions(backend, days))
 }
