@@ -2,8 +2,8 @@
 // touching production. `npm run dev:mock` starts it and Vite in mock mode (.env.mock).
 //
 // - Login: any username and password signs in as an admin (fake session); a username
-//   that starts with "vendedor", or one created in Vendedores, signs in as a seller, who
-//   only sees the "vendedor" links. Seller accounts (Vendedores) also live in memory.
+//   that starts with "vendedor", or one created in Vendedores, signs in as a seller (at
+//   /vendedores), who only sees the "vendedor" links. Seller accounts (Vendedores) also live in memory.
 // - Price list, links, metrics, tracking and price-list photo uploads live in memory.
 // - Everything else (catalog, site settings, existing photos) is read from the real
 //   project with the anon key, so a write there is rejected by RLS and production
@@ -550,7 +550,9 @@ server.listen(PORT, '127.0.0.1', () => {
     `Supabase mock on ${ORIGIN} · ${items.length} sample items · reads ${UPSTREAM || '(no upstream)'}`,
   )
   console.log(`Admin: http://localhost:${VITE_PORT}/admin (any username and password)`)
-  console.log('Seller: the same page, with a username that starts with "vendedor"')
+  console.log(
+    `Seller: http://localhost:${VITE_PORT}/vendedores (a username that starts with "vendedor")`,
+  )
   console.log(`Price list: http://localhost:${VITE_PORT}/lista/${links.find(isActive).token}`)
   if (process.argv.includes('--vite')) {
     // Exported shell variables beat .env files in Vite: pin the app to the mock.

@@ -28,6 +28,7 @@ import { usePriceListLinks } from '@/hooks/use-price-list'
 import { useSellerAccounts } from '@/hooks/use-sellers'
 import { useToast } from '@/hooks/use-toast'
 import { linkStatus } from '@/lib/price-list'
+import { SELLER_PATH, SITE_ORIGIN } from '@/lib/auth'
 import { SELLER_USERNAME } from '@/lib/sellers'
 import type { SellerAccount } from '@/lib/sellers'
 
@@ -39,9 +40,13 @@ function lastSeen(seller: SellerAccount) {
   return `Último ingreso ${date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}`
 }
 
-/** What to send the seller: where to sign in, with which user and password. */
-export function accessMessage(origin: string, username: string, password: string) {
-  return `Tu acceso a Sanyi Lights para mandar la lista de precios:\n${origin}/admin\nUsuario: ${username}\nContraseña: ${password}`
+/**
+ * What to send the seller: where to sign in, with which user and password. The link always
+ * points at the public site: an account made from a local copy of the panel would otherwise
+ * send the seller to localhost.
+ */
+export function accessMessage(username: string, password: string) {
+  return `Tu acceso a Sanyi Lights para mandar la lista de precios:\n${SITE_ORIGIN}${SELLER_PATH}\nUsuario: ${username}\nContraseña: ${password}`
 }
 
 /**
@@ -83,7 +88,7 @@ export function SellersTab() {
     if (!access) {
       return
     }
-    const text = accessMessage(window.location.origin, access.username, access.password)
+    const text = accessMessage(access.username, access.password)
     try {
       await navigator.clipboard.writeText(text)
       toast({ title: 'Datos de acceso copiados' })
@@ -98,8 +103,8 @@ export function SellersTab() {
         <CardHeader className="pb-3">
           <CardTitle className="text-lg">Cuentas de vendedor</CardTitle>
           <p className="text-xs text-muted-foreground">
-            Cada vendedor entra en /admin con su usuario y solo ve sus links de la lista de precios
-            y lo que miraron sus clientes.
+            Cada vendedor entra en {SELLER_PATH} con su usuario y solo ve sus links de la lista de
+            precios y lo que miraron sus clientes.
           </p>
         </CardHeader>
         <CardContent className="space-y-3">

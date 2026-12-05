@@ -60,8 +60,8 @@ describe('SellersTab', () => {
 
 describe('accessMessage', () => {
   it('has where to sign in, the user and the password', () => {
-    expect(accessMessage('https://sanyi.com.ar', 'juan', 'x1')).toBe(
-      'Tu acceso a Sanyi Lights para mandar la lista de precios:\nhttps://sanyi.com.ar/admin\nUsuario: juan\nContraseña: x1',
+    expect(accessMessage('juan', 'x1')).toBe(
+      'Tu acceso a Sanyi Lights para mandar la lista de precios:\nhttps://sanyilights.com.ar/vendedores\nUsuario: juan\nContraseña: x1',
     )
   })
 })

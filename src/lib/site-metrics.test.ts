@@ -24,8 +24,10 @@ describe('pageFor', () => {
     expect(pageFor('/no-existe')).toBe('other')
   })
 
-  it('skips the admin and paths that only redirect', () => {
+  it('skips the panel and paths that only redirect', () => {
     expect(pageFor('/admin')).toBeNull()
+    expect(pageFor('/vendedores')).toBeNull()
+    expect(pageFor('/vendedoresx')).toBe('other')
     expect(pageFor('/products')).toBeNull()
     expect(pageFor('/download-center')).toBeNull()
   })

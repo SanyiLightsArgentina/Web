@@ -3,7 +3,7 @@ import { adminSections } from '@/components/admin/admin-sections'
 import { ClientsTab } from '@/components/admin/ClientsTab'
 import { SiteContentTab } from '@/components/admin/SiteContentTab'
 import { useState, useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { CategoryManager } from '@/components/ui/category-manager'
 import { AdminStats } from '@/components/ui/admin-stats'
@@ -16,8 +16,8 @@ import { AdminHeader } from '@/components/admin/AdminHeader'
 import { ProductsTab } from '@/components/admin/ProductsTab'
 import { PriceListTab } from '@/components/admin/PriceListTab'
 import { MetricsTab } from '@/components/admin/MetricsTab'
-import { SellerWorkspace } from '@/components/admin/SellerWorkspace'
 import { SellersTab } from '@/components/admin/SellersTab'
+import { SELLER_PATH } from '@/lib/auth'
 
 export default function AdminRoute() {
   useSEO({ title: 'Administración', description: 'Panel de administración', noIndex: true })
@@ -32,12 +32,9 @@ export default function AdminRoute() {
   if (session.status === 'signed-out' || !session.user) {
     return <LoginForm onAuthenticate={session.login} loading={session.isLoggingIn} />
   }
+  // Sellers have their own login; one who signs in here lands on it, already signed in.
   if (session.user.role === 'seller') {
-    return (
-      <AdminWriteProvider>
-        <SellerWorkspace username={session.user.username} onLogout={session.logout} />
-      </AdminWriteProvider>
-    )
+    return <Navigate to={SELLER_PATH} replace />
   }
   return (
     <AdminWriteProvider>

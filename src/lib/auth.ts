@@ -3,6 +3,20 @@ import type { SupabaseClient, User } from '@supabase/supabase-js'
 /** Admins run the whole panel; sellers only make and follow their own price-list links. */
 export type PanelRole = 'admin' | 'seller'
 
+/** Where each role signs in. Sellers have their own login, apart from the admin panel. */
+export const ADMIN_PATH = '/admin'
+export const SELLER_PATH = '/vendedores'
+
+/** The public site this panel belongs to, for links sent to people outside the panel. */
+export const SITE_ORIGIN = 'https://sanyilights.com.ar'
+
+/** Panel pages: no site chrome and no site metrics. */
+export function isPanelPath(pathname: string): boolean {
+  return [ADMIN_PATH, SELLER_PATH].some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  )
+}
+
 /** Panel accounts sign in with `<username>@PANEL_DOMAIN`; Supabase Auth only needs a valid email. */
 export const PANEL_DOMAIN = 'panel.sanyilights.invalid'
 
