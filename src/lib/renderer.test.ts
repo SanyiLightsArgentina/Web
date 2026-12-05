@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { DEFAULT_RENDERER, resolveRenderer } from './renderer'
 
 describe('resolveRenderer', () => {
-  it('defaults to React DOM, the measured winner in docs/perf/renderer-decision.md', () => {
+  it('defaults to React DOM, the measured renderer winner', () => {
     expect(DEFAULT_RENDERER).toBe('react-dom')
     expect(resolveRenderer(undefined)).toBe('react-dom')
   })
