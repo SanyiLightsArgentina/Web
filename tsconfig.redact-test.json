@@ -1,0 +1,28 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "react": ["./node_modules/@tanstack/redact/dist/react/index.js"],
+      "react/jsx-runtime": ["./node_modules/@tanstack/redact/dist/react/jsx-runtime.js"],
+      "react/jsx-dev-runtime": ["./node_modules/@tanstack/redact/dist/react/jsx-runtime.js"],
+      "react/compiler-runtime": ["./node_modules/@tanstack/redact/dist/react/compiler-runtime.js"],
+      "react-dom": ["./node_modules/@tanstack/redact/dist/dom/index.js"],
+      "react-dom/client": ["./node_modules/@tanstack/redact/dist/dom/client.js"],
+      "react-dom/test-utils": ["./node_modules/@tanstack/redact/dist/dom/test-utils.js"],
+      "react-dom/server": ["./node_modules/@tanstack/redact/dist/server/index.js"],
+      "scheduler": ["./node_modules/@tanstack/redact/dist/scheduler/index.js"],
+      "use-sync-external-store": ["./node_modules/@tanstack/redact/dist/react/index.js"],
+      "use-sync-external-store/shim": ["./node_modules/@tanstack/redact/dist/react/index.js"],
+      "use-sync-external-store/shim/index.js": [
+        "./node_modules/@tanstack/redact/dist/react/index.js"
+      ],
+      "use-sync-external-store/shim/with-selector": [
+        "./node_modules/@tanstack/redact/dist/react/index.js"
+      ],
+      "use-sync-external-store/with-selector": [
+        "./node_modules/@tanstack/redact/dist/react/index.js"
+      ]
+    }
+  }
+}

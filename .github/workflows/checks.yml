@@ -78,3 +78,16 @@ jobs:
             exit 0
           fi
           echo "$FILES" | xargs bun test
+
+  renderers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-bun
+      - run: bun ci
+      - name: Build and measure React DOM
+        run: bun run build:react-dom && bun run perf:bytes
+      - name: Build and measure Redact
+        run: bun run build:redact && bun run perf:bytes
+      - name: Redact smoke tests
+        run: bun run test:redact
