@@ -20,110 +20,112 @@ const AlertDialogTrigger = AlertDialogPrimitive_Trigger
 
 const AlertDialogPortal = AlertDialogPrimitive_Portal
 
-const AlertDialogOverlay = React.forwardRef<
-  React.ElementRef<typeof AlertDialogPrimitive_Overlay>,
-  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive_Overlay>
->(({ className, ...props }, ref) => (
-  <AlertDialogPrimitive_Overlay
-    className={cn(
-      'fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-      className,
-    )}
-    {...props}
-    ref={ref}
-  />
-))
-AlertDialogOverlay.displayName = AlertDialogPrimitive_Overlay.displayName
-
-const AlertDialogContent = React.forwardRef<
-  React.ElementRef<typeof AlertDialogPrimitive_Content>,
-  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive_Content>
->(({ className, ...props }, ref) => (
-  <AlertDialogPortal>
-    <AlertDialogOverlay />
-    <AlertDialogPrimitive_Content
-      ref={ref}
+function AlertDialogOverlay({
+  className,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive_Overlay>) {
+  return (
+    <AlertDialogPrimitive_Overlay
       className={cn(
-        'fixed left-[50%] top-[50%] z-50 grid w-[calc(100vw-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-4 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:w-full sm:max-w-lg sm:p-6 sm:rounded-lg touch-manipulation',
+        'fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         className,
       )}
       {...props}
     />
-  </AlertDialogPortal>
-))
-AlertDialogContent.displayName = AlertDialogPrimitive_Content.displayName
+  )
+}
 
-const AlertDialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('flex flex-col space-y-2 text-center sm:text-left', className)} {...props} />
-)
-AlertDialogHeader.displayName = 'AlertDialogHeader'
+function AlertDialogContent({
+  className,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive_Content>) {
+  return (
+    <AlertDialogPortal>
+      <AlertDialogOverlay />
+      <AlertDialogPrimitive_Content
+        className={cn(
+          'fixed left-[50%] top-[50%] z-50 grid w-[calc(100vw-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-4 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:w-full sm:max-w-lg sm:p-6 sm:rounded-lg touch-manipulation',
+          className,
+        )}
+        {...props}
+      />
+    </AlertDialogPortal>
+  )
+}
 
-const AlertDialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
-      'flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:space-x-2 sm:gap-0',
-      className,
-    )}
-    {...props}
-  />
-)
-AlertDialogFooter.displayName = 'AlertDialogFooter'
+function AlertDialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div className={cn('flex flex-col space-y-2 text-center sm:text-left', className)} {...props} />
+  )
+}
 
-const AlertDialogTitle = React.forwardRef<
-  React.ElementRef<typeof AlertDialogPrimitive_Title>,
-  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive_Title>
->(({ className, ...props }, ref) => (
-  <AlertDialogPrimitive_Title
-    ref={ref}
-    className={cn('text-lg font-semibold sm:text-xl', className)}
-    {...props}
-  />
-))
-AlertDialogTitle.displayName = AlertDialogPrimitive_Title.displayName
+function AlertDialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      className={cn(
+        'flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:space-x-2 sm:gap-0',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
 
-const AlertDialogDescription = React.forwardRef<
-  React.ElementRef<typeof AlertDialogPrimitive_Description>,
-  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive_Description>
->(({ className, ...props }, ref) => (
-  <AlertDialogPrimitive_Description
-    ref={ref}
-    className={cn('text-sm text-muted-foreground sm:text-base', className)}
-    {...props}
-  />
-))
-AlertDialogDescription.displayName = AlertDialogPrimitive_Description.displayName
+function AlertDialogTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive_Title>) {
+  return (
+    <AlertDialogPrimitive_Title
+      className={cn('text-lg font-semibold sm:text-xl', className)}
+      {...props}
+    />
+  )
+}
 
-const AlertDialogAction = React.forwardRef<
-  React.ElementRef<typeof AlertDialogPrimitive_Action>,
-  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive_Action>
->(({ className, ...props }, ref) => (
-  <AlertDialogPrimitive_Action
-    ref={ref}
-    className={cn(
-      buttonVariants(),
-      'w-full sm:w-auto h-12 sm:h-10 text-base sm:text-sm',
-      className,
-    )}
-    {...props}
-  />
-))
-AlertDialogAction.displayName = AlertDialogPrimitive_Action.displayName
+function AlertDialogDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive_Description>) {
+  return (
+    <AlertDialogPrimitive_Description
+      className={cn('text-sm text-muted-foreground sm:text-base', className)}
+      {...props}
+    />
+  )
+}
 
-const AlertDialogCancel = React.forwardRef<
-  React.ElementRef<typeof AlertDialogPrimitive_Cancel>,
-  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive_Cancel>
->(({ className, ...props }, ref) => (
-  <AlertDialogPrimitive_Cancel
-    ref={ref}
-    className={cn(
-      buttonVariants({ variant: 'outline' }),
-      'w-full sm:w-auto h-12 sm:h-10 text-base sm:text-sm mt-0 sm:mt-0',
-      className,
-    )}
-    {...props}
-  />
-))
-AlertDialogCancel.displayName = AlertDialogPrimitive_Cancel.displayName
+function AlertDialogAction({
+  className,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive_Action>) {
+  return (
+    <AlertDialogPrimitive_Action
+      className={cn(
+        buttonVariants(),
+        'w-full sm:w-auto h-12 sm:h-10 text-base sm:text-sm',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+function AlertDialogCancel({
+  className,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive_Cancel>) {
+  return (
+    <AlertDialogPrimitive_Cancel
+      className={cn(
+        buttonVariants({ variant: 'outline' }),
+        'w-full sm:w-auto h-12 sm:h-10 text-base sm:text-sm mt-0 sm:mt-0',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
 
 export {
   AlertDialog,
