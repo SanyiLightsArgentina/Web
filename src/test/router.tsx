@@ -36,6 +36,9 @@ export function createTestRouter(
     history: createMemoryHistory({ initialEntries: [entry] }),
     parseSearch,
     stringifySearch,
+    // Production has PageLoader; tests need a committed fallback for suspended
+    // route data, just like the real router.
+    defaultPendingComponent: () => <div aria-hidden>loading</div>,
   })
 }
 

@@ -2,18 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { useBackend } from '@/hooks/use-backend'
 import { parseSiteSettings } from '@/lib/site-settings'
 import type { SiteSectionUpdate } from '@/lib/site-settings'
-import { queryKeys, SITE_SETTINGS_STALE_TIME_MS } from '@/lib/queries'
+import { siteSettingsQueryOptions } from '@/lib/query-options'
 import { useAdminWrite } from '@/hooks/use-admin-write'
 
 export type { SiteSectionUpdate } from '@/lib/site-settings'
 
 export function useSiteSettings() {
-  const read = useBackend().catalog
-  const query = useQuery({
-    queryKey: queryKeys.siteSettings,
-    queryFn: () => read.loadSiteSettings(),
-    staleTime: SITE_SETTINGS_STALE_TIME_MS,
-  })
+  const backend = useBackend()
+  const query = useQuery(siteSettingsQueryOptions(backend))
   return { ...query, settings: query.data ?? parseSiteSettings(null) }
 }
 

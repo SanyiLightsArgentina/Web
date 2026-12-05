@@ -1,10 +1,15 @@
 import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQueries } from '@tanstack/react-query'
 import { useBackend } from '@/hooks/use-backend'
-import { queryKeys, SUPABASE_GC_TIME_MS, SUPABASE_STALE_TIME_MS } from '@/lib/queries'
+import {
+  siteSettingsQueryOptions,
+  productsQueryOptions,
+  categoriesQueryOptions,
+} from '@/lib/query-options'
 import { useSiteSettings } from '@/hooks/use-site-settings'
 import { joinCatalog, orderCategories } from '@/lib/catalog'
 import type { CatalogProduct, Category } from '@/lib/catalog'
+import type { Product } from '@/data/products'
 
 export interface Catalog {
   products: Array<CatalogProduct>
@@ -15,29 +20,29 @@ export interface Catalog {
   refetch: () => void
 }
 
+export interface Categories {
+  categories: Array<Category>
+  isLoaded: boolean
+  error: Error | null
+  refetch: () => void
+}
+
+function joinedCatalog(products: ReadonlyArray<Product>, categories: ReadonlyArray<Category>) {
+  return { products: joinCatalog(products, categories), categories: [...categories] }
+}
+
 /**
  * The single read interface for the catalog. Screens get products already
  * joined to their category and categories already in the admin-defined order.
  * It reads through the Backend in scope, so tests cross the same seam as production.
  */
 export function useCatalog(): Catalog {
-  const read = useBackend().catalog
+  const backend = useBackend()
   const settingsQuery = useSiteSettings()
   const { settings } = settingsQuery
 
-  const productsQuery = useQuery({
-    queryKey: queryKeys.products,
-    queryFn: () => read.loadProducts(),
-    staleTime: SUPABASE_STALE_TIME_MS,
-    gcTime: SUPABASE_GC_TIME_MS,
-  })
-
-  const categoriesQuery = useQuery({
-    queryKey: queryKeys.categories,
-    queryFn: () => read.loadCategories(),
-    staleTime: SUPABASE_STALE_TIME_MS,
-    gcTime: SUPABASE_GC_TIME_MS,
-  })
+  const productsQuery = useQuery(productsQueryOptions(backend))
+  const categoriesQuery = useQuery(categoriesQueryOptions(backend))
 
   const categories = useMemo(
     () => orderCategories(categoriesQuery.data ?? [], settings.category_order),
@@ -59,6 +64,65 @@ export function useCatalog(): Catalog {
       settingsQuery.isSuccess &&
       settingsQuery.fetchStatus === 'idle',
     error: productsQuery.error ?? categoriesQuery.error ?? settingsQuery.error,
+    refetch: () => {
+      void productsQuery.refetch()
+      void categoriesQuery.refetch()
+      void settingsQuery.refetch()
+    },
+  }
+}
+
+/** Categories in the admin-defined order, without reading the product rows. */
+export function useCategories(): Categories {
+  const backend = useBackend()
+  const settingsQuery = useSiteSettings()
+  const categoriesQuery = useQuery(categoriesQueryOptions(backend))
+  const categories = useMemo(
+    () => orderCategories(categoriesQuery.data ?? [], settingsQuery.settings.category_order),
+    [categoriesQuery.data, settingsQuery.settings.category_order],
+  )
+  return {
+    categories,
+    isLoaded: !categoriesQuery.isLoading,
+    error: categoriesQuery.error ?? settingsQuery.error,
+    refetch: () => {
+      void categoriesQuery.refetch()
+      void settingsQuery.refetch()
+    },
+  }
+}
+
+/**
+ * The same catalog, but suspends until the route loader (or the first fetch)
+ * fills the cache. Public route pages use this so the first view never renders
+ * an empty catalog while the loader already had the data.
+ */
+export function useCatalogSuspense(): Catalog {
+  const backend = useBackend()
+  const [productsQuery, categoriesQuery, settingsQuery] = useSuspenseQueries({
+    queries: [
+      productsQueryOptions(backend),
+      categoriesQueryOptions(backend),
+      siteSettingsQueryOptions(backend),
+    ],
+  })
+
+  const { products, categories } = useMemo(
+    () =>
+      joinedCatalog(
+        productsQuery.data,
+        orderCategories(categoriesQuery.data, settingsQuery.data.category_order),
+      ),
+    [productsQuery.data, categoriesQuery.data, settingsQuery.data.category_order],
+  )
+
+  return {
+    products,
+    categories,
+    isLoaded: true,
+    categoryOrderReady:
+      categoriesQuery.fetchStatus === 'idle' && settingsQuery.fetchStatus === 'idle',
+    error: productsQuery.error ?? categoriesQuery.error ?? settingsQuery.error ?? null,
     refetch: () => {
       void productsQuery.refetch()
       void categoriesQuery.refetch()

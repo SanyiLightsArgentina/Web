@@ -7,9 +7,8 @@ import { ArrowLeft, ArrowRight, PlayCircle, Search } from 'lucide-react'
 import { Navigation } from '@/components/ui/navigation'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useBackend } from '@/hooks/use-backend'
-import { usePriceListByToken } from '@/hooks/use-price-list'
+import { usePriceListByToken, usePriceListSiteIndex } from '@/hooks/use-price-list'
 import { useSiteSettings } from '@/hooks/use-site-settings'
-import { useCatalog } from '@/hooks/use-catalog'
 import { productRoute } from '@/lib/catalog-query'
 import { useTrack, useTrackSearch } from '@/hooks/use-track'
 import { useSEO } from '@/hooks/useSEO'
@@ -22,12 +21,32 @@ import {
   groupPriceList,
   searchPriceList,
   siteModelFor,
-  siteProductIndex,
   slug,
 } from '@/lib/price-list'
 import type { PriceListItem, PriceListSector } from '@/lib/price-list'
 import { PRICE_LIST_INQUIRY_MESSAGE, priceListItemMessage, whatsappUrl } from '@/lib/contact'
 import logo from '@/assets/logo.png'
+
+export const PriceListLoadError = ({ onRetry }: { onRetry: () => void }) => (
+  <main className="min-h-screen grid place-items-center bg-neutral-950 px-4 text-center text-white">
+    <div className="max-w-md">
+      <img
+        src={logo}
+        alt="Sanyi Lights Argentina"
+        className="mx-auto mb-6 h-16 w-16 rounded-full bg-white object-contain p-1"
+      />
+      <h1 className="text-3xl font-black italic tracking-tight mb-3">No pudimos cargar la lista</h1>
+      <p className="text-neutral-300 mb-6">Revisá tu conexión y volvé a intentar.</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="rounded-full bg-primary px-5 py-3 font-semibold"
+      >
+        Reintentar
+      </button>
+    </div>
+  </main>
+)
 
 export default function PriceListRoute() {
   const { token } = useParams({ from: '/lista/$token' })
@@ -56,7 +75,10 @@ export default function PriceListRoute() {
       </div>
     )
   }
-  if (list.isError || !list.data) {
+  if (list.isError) {
+    return <PriceListLoadError onRetry={() => void list.refetch()} />
+  }
+  if (!list.data) {
     return (
       <main className="min-h-screen grid place-items-center bg-neutral-950 px-4 text-center text-white">
         <div className="max-w-md">
@@ -66,29 +88,17 @@ export default function PriceListRoute() {
             className="mx-auto mb-6 h-16 w-16 rounded-full bg-white object-contain p-1"
           />
           <h1 className="text-3xl font-black italic tracking-tight mb-3">
-            {list.isError ? 'No pudimos cargar la lista' : 'Este enlace no está disponible'}
+            Este enlace no está disponible
           </h1>
           <p className="text-neutral-300 mb-6">
-            {list.isError
-              ? 'Revisá tu conexión y volvé a intentar.'
-              : 'Pedile a tu vendedor un enlace nuevo a la lista de precios.'}
+            Pedile a tu vendedor un enlace nuevo a la lista de precios.
           </p>
-          {list.isError ? (
-            <button
-              type="button"
-              onClick={() => list.refetch()}
-              className="rounded-full bg-primary px-5 py-3 font-semibold"
-            >
-              Reintentar
-            </button>
-          ) : (
-            <Link
-              to="/productos"
-              className="rounded-full bg-primary px-5 py-3 font-semibold inline-block"
-            >
-              Ver el catálogo
-            </Link>
-          )}
+          <Link
+            to="/productos"
+            className="rounded-full bg-primary px-5 py-3 font-semibold inline-block"
+          >
+            Ver el catálogo
+          </Link>
         </div>
       </main>
     )
@@ -117,10 +127,13 @@ function PriceListView({
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<PriceListItem | null>(null)
   const { settings } = useSiteSettings()
-  const { products } = useCatalog()
   const track = useTrack()
   const phone = settings.contact.phone
-  const siteIndex = useMemo(() => siteProductIndex(products), [products])
+  // The sector tiles are the first view; the catalog is only read once a list
+  // of equipment (sector/family or a search) can show "Ficha y videos".
+  const siteIndex = usePriceListSiteIndex(
+    Boolean(search.sector || search.familia) || query.trim() !== '',
+  )
   const sectors = useMemo(() => groupPriceList(items, sectorOrder), [items, sectorOrder])
   const results = useMemo(() => searchPriceList(items, query), [items, query])
   useTrackSearch(query, results.length, 'price_list')
@@ -285,7 +298,7 @@ function PriceListView({
               ['/soporte', 'Soporte'],
               ['/about', 'Nosotros'],
             ].map(([to, label]) => (
-              <Link key={to} to={to} className="underline-offset-4 hover:underline">
+              <Link key={to} to={to} preload={false} className="underline-offset-4 hover:underline">
                 {label}
               </Link>
             ))}

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigation } from '@/components/ui/navigation'
 import { ProductCard } from '@/components/ui/product-card'
 import { Badge } from '@/components/ui/badge'
@@ -7,7 +8,6 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { useCatalogPosition } from '@/hooks/use-catalog-position'
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router'
-import { Footer } from '@/components/sections/Footer'
 import {
   applyCatalogQuery,
   paginate,
@@ -17,10 +17,46 @@ import {
 import type { CatalogQueryPatch } from '@/lib/catalog-query'
 import { toSearchParams } from '@/lib/router-search'
 import { presentProduct } from '@/lib/product-presentation'
-import { useCatalog } from '@/hooks/use-catalog'
+import { useCatalogSuspense } from '@/hooks/use-catalog'
 import { useSEO } from '@/hooks/useSEO'
 import { useTrackSearch } from '@/hooks/use-track'
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+
+// Below the first view: the footer downloads after the catalog is on screen.
+const Footer = lazy(() =>
+  import('@/components/sections/Footer').then((module) => ({ default: module.Footer })),
+)
+
+const FooterFallback = () => (
+  <Suspense fallback={null}>
+    <Footer />
+  </Suspense>
+)
+
+export const ProductsLoadError = ({ onRetry }: { onRetry: () => void }) => (
+  <div className="min-h-screen bg-background">
+    <Navigation />
+    <div className="pt-20">
+      <div className="container mx-auto px-4 py-6 sm:py-8">
+        <div className="mb-6 sm:mb-8">
+          <h1 className="text-3xl sm:text-4xl font-bold mb-3 sm:mb-4">Nuestros Productos</h1>
+          <p className="text-lg sm:text-xl text-muted-foreground">
+            Equipos de iluminación profesional para todos tus eventos
+          </p>
+        </div>
+        <div className="text-center py-8 sm:py-12" role="alert">
+          <p className="text-base sm:text-lg text-red-600 mb-4">
+            No se pudo cargar el catálogo. Revisá tu conexión y volvé a intentar.
+          </p>
+          <Button variant="outline" onClick={onRetry}>
+            Reintentar
+          </Button>
+        </div>
+      </div>
+    </div>
+    <FooterFallback />
+  </div>
+)
 
 const Products = () => {
   const location = useLocation()
@@ -49,11 +85,15 @@ const Products = () => {
     })
   }
 
-  const { products, categories, isLoaded, error, refetch } = useCatalog()
+  const { products, categories, isLoaded, error, refetch } = useCatalogSuspense()
   const filteredProducts = applyCatalogQuery(products, criteria, categories)
   const page = paginate(filteredProducts, requestedPage)
   useTrackSearch(isLoaded ? searchQuery : '', filteredProducts.length)
   useCatalogPosition(location.pathname + location.searchStr, isLoaded)
+
+  if (error) {
+    return <ProductsLoadError onRetry={refetch} />
+  }
 
   const goToPage = (next: number) => {
     void navigate({
@@ -144,9 +184,7 @@ const Products = () => {
 
           <div className="mb-4 sm:mb-6">
             <div className="text-sm sm:text-base text-muted-foreground">
-              {error ? (
-                <span className="text-red-600">No se pudo cargar el catálogo.</span>
-              ) : isLoaded ? (
+              {isLoaded ? (
                 <>
                   {page.total} productos encontrados
                   {selectedCategory && (
@@ -178,16 +216,7 @@ const Products = () => {
             </div>
           </div>
 
-          {error ? (
-            <div className="text-center py-8 sm:py-12" role="alert">
-              <p className="text-base sm:text-lg text-red-600 mb-4">
-                No se pudo cargar el catálogo. Revisá tu conexión y volvé a intentar.
-              </p>
-              <Button variant="outline" onClick={() => refetch()}>
-                Reintentar
-              </Button>
-            </div>
-          ) : !isLoaded ? (
+          {!isLoaded ? (
             <div className="text-center py-8 sm:py-12">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
               <p className="text-muted-foreground text-base sm:text-lg">Cargando productos...</p>
@@ -298,7 +327,7 @@ const Products = () => {
         </div>
       </div>
 
-      <Footer />
+      <FooterFallback />
     </div>
   )
 }

@@ -1,12 +1,11 @@
 import { Navigation } from '@/components/ui/navigation'
 import { Button } from '@/components/ui/button'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from '@tanstack/react-router'
 import { catalogReturnHref } from '@/lib/catalog-location'
-import { Footer } from '@/components/sections/Footer'
 import { relatedProducts as selectRelatedProducts } from '@/lib/catalog-query'
 import { findProductByModel } from '@/lib/catalog'
-import { useCatalog } from '@/hooks/use-catalog'
+import { useCatalogSuspense } from '@/hooks/use-catalog'
 import { useSEO } from '@/hooks/useSEO'
 import { useTrack } from '@/hooks/use-track'
 import { primaryProductImage } from '@/lib/product-images'
@@ -15,17 +14,49 @@ import {
   ProductTechnicalDescription,
   ProductImageGallery,
   ProductSpecifications,
-  ProductVideos,
-  RelatedProducts,
 } from '@/components/product'
 
+// Below the first view: their chunks download after the product is on screen.
+const ProductVideos = lazy(() =>
+  import('@/components/product/ProductVideos').then((module) => ({
+    default: module.ProductVideos,
+  })),
+)
+const RelatedProducts = lazy(() =>
+  import('@/components/product/RelatedProducts').then((module) => ({
+    default: module.RelatedProducts,
+  })),
+)
+// Below the first view: the footer downloads after the product is on screen.
+const Footer = lazy(() =>
+  import('@/components/sections/Footer').then((module) => ({ default: module.Footer })),
+)
+
+const FooterFallback = () => (
+  <Suspense fallback={null}>
+    <Footer />
+  </Suspense>
+)
+
 const MAX_META_DESCRIPTION_LENGTH = 160
+
+export const ProductLoadError = ({ onRetry }: { onRetry: () => void }) => (
+  <div className="min-h-screen bg-background">
+    <Navigation />
+    <div className="pt-20">
+      <div className="container mx-auto px-4 py-8 text-center" role="alert">
+        <p className="text-muted-foreground mb-4">No se pudo cargar el producto.</p>
+        <Button onClick={onRetry}>Reintentar</Button>
+      </div>
+    </div>
+  </div>
+)
 
 const ProductDetail = () => {
   const { model } = useParams({ from: '/producto/$model' })
   const navigate = useNavigate()
   const location = useLocation()
-  const { products, isLoaded, error, refetch } = useCatalog()
+  const { products, isLoaded, error, refetch } = useCatalogSuspense()
 
   const product = findProductByModel(products, model || '')
 
@@ -58,17 +89,7 @@ const ProductDetail = () => {
   }, [productId, track])
 
   if (error) {
-    return (
-      <div className="min-h-screen bg-background">
-        <Navigation />
-        <div className="pt-20">
-          <div className="container mx-auto px-4 py-8 text-center" role="alert">
-            <p className="text-muted-foreground mb-4">No se pudo cargar el producto.</p>
-            <Button onClick={() => refetch()}>Reintentar</Button>
-          </div>
-        </div>
-      </div>
-    )
+    return <ProductLoadError onRetry={refetch} />
   }
 
   if (!isLoaded) {
@@ -145,13 +166,17 @@ const ProductDetail = () => {
             </div>
           </div>
 
-          <ProductVideos videos={product.videos || []} productModel={product.model} />
+          <Suspense fallback={null}>
+            <ProductVideos videos={product.videos || []} productModel={product.model} />
+          </Suspense>
 
-          <RelatedProducts relatedProducts={relatedProducts} />
+          <Suspense fallback={null}>
+            <RelatedProducts relatedProducts={relatedProducts} />
+          </Suspense>
         </div>
       </div>
 
-      <Footer />
+      <FooterFallback />
     </div>
   )
 }

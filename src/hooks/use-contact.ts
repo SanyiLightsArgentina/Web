@@ -9,14 +9,14 @@ import {
   modelsWhatsAppMessage,
   whatsappUrl,
 } from '@/lib/contact'
-import { queryKeys, SITE_SETTINGS_STALE_TIME_MS } from '@/lib/queries'
+import { siteSettingsQueryOptions } from '@/lib/query-options'
 
 /**
  * Opens WhatsApp using the site's configured phone number, routed through
  * BackendProvider and QueryClientProvider instead of global singletons.
  */
 export function useWhatsAppContact() {
-  const { catalog } = useBackend()
+  const backend = useBackend()
   const queryClient = useQueryClient()
   const track = useTrack()
   const { toast } = useToast()
@@ -29,11 +29,7 @@ export function useWhatsAppContact() {
         popup.opener = null
       }
       try {
-        const { contact } = await queryClient.fetchQuery({
-          queryKey: queryKeys.siteSettings,
-          queryFn: () => catalog.loadSiteSettings(),
-          staleTime: SITE_SETTINGS_STALE_TIME_MS,
-        })
+        const { contact } = await queryClient.fetchQuery(siteSettingsQueryOptions(backend))
         const url = whatsappUrl(contact.phone, message)
         if (popup) {
           popup.location.href = url
@@ -49,7 +45,7 @@ export function useWhatsAppContact() {
         })
       }
     },
-    [catalog, queryClient, toast, track],
+    [backend, queryClient, toast, track],
   )
 
   return {
