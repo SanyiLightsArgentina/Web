@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from '@tanstack/react-router'
 import { useBackend } from '@/hooks/use-backend'
 import { useQuoteList } from '@/hooks/use-quote-list'
 import { queryKeys } from '@/lib/queries'

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
+import { Link } from '@/components/ui/app-link'
 import { WhatsAppIcon } from '@/components/ui/whatsapp-icon'
 import HERO_IMAGE from '@/assets/price-list-hero.webp'
 import { ArrowLeft, ArrowRight, PlayCircle, Search } from 'lucide-react'
@@ -9,6 +10,7 @@ import { useBackend } from '@/hooks/use-backend'
 import { usePriceListByToken } from '@/hooks/use-price-list'
 import { useSiteSettings } from '@/hooks/use-site-settings'
 import { useCatalog } from '@/hooks/use-catalog'
+import { productRoute } from '@/lib/catalog-query'
 import { useTrack, useTrackSearch } from '@/hooks/use-track'
 import { useSEO } from '@/hooks/useSEO'
 import {
@@ -28,7 +30,7 @@ import { PRICE_LIST_INQUIRY_MESSAGE, priceListItemMessage, whatsappUrl } from '@
 import logo from '@/assets/logo.png'
 
 export default function PriceListRoute() {
-  const { token = '' } = useParams<{ token: string }>()
+  const { token } = useParams({ from: '/lista/$token' })
   const metrics = useBackend().metrics
   useSEO({
     title: 'Lista de precios',
@@ -109,7 +111,9 @@ function PriceListView({
   sectorOrder: Array<string>
   updatedOn: string | null
 }) {
-  const [params, setParams] = useSearchParams()
+  const { token } = useParams({ from: '/lista/$token' })
+  const search = useSearch({ from: '/lista/$token' })
+  const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<PriceListItem | null>(null)
   const { settings } = useSiteSettings()
@@ -121,16 +125,11 @@ function PriceListView({
   const results = useMemo(() => searchPriceList(items, query), [items, query])
   useTrackSearch(query, results.length, 'price_list')
 
-  const sector = sectors.find((entry) => slug(entry.name) === params.get('sector'))
-  const family = sector?.families.find((entry) => slug(entry.name) === params.get('familia'))
+  const sector = sectors.find((entry) => slug(entry.name) === search.sector)
+  const family = sector?.families.find((entry) => slug(entry.name) === search.familia)
   const go = (next: { sector?: string; familia?: string }) => {
     setQuery('')
-    setParams(
-      Object.fromEntries(Object.entries(next).filter(([, value]) => value)) as Record<
-        string,
-        string
-      >,
-    )
+    void navigate({ to: '/lista/$token', params: { token }, search: next, resetScroll: false })
     document.getElementById('lista')?.scrollIntoView?.({ block: 'start' })
   }
   const open = (item: PriceListItem) => {
@@ -571,7 +570,7 @@ function ItemDialog({
                 </a>
                 {siteModel && (
                   <Link
-                    to={`/producto/${encodeURIComponent(siteModel)}`}
+                    to={productRoute(siteModel)}
                     className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-foreground px-4 font-semibold hover:bg-muted"
                   >
                     <PlayCircle className="h-4 w-4" aria-hidden="true" />

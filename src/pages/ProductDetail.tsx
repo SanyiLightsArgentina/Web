@@ -1,7 +1,7 @@
 import { Navigation } from '@/components/ui/navigation'
 import { Button } from '@/components/ui/button'
 import { useEffect } from 'react'
-import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from '@tanstack/react-router'
 import { catalogReturnHref } from '@/lib/catalog-location'
 import { Footer } from '@/components/sections/Footer'
 import { relatedProducts as selectRelatedProducts } from '@/lib/catalog-query'
@@ -22,7 +22,7 @@ import {
 const MAX_META_DESCRIPTION_LENGTH = 160
 
 const ProductDetail = () => {
-  const { model } = useParams<{ model: string }>()
+  const { model } = useParams({ from: '/producto/$model' })
   const navigate = useNavigate()
   const location = useLocation()
   const { products, isLoaded, error, refetch } = useCatalog()
@@ -98,7 +98,18 @@ const ProductDetail = () => {
               <p className="text-muted-foreground mb-4">
                 El producto &ldquo;{model}&rdquo; no esta disponible.
               </p>
-              <Button onClick={() => navigate(catalogReturnHref(location))}>
+              <Button
+                onClick={() =>
+                  void navigate({
+                    resetScroll: false,
+                    to: catalogReturnHref({
+                      pathname: location.pathname,
+                      search: location.searchStr,
+                      state: location.state,
+                    }),
+                  })
+                }
+              >
                 Volver a Productos
               </Button>
             </div>

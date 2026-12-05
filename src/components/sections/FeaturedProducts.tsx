@@ -1,7 +1,7 @@
 import { ProductCard } from '@/components/ui/product-card'
 import { Button } from '@/components/ui/button'
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link } from '@/components/ui/app-link'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { newProducts } from '@/lib/catalog-query'
 import { presentProduct } from '@/lib/product-presentation'

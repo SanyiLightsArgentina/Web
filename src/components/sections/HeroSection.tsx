@@ -4,7 +4,7 @@ import { parseVideoSource } from '@/lib/video-source'
 import { Button } from '@/components/ui/button'
 import { ArrowRight } from 'lucide-react'
 import { useCarousel } from '@/hooks/use-carousel'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from '@tanstack/react-router'
 import { useCatalog } from '@/hooks/use-catalog'
 import { findProductByModel } from '@/lib/catalog'
 import { modelFromRoute, productRoute as routeForModel } from '@/lib/catalog-query'
@@ -55,14 +55,14 @@ export const HeroSection = () => {
     window.scrollTo(0, 0)
     const model = modelFromRoute(route)
     if (!model) {
-      navigate(route)
+      void navigate({ to: route, resetScroll: false })
       return
     }
     if (isLoaded && products.length > 0 && !findProductByModel(products, model)) {
-      navigate('/productos')
+      void navigate({ to: '/productos', resetScroll: false })
       return
     }
-    navigate(routeForModel(model))
+    void navigate({ to: routeForModel(model), resetScroll: false })
   }
 
   const activeVideo = professionalVideos[activeIndex]

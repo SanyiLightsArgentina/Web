@@ -1,14 +1,16 @@
 import { act, renderHook } from '@testing-library/react'
+import { RouterContextProvider } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'bun:test'
 import type { SiteMetricsStore } from '@/lib/site-metrics'
 import { backendWrapper } from '@/test/backend'
+import { createTestRouter } from '@/test/router'
 import { SEARCH_SETTLE_MS, useTrack, useTrackPageViews, useTrackSearch } from './use-track'
 
 function wrapper(metrics: Partial<SiteMetricsStore>, path = '/producto/SPL-380') {
+  const router = createTestRouter(path)
   return backendWrapper({ metrics }, ({ children }: { children: ReactNode }) => (
-    <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
+    <RouterContextProvider router={router}>{children}</RouterContextProvider>
   ))
 }
 

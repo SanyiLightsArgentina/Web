@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '@/components/ui/app-link'
 import { Download, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { prefetchRoute } from '@/lib/route-prefetch'

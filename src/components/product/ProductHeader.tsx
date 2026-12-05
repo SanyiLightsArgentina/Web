@@ -1,7 +1,8 @@
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ArrowLeft } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from '@tanstack/react-router'
+import { Link } from '@/components/ui/app-link'
 import type { CatalogProduct } from '@/lib/catalog'
 import { useQuoteToggle } from '@/hooks/use-track'
 import { useWhatsAppContact } from '@/hooks/use-contact'
@@ -20,7 +21,11 @@ export const ProductHeader = ({ product }: ProductHeaderProps) => {
     <>
       <div className="mb-4">
         <Link
-          to={catalogReturnHref(location)}
+          to={catalogReturnHref({
+            pathname: location.pathname,
+            search: location.searchStr,
+            state: location.state,
+          })}
           className="inline-flex items-center text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />

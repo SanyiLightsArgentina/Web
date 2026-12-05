@@ -1,19 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { useLocation, useRouter } from '@tanstack/react-router'
 import { describe, expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import { defaultSettings } from '@/lib/site-settings'
 import { testBackend } from '@/test/backend'
+import { renderRoutes } from '@/test/router'
 import { NavigationLinks } from './navigation-links'
 
 function Location() {
   const location = useLocation()
-  const navigate = useNavigate()
+  const router = useRouter()
   return (
     <>
-      <output>{location.pathname + location.search}</output>
-      <button type="button" onClick={() => navigate(-1)}>
+      <output>{location.pathname + location.searchStr}</output>
+      <button type="button" onClick={() => router.history.back()}>
         Back
       </button>
     </>
@@ -35,22 +36,36 @@ describe('category navigation', () => {
         },
       })
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      render(
-        <BackendProvider backend={backend}>
-          <QueryClientProvider client={queryClient}>
-            <MemoryRouter>
-              <NavigationLinks layout={layout} onContact={vi.fn()} onNavigate={onNavigate} />
-              <Location />
-            </MemoryRouter>
-          </QueryClientProvider>
-        </BackendProvider>,
+      await renderRoutes(
+        '/',
+        [
+          {
+            path: '/',
+            element: (
+              <BackendProvider backend={backend}>
+                <QueryClientProvider client={queryClient}>
+                  <NavigationLinks layout={layout} onContact={vi.fn()} onNavigate={onNavigate} />
+                </QueryClientProvider>
+              </BackendProvider>
+            ),
+          },
+          { path: '/productos' },
+        ],
+        (children) => (
+          <>
+            <Location />
+            {children}
+          </>
+        ),
       )
       const link = await waitFor(() => screen.getByRole('link', { name: 'Wash & LED' }))
       fireEvent.click(link)
-      expect(screen.getByRole('status').textContent).toBe('/productos?categoria=Wash+%26+LED')
+      await waitFor(() =>
+        expect(screen.getByRole('status').textContent).toBe('/productos?categoria=Wash+%26+LED'),
+      )
       expect(onNavigate).toHaveBeenCalledOnce()
       fireEvent.click(screen.getByText('Back'))
-      expect(screen.getByRole('status').textContent).toBe('/')
+      await waitFor(() => expect(screen.getByRole('status').textContent).toBe('/'))
     },
   )
 })

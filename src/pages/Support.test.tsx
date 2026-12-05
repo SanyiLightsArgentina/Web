@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { RouterProvider } from '@tanstack/react-router'
 import { expect, it, vi } from 'bun:test'
 import { ProductSpecifications } from '@/components/product/ProductSpecifications'
 import { BackendProvider } from '@/hooks/use-backend'
@@ -8,6 +8,7 @@ import { QuoteListProvider } from '@/hooks/use-quote-list'
 import type { CatalogProduct, Category } from '@/lib/catalog'
 import { defaultSettings } from '@/lib/site-settings'
 import { testBackend } from '@/test/backend'
+import { createTestRouter } from '@/test/router'
 import Support from './Support'
 
 it('refreshes searchable downloads and category buttons when the catalog changes', async () => {
@@ -42,11 +43,18 @@ it('refreshes searchable downloads and category buttons when the catalog changes
   render(
     <BackendProvider backend={backend}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <QuoteListProvider>
-            <Support />
-          </QuoteListProvider>
-        </MemoryRouter>
+        <RouterProvider
+          router={createTestRouter('/', [
+            {
+              path: '/',
+              element: (
+                <QuoteListProvider>
+                  <Support />
+                </QuoteListProvider>
+              ),
+            },
+          ])}
+        />
       </QueryClientProvider>
     </BackendProvider>,
   )
@@ -120,16 +128,23 @@ it('shows the same published files and formats in support and Product specificat
   render(
     <BackendProvider backend={backend}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <QuoteListProvider>
-            <section aria-label="Soporte">
-              <Support />
-            </section>
-            <section aria-label="Especificaciones">
-              <ProductSpecifications contents={contents} />
-            </section>
-          </QuoteListProvider>
-        </MemoryRouter>
+        <RouterProvider
+          router={createTestRouter('/', [
+            {
+              path: '/',
+              element: (
+                <QuoteListProvider>
+                  <section aria-label="Soporte">
+                    <Support />
+                  </section>
+                  <section aria-label="Especificaciones">
+                    <ProductSpecifications contents={contents} />
+                  </section>
+                </QuoteListProvider>
+              ),
+            },
+          ])}
+        />
       </QueryClientProvider>
     </BackendProvider>,
   )
