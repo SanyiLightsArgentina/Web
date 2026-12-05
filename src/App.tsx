@@ -14,6 +14,7 @@ import { BackendProvider } from '@/hooks/use-backend'
 import { getSupabaseBackend } from '@/lib/backend'
 import { WhatsAppIcon } from '@/components/ui/whatsapp-icon'
 import { useTrackPageViews } from '@/hooks/use-track'
+import { isPanelPath } from '@/lib/auth'
 
 // Lazy load pages to reduce initial bundle and improve TTI
 const Products = lazy(() => import('./pages/Products'))
@@ -23,6 +24,7 @@ const About = lazy(() => import('./pages/About'))
 const Videos = lazy(() => import('./pages/Videos'))
 const Support = lazy(() => import('./pages/Support'))
 const Admin = lazy(() => import('./pages/Admin'))
+const Sellers = lazy(() => import('./pages/Sellers'))
 const PriceList = lazy(() => import('./pages/PriceList'))
 
 function PageLoader() {
@@ -40,7 +42,7 @@ function PageLoader() {
 const WhatsAppButton = () => {
   const location = useLocation()
   const { openWhatsApp } = useWhatsAppContact()
-  const isAdminPage = location.pathname === '/admin' || location.pathname.startsWith('/admin/')
+  const isAdminPage = isPanelPath(location.pathname)
   // La lista de precios tiene su propio botón de WhatsApp, que registra el sector de origen.
   const isPriceList = location.pathname.startsWith('/lista/')
 
@@ -85,6 +87,7 @@ function App() {
                   <Route path="/soporte" element={<Support />} />
                   <Route path="/download-center" element={<Navigate to="/soporte" replace />} />
                   <Route path="/admin" element={<Admin />} />
+                  <Route path="/vendedores" element={<Sellers />} />
                   <Route path="/lista/:token" element={<PriceList />} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>

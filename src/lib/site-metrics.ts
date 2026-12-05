@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { isPanelPath } from './auth'
 
 /** Where an event happened: the public site or a client's price list. */
 export const SITE_EVENT_SOURCES = ['site', 'price_list'] as const
@@ -72,7 +73,7 @@ const REDIRECTS = /^\/(products|download-center)\/?$/
 
 /** The section a path belongs to; null for pages that are not measured (the admin, redirects). */
 export function pageFor(pathname: string): SitePage | null {
-  if (pathname.startsWith('/admin') || REDIRECTS.test(pathname)) {
+  if (isPanelPath(pathname) || REDIRECTS.test(pathname)) {
     return null
   }
   return PAGES.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'other'

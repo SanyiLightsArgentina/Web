@@ -7,12 +7,41 @@ import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 import logo from '@/assets/logo.png'
 
+/** Who the form is for: the admin panel at /admin, or sellers at /vendedores. */
+export type LoginAudience = 'admin' | 'seller'
+
+const COPY: Record<
+  LoginAudience,
+  { eyebrow: string; title: string; lead: string; password: string; footer: string }
+> = {
+  admin: {
+    eyebrow: 'Panel Sanyi',
+    title: 'Bienvenido de nuevo',
+    lead: 'Ingresá para gestionar el sitio.',
+    password: 'Contraseña de administrador',
+    footer: 'Panel de administración',
+  },
+  seller: {
+    eyebrow: 'Vendedores',
+    title: 'Ingresá a tus links',
+    lead: 'Creá links de la lista de precios para tus clientes y mirá qué vio cada uno.',
+    password: 'Tu contraseña',
+    footer: 'Acceso de vendedores',
+  },
+}
+
 interface LoginFormProps {
   onAuthenticate: (username: string, password: string) => Promise<void>
   loading?: boolean
+  audience?: LoginAudience
 }
 
-export const LoginForm: React.FC<LoginFormProps> = ({ onAuthenticate, loading = false }) => {
+export const LoginForm: React.FC<LoginFormProps> = ({
+  onAuthenticate,
+  loading = false,
+  audience = 'admin',
+}) => {
+  const copy = COPY[audience]
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -29,7 +58,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onAuthenticate, loading = 
       return
     }
     try {
-      await onAuthenticate(username.trim(), password)
+      // Generated passwords never contain spaces; a pasted one often brings one along.
+      await onAuthenticate(username.trim(), password.trim())
     } catch {
       toast({
         variant: 'destructive',
@@ -65,14 +95,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onAuthenticate, loading = 
             </div>
           </div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary mb-3">
-            Panel Sanyi
+            {copy.eyebrow}
           </p>
           <h1 id="login-title" className="text-3xl font-bold tracking-tight text-foreground mb-3">
-            Bienvenido de nuevo
+            {copy.title}
           </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground mb-8">
-            Ingresá para gestionar el sitio o, si sos vendedor, tus links de la lista de precios.
-          </p>
+          <p className="text-sm leading-relaxed text-muted-foreground mb-8">{copy.lead}</p>
           <form onSubmit={handleSubmit} aria-busy={loading} className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="username" className="text-sm font-medium">
@@ -114,7 +142,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onAuthenticate, loading = 
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Contraseña de administrador"
+                  placeholder={copy.password}
                   autoComplete="current-password"
                   disabled={loading}
                   required
@@ -152,7 +180,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onAuthenticate, loading = 
           </form>
         </section>
         <p className="mt-7 text-center text-xs text-muted-foreground">
-          Sanyi Lights Argentina · Panel de administración
+          Sanyi Lights Argentina · {copy.footer}
         </p>
       </div>
     </main>
