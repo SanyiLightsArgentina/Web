@@ -27,12 +27,25 @@ passes the variable through to Vite; production must not get that variable.
 
 `bun run test:redact` runs a representative subset of React-rendering tests with
 `react`, `react-dom` and the JSX runtimes mapped to Redact's runtime by
-`tsconfig.redact-test.json`. The full suite runs under Redact too, but 21 of 280
-tests fail because the runtime renders synchronously: router navigation and lazy
-Suspense content settle before the assertions that wait through `act`/timers, and
-some form events lose their event object. That is a runtime behavior difference,
-not a broken build, and #35 owns the decision. Until then CI runs the subset that
-exercises rendering, hooks, the catalog and product pages against Redact.
+`tsconfig.redact-test.json`:
+
+- `src/components/admin/ClientsTab.test.tsx`
+- `src/hooks/use-admin-session.test.tsx`
+- `src/components/ui/product-card.test.tsx`
+- `src/components/sections/ClientsSection.test.tsx`
+- `src/pages/NotFound.test.tsx`
+- `src/pages/ProductDetail.test.tsx`
+- `src/hooks/use-carousel.test.tsx`
+- `src/hooks/use-catalog.test.tsx`
+- `src/lib/catalog-location.test.ts`
+- `src/lib/product-presentation.test.ts`
+
+The full suite runs under Redact too, but 21 of 280 tests fail because the runtime
+renders synchronously: router navigation and lazy Suspense content settle before
+the assertions that wait through `act`/timers, and some form events lose their
+event object. That is a runtime behavior difference, not a broken build, and #35
+owns the decision. Until then CI runs the subset that exercises rendering, hooks,
+the catalog and product pages against Redact.
 
 ## Concurrent-feature reliance
 
