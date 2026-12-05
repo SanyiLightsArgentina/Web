@@ -21,15 +21,20 @@ with `RENDERER=redact` and `bun run build:redact`; nothing is deleted.
   VITE_PUBLIC_SUPABASE_ANON_KEY=mock-anon-key bun run build:react-dom` and the
   same with `bun run build:redact`.
 - `scripts/dev-mock/server.mjs` on port 8091, reading the real catalog through
-  the anonymous key. Both preview builds ran at the same time (`vite preview` on
-  8090 for React DOM and 18092 for Redact) so neither renderer paid for a cold
-  server or a different backend.
+  the anonymous key. `.env.local` (or `SUPABASE_UPSTREAM_URL` +
+  `SUPABASE_UPSTREAM_ANON_KEY`) must point at the real project, as in the #20
+  baseline. Both preview builds ran at the same time (`vite preview` on 8090 for
+  React DOM and 18092 for Redact) so neither renderer paid for a cold server or
+  a different backend.
 - Cold entries used a fresh browser context with the HTTP cache disabled through
   CDP. Warm navigation kept the cache. No CPU or network throttling.
-- Cold entry, warm navigation and typing: three runs per scenario, repeated in
-  six interleaved rounds (rounds 1, 3 and 5 ran `DOM → Redact`; rounds 2, 4 and
-  6 ran `Redact → DOM`) and reduced with the median of the per-round medians.
+- Cold entry and warm navigation: three runs per scenario, repeated in six
+  interleaved rounds (rounds 1, 3 and 5 ran `DOM → Redact`; rounds 2, 4 and 6
+  ran `Redact → DOM`) and reduced with the median of the six per-round medians.
   The per-round values are in the raw-samples appendix.
+- Typing used the same rounds. The input → paint median pools all 54 samples
+  (9 keystrokes × 6 rounds); Event Timing reports the median of the six
+  per-round maxima.
 - Forms, portals and Suspense flows: five interleaved runs per scenario with the
   same selectors and page-ready predicates. Lazy tabs and overlays were opened
   without a hover so the cold chunk path is included. Every flow also asserted
@@ -101,21 +106,24 @@ page and scroll restoration stayed correct under both renderers.
 
 Full catalog (70 products), typing `LED` into the search box, which drops the
 list to 52 products. One sample per keystroke: double `requestAnimationFrame`
-after the capture-phase `input` event. Median of 54 samples (9 keystrokes ×
-6 rounds).
+after the capture-phase `input` event. The median pools all 54 samples
+(9 keystrokes × 6 rounds); the per-round medians are shown separately for
+stability.
 
-| Measurement                                | React DOM |   Redact |
-| ------------------------------------------ | --------: | -------: |
-| Input → paint, median                      |     22 ms |    43 ms |
-| Input → paint, per-round medians           | 20–23 ms¹ | 40–47 ms |
-| Event Timing input max (≥ 16 ms threshold) |    184 ms |   184 ms |
+| Measurement                                     | React DOM |   Redact |
+| ----------------------------------------------- | --------: | -------: |
+| Input → paint, pooled median                    |     22 ms |    43 ms |
+| Input → paint, per-round medians                | 20–23 ms¹ | 40–47 ms |
+| Event Timing input max (median of round maxima) |    184 ms |   184 ms |
 
 ¹ One round on the shared box had a 45 ms DOM median (a single slow frame);
-the other five rounds were 20–23 ms. Redact was 40–47 ms in every round. The p95
-is not a stable comparison here because one shared-box outlier moved it, so the
-median and the per-round range are the evidence. Redact roughly doubles
-per-keystroke input latency and misses the 20–21 ms #20 baseline; React DOM holds
-it.
+the other five rounds were 20–23 ms. Redact was 40–47 ms in every round. The
+pooled medians are 22 ms and 43 ms; the six per-round medians are 22.5 ms and
+43.5 ms. Event Timing shows the median of the round maxima (184 ms both); the
+overall maxima were 600 ms and 440 ms, moved by shared-box outliers. The p95 is
+not a stable comparison here for the same reason, so the pooled median and the
+per-round range are the evidence. Redact roughly doubles per-keystroke input
+latency and misses the 20–21 ms #20 baseline; React DOM holds it.
 
 ## Forms, portals and Suspense flows
 
@@ -212,26 +220,28 @@ changes silently.
 
 The second build overwrites `dist`, so keep both builds and point each preview
 at its own copy. `perf:bytes` reads the current `dist` manifest, so run it right
-after each build.
+after each build. Use a fresh work directory so a repeated run cannot serve an
+old copy through `cp -r` nesting.
 
 ```bash
 bun ci
 bunx playwright install chromium
+WORK="$(mktemp -d)"
 
 VITE_PUBLIC_SUPABASE_URL=http://127.0.0.1:8091 \
   VITE_PUBLIC_SUPABASE_ANON_KEY=mock-anon-key bun run build:react-dom
-cp -r dist /tmp/renderer-dom
-bun run perf:bytes > /tmp/renderer-dom-bytes.txt
+cp -r dist "$WORK/dom"
+bun run perf:bytes > "$WORK/dom-bytes.txt"
 
 VITE_PUBLIC_SUPABASE_URL=http://127.0.0.1:8091 \
   VITE_PUBLIC_SUPABASE_ANON_KEY=mock-anon-key bun run build:redact
-cp -r dist /tmp/renderer-redact
-bun run perf:bytes > /tmp/renderer-redact-bytes.txt
+cp -r dist "$WORK/redact"
+bun run perf:bytes > "$WORK/redact-bytes.txt"
 
 # Mock on 8091; serve each build from its saved output directory:
 DEV_MOCK_PORT=8091 node scripts/dev-mock/server.mjs   # prints the price-list token
-npx vite preview --port 8090 --strictPort --outDir /tmp/renderer-dom
-npx vite preview --port 18092 --strictPort --outDir /tmp/renderer-redact
+npx vite preview --port 8090 --strictPort --outDir "$WORK/dom"
+npx vite preview --port 18092 --strictPort --outDir "$WORK/redact"
 
 # Six interleaved rounds: DOM first on rounds 1, 3, 5; Redact first on 2, 4, 6.
 PERF_BASE_URL=http://127.0.0.1:8090 PERF_PRICE_LIST_TOKEN="<token>" \
@@ -296,6 +306,8 @@ typing input -> paint median, rounds 1-6
                  23,23,20,22,22,45 | 40,47,45,42,46,42
 typing input -> paint p95
                  242,124,26,199,120,564 | 125,115,73,79,164,188
+typing event-timing max
+                 248,168,160,200,120,600 | 128,440,240,128,176,192
 
 forms/portals/Suspense median, runs 1-5
 admin-login      413,449,401,367,363 | 413,397,599,560,583
