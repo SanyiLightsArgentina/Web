@@ -32,12 +32,16 @@ Vercel no puede usar canaries: el build image solo ofrece Bun estable `1.4.x`. P
 ### Probar sin tocar producción
 
 ```bash
-bun run dev:mock   # la app contra un Supabase falso local (scripts/dev-mock/)
+bun run dev:mock          # la app contra un Supabase falso local (scripts/dev-mock/)
+bun run dev:mock --stop   # frena solo el mock de esta copia del repo
+node scripts/screenshot.mjs '/admin?tab=clients' --as admin --out /tmp/clientes.png
 ```
+
+- Usa los puertos 8080 (app) y 8081 (mock), u otros libres si están ocupados. Los URLs del que está corriendo quedan en `.dev-mock.json`.
 
 - `/admin` entra con cualquier usuario y contraseña. Los vendedores entran por `/vendedores`: un usuario que empieza con `vendedor` entra como vendedor.
 - La lista de precios, los links, las métricas y las fotos nuevas de la lista viven en memoria, con precios de ejemplo. La consola muestra el link de un cliente de prueba.
-- El catálogo se lee del proyecto real con la clave anónima (de `.env.local`): cualquier escritura ahí la rechaza Supabase.
+- El catálogo se lee del proyecto real con la clave anónima (de `.env.local`; en un worktree, el de la copia principal): cualquier escritura ahí la rechaza Supabase.
 
 ## 🧪 Tests y verificación
 

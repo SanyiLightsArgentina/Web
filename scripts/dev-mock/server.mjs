@@ -1,5 +1,10 @@
 // Local stand-in for Supabase, so the admin and the price list can be seen without
-// touching production. `npm run dev:mock` starts it and Vite in mock mode (.env.mock).
+// touching production. `bun run dev:mock` starts it and Vite in mock mode (.env.mock).
+//
+// - Ports: 8081 (mock) and 8080 (Vite), or free ones when those are taken; set
+//   DEV_MOCK_PORT / DEV_MOCK_VITE_PORT to pin them. The running instance writes its pid
+//   and URLs to .dev-mock.json at the repo root; `bun run dev:mock --stop` stops only
+//   this checkout's instance.
 //
 // - Login: any username and password signs in as an admin (fake session); a username
 //   that starts with "vendedor", or one created in Vendedores, signs in as a seller (at
@@ -7,22 +12,126 @@
 // - Price list, links, metrics, tracking and price-list photo uploads live in memory.
 // - Everything else (catalog, site settings, existing photos) is read from the real
 //   project with the anon key, so a write there is rejected by RLS and production
-//   cannot change. The real URL and anon key come from .env.local, or from
-//   SUPABASE_UPSTREAM_URL and SUPABASE_UPSTREAM_ANON_KEY.
+//   cannot change. The real URL and anon key come from .env.local (this checkout's, or
+//   the main checkout's when this is a git worktree), or from SUPABASE_UPSTREAM_URL and
+//   SUPABASE_UPSTREAM_ANON_KEY.
 import http from 'node:http'
+import net from 'node:net'
 import fs from 'node:fs'
+import path from 'node:path'
 import crypto from 'node:crypto'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { SAMPLE_ITEMS, SAMPLE_LINKS } from './fixtures.mjs'
 
-const PORT = Number(process.env.DEV_MOCK_PORT) || 8081
-const VITE_PORT = Number(process.env.DEV_MOCK_VITE_PORT) || 8080
+const ROOT = path.resolve(import.meta.dirname, '../..')
+const STATE_FILE = path.join(ROOT, '.dev-mock.json')
+
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function readState() {
+  try {
+    const state = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'))
+    return isAlive(state.pid) ? state : undefined
+  } catch {
+    return undefined
+  }
+}
+
+if (process.argv.includes('--stop')) {
+  const state = readState()
+  if (state) {
+    process.kill(state.pid, 'SIGTERM')
+    console.log(`Stopped the mock (pid ${state.pid}, ${state.admin}).`)
+  } else {
+    console.log('No mock running for this checkout.')
+  }
+  fs.rmSync(STATE_FILE, { force: true })
+  process.exit(0)
+}
+
+const running = readState()
+if (running) {
+  console.error(
+    `A mock is already running for this checkout (pid ${running.pid}): ${running.admin}\n` +
+      'Reuse it, or stop it first with `bun run dev:mock --stop`.',
+  )
+  process.exit(1)
+}
+
+function canListenOn(port, host) {
+  return new Promise((done) => {
+    const probe = net.createServer()
+    probe.once('error', () => done(false))
+    probe.listen(port, host, () => probe.close(() => done(true)))
+  })
+}
+
+// Vite listens on every interface and the mock on loopback, so a port is free only
+// when both are.
+async function canListen(port) {
+  return (await canListenOn(port, '127.0.0.1')) && (await canListenOn(port))
+}
+
+function freePort() {
+  return new Promise((done, fail) => {
+    const probe = net.createServer()
+    probe.once('error', fail)
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address()
+      probe.close(() => done(port))
+    })
+  })
+}
+
+// A pinned port is used as is; a default port that is taken becomes a free one, so
+// several worktrees can run their own mock at once.
+async function pickPort(pinned, fallback, taken) {
+  if (pinned) {
+    return Number(pinned)
+  }
+  if (fallback !== taken && (await canListen(fallback))) {
+    return fallback
+  }
+  let port = await freePort()
+  while (port === taken) {
+    port = await freePort()
+  }
+  return port
+}
+
+const PORT = await pickPort(process.env.DEV_MOCK_PORT, 8081)
+const VITE_PORT = await pickPort(process.env.DEV_MOCK_VITE_PORT, 8080, PORT)
 const ORIGIN = `http://127.0.0.1:${PORT}`
 const DAY = 86_400_000
 
+// A git worktree has no .env.local of its own: fall back to the main checkout's.
+function envLocalPath() {
+  const own = path.join(ROOT, '.env.local')
+  if (fs.existsSync(own)) {
+    return own
+  }
+  try {
+    const common = execFileSync(
+      'git',
+      ['rev-parse', '--path-format=absolute', '--git-common-dir'],
+      { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim()
+    return path.join(path.dirname(common), '.env.local')
+  } catch {
+    return own
+  }
+}
+
 function readEnvLocal() {
   try {
-    const text = fs.readFileSync(new URL('../../.env.local', import.meta.url), 'utf8')
+    const text = fs.readFileSync(envLocalPath(), 'utf8')
     const get = (key) =>
       text
         .match(new RegExp(`^${key}=(.+)$`, 'm'))?.[1]
@@ -553,21 +662,55 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log(
     `Seller: http://localhost:${VITE_PORT}/vendedores (a username that starts with "vendedor")`,
   )
-  console.log(`Price list: http://localhost:${VITE_PORT}/lista/${links.find(isActive).token}`)
-  if (process.argv.includes('--vite')) {
+  const priceList = `http://localhost:${VITE_PORT}/lista/${links.find(isActive).token}`
+  console.log(`Price list: ${priceList}`)
+  fs.writeFileSync(
+    STATE_FILE,
+    `${JSON.stringify(
+      {
+        pid: process.pid,
+        mock: ORIGIN,
+        vite: `http://localhost:${VITE_PORT}`,
+        admin: `http://localhost:${VITE_PORT}/admin`,
+        seller: `http://localhost:${VITE_PORT}/vendedores`,
+        priceList,
+      },
+      null,
+      2,
+    )}\n`,
+  )
+  process.on('exit', () => {
+    try {
+      if (JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')).pid === process.pid) {
+        fs.rmSync(STATE_FILE)
+      }
+    } catch {
+      // Already gone or replaced by another run: nothing to clean up.
+    }
+  })
+  if (!process.argv.includes('--vite')) {
+    process.on('SIGINT', () => process.exit(0))
+    process.on('SIGTERM', () => process.exit(0))
+  } else {
     // Exported shell variables beat .env files in Vite: pin the app to the mock.
     const env = {
       ...process.env,
       VITE_PUBLIC_SUPABASE_URL: ORIGIN,
       VITE_PUBLIC_SUPABASE_ANON_KEY: 'mock-anon-key',
     }
+    // Its own process group, so stopping the mock also stops Vite and nothing is left
+    // holding the port.
     const vite = spawn(
       'npx',
       ['vite', '--mode', 'mock', '--port', String(VITE_PORT), '--strictPort'],
-      { stdio: 'inherit', env },
+      { stdio: 'inherit', env, detached: true },
     )
     const stop = (code) => {
-      vite.kill()
+      try {
+        process.kill(-vite.pid, 'SIGTERM')
+      } catch {
+        // Vite already exited.
+      }
       server.close()
       process.exit(code ?? 0)
     }

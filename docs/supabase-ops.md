@@ -11,8 +11,8 @@ supabase migration new <nombre>   # crea supabase/migrations/<timestamp>_<nombre
 bun run test:sql                  # stub + todas las migraciones + scripts/sql-test/*.test.sql
 ```
 
-- Al mergear en `main`, [.github/workflows/supabase-migrations.yml](../.github/workflows/supabase-migrations.yml) aplica las migraciones pendientes a producción. No hay ningún paso manual.
-- En cada PR el mismo workflow muestra lo que aplicaría (`supabase db push --dry-run`) y falla si el PR edita o borra una migración que ya está en `main`.
+- Al mergear en `main`, la integración de Supabase con GitHub aplica las migraciones pendientes a producción ([Deploy de migraciones](#deploy-de-migraciones-github)). No hay ningún paso manual.
+- En cada PR, [.github/workflows/supabase-migrations.yml](../.github/workflows/supabase-migrations.yml) muestra lo que aplicaría (`supabase db push --dry-run`) y falla si el PR edita o borra una migración que ya está en `main`.
 - `supabase migration repair --status reverted|applied <version>` solo se usó una vez, para alinear el historial de producción con el baseline. No hace falta para los cambios nuevos.
 - Un job semanal (`drift`) falla si el historial de migraciones no coincide con el repo o si producción tiene cambios de esquema que ninguna migración registra.
 
@@ -22,12 +22,7 @@ Nunca correr DDL a mano (dashboard, `db query`, `db push` local). Si producción
 
 The `supabase` CLI on the maintainer's machine is already logged in and lists this project (`supabase projects list`). Use it before asking anyone for credentials.
 
-- **Consultas de solo lectura**: link from a scratch folder, never the repo (linking writes a `supabase/` folder), then run a query:
-
-  ```sh
-  cd "$(mktemp -d)" && supabase link --project-ref yxldaywdnpzpfeftctpr
-  supabase db query --linked "select count(*) from public.price_list_items"
-  ```
+- **Consultas de solo lectura**: `scripts/prod-query.sh "select count(*) from public.price_list_items"`. It links once into a cache folder outside the repo (linking writes a `supabase/` folder) and reuses it on later calls.
 
 - **Keys**: `supabase projects api-keys --project-ref yxldaywdnpzpfeftctpr -o json` gives `anon` and `service_role`. Keep the service-role key in a temp file and delete it when done.
 - **Storage**: the REST API with the service-role key (`POST /storage/v1/object/<bucket>/<path>`). Buckets: `product-images` (catalog, client logos, and `price-list/` photos), `product-content`, `product-videos`.
