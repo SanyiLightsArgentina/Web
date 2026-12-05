@@ -255,6 +255,129 @@ const linkRow = ({ created_by, ...row }) => row
 const uploads = new Map()
 const events = []
 
+// Field web-vitals: a few seeded daily-rollup samples so the admin card has a p75 table
+// locally, plus whatever the page records. Localhost visits are not counted by the app.
+const VITAL_BOUNDARIES = {
+  cls: [0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.25, 0.5, 1, 2, 5],
+  default: [
+    100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 8000, 10_000, 30_000,
+    60_000,
+  ],
+}
+const vitals = []
+
+function seedVitals() {
+  const values = {
+    '/producto/$model': {
+      lcp: [1200, 1800, 2400, 3200],
+      inp: [120, 180, 240, 320],
+      cls: [0.02, 0.05, 0.08, 0.12],
+      ttfb: [400, 500, 600, 700],
+      nav: [120, 150, 180, 220],
+    },
+    '/productos': {
+      lcp: [900, 1400, 2000, 2600],
+      inp: [100, 150, 200, 250],
+      cls: [0.01, 0.03, 0.06, 0.09],
+      ttfb: [300, 400, 500, 600],
+      nav: [100, 130, 160, 190],
+    },
+    '/lista/$token': {
+      lcp: [1500, 2200, 2800, 3600],
+      inp: [140, 200, 260, 340],
+      cls: [0.03, 0.06, 0.1, 0.14],
+      ttfb: [450, 550, 650, 750],
+      nav: [130, 170, 210, 240],
+    },
+  }
+  const attribution = { lcp: 'img#hero', inp: 'button.cta', cls: 'div.grid', ttfb: '', nav: '' }
+  for (const [route, metrics] of Object.entries(values)) {
+    for (const [metric, samples] of Object.entries(metrics)) {
+      for (const value of samples) {
+        vitals.push({
+          p_metric: metric,
+          p_value: value,
+          p_route: route,
+          p_release: 'dev',
+          p_renderer: 'react-dom',
+          p_attribution: attribution[metric],
+        })
+      }
+    }
+  }
+  for (const value of [1100, 1600, 2100, 2700]) {
+    vitals.push({
+      p_metric: 'lcp',
+      p_value: value,
+      p_route: '/producto/$model',
+      p_release: 'a19b531',
+      p_renderer: 'react-dom',
+      p_attribution: 'img#hero',
+    })
+  }
+}
+seedVitals()
+
+function vitalUpper(metric, value) {
+  const bounds = metric === 'cls' ? VITAL_BOUNDARIES.cls : VITAL_BOUNDARIES.default
+  return bounds.find((bound) => value <= bound) ?? bounds.at(-1)
+}
+
+function webVitals(days = 30) {
+  const period = Math.max(1, Math.min(Number(days) || 30, 90))
+  const groups = new Map()
+  for (const sample of vitals) {
+    const key = [sample.p_route, sample.p_release, sample.p_renderer, sample.p_metric].join(
+      '\u0000',
+    )
+    const group = groups.get(key) ?? {
+      route: sample.p_route,
+      release: sample.p_release,
+      renderer: sample.p_renderer,
+      metric: sample.p_metric,
+      values: [],
+    }
+    group.values.push(sample.p_value)
+    groups.set(key, group)
+  }
+  const rows = [...groups.values()].map((group) => {
+    const values = [...group.values].sort((a, b) => a - b)
+    const p75 = values[Math.max(0, Math.ceil(values.length * 0.75) - 1)]
+    return {
+      route: group.route,
+      release: group.release,
+      renderer: group.renderer,
+      metric: group.metric,
+      samples: values.length,
+      p75: vitalUpper(group.metric, p75),
+    }
+  })
+  const labels = new Map()
+  for (const sample of vitals) {
+    if (!sample.p_attribution) {
+      continue
+    }
+    const key = [sample.p_metric, sample.p_attribution].join('\u0000')
+    const row = labels.get(key) ?? {
+      metric: sample.p_metric,
+      attribution: sample.p_attribution,
+      samples: 0,
+    }
+    row.samples += 1
+    labels.set(key, row)
+  }
+  return {
+    since: new Date(Date.now() - (period - 1) * DAY).toLocaleDateString('en-CA'),
+    rows: rows.sort(
+      (a, b) =>
+        a.route.localeCompare(b.route) ||
+        a.release.localeCompare(b.release) ||
+        a.metric.localeCompare(b.metric),
+    ),
+    attribution: [...labels.values()].sort((a, b) => b.samples - a.samples),
+  }
+}
+
 const toRow = ({ sort, ...row }) => row
 const sorted = () => [...items].sort((a, b) => a.sort - b.sort || a.id - b.id)
 const idFilter = (url) => (url.searchParams.get('id') ?? '').replace(/^eq\./, '')
@@ -495,6 +618,20 @@ async function handle(req, res, url) {
   if (path === '/rest/v1/rpc/track_site_event' && method === 'POST') {
     events.push(await readJson(req))
     return send(res, 200, null)
+  }
+  if (path === '/rest/v1/rpc/record_web_vital' && method === 'POST') {
+    const sample = await readJson(req)
+    // Like the SQL function: signed-in panel accounts are not site visitors.
+    if (user.role !== 'admin' && user.role !== 'seller') {
+      vitals.push(sample)
+    }
+    return send(res, 200, null)
+  }
+  if (path === '/rest/v1/rpc/web_vitals_metrics' && method === 'POST') {
+    if (user.role !== 'admin') {
+      return send(res, 403, { code: '42501', message: 'Admin session required' })
+    }
+    return send(res, 200, webVitals((await readJson(req)).p_days))
   }
   if (path === '/rest/v1/rpc/site_metrics' && method === 'POST') {
     if (user.role !== 'admin') {

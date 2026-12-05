@@ -8,9 +8,9 @@
     "dev": "vite",
     "dev:mock": "node scripts/dev-mock/server.mjs --vite",
     "test:sql": "sh scripts/sql-test/run.sh",
-    "build": "vite build",
-    "build:react-dom": "RENDERER=react-dom vite build",
-    "build:redact": "RENDERER=redact vite build",
+    "build": "VITE_RELEASE=\"${VITE_RELEASE:-${VERCEL_GIT_COMMIT_SHA:-dev}}\" vite build",
+    "build:react-dom": "RENDERER=react-dom VITE_RENDERER=react-dom vite build",
+    "build:redact": "RENDERER=redact VITE_RENDERER=redact vite build",
     "build:dev": "vite build --mode development",
     "check": "tsc -p tsconfig.app.json --noEmit",
     "lint": "oxlint .",
@@ -48,7 +48,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "^2.6.0",
-    "tailwindcss-animate": "^1.0.7"
+    "tailwindcss-animate": "^1.0.7",
+    "web-vitals": "6.2.3"
   },
   "devDependencies": {
     "@babel/core": "^7.29.0",

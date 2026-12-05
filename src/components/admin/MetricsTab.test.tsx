@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import type { PriceListLink } from '@/lib/price-list'
-import type { LinkMetrics, SiteMetrics } from '@/lib/site-metrics'
+import type { LinkMetrics, SiteMetrics, WebVitalsReport } from '@/lib/site-metrics'
 import { testBackend } from '@/test/backend'
 import { MetricsTab } from './MetricsTab'
 
@@ -53,15 +53,19 @@ const siteMetrics = (overrides: Partial<SiteMetrics> = {}): SiteMetrics => ({
   ...overrides,
 })
 
+const emptyVitals: WebVitalsReport = { since: null, rows: [], attribution: [] }
+
 function renderTab({
   load,
   loadLinks = async () => [],
+  loadWebVitals = async () => emptyVitals,
 }: {
   load: (days: number) => Promise<SiteMetrics>
   loadLinks?: () => Promise<Array<PriceListLink>>
+  loadWebVitals?: (days: number) => Promise<WebVitalsReport>
 }) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const backend = testBackend({ metrics: { load }, priceList: { loadLinks } })
+  const backend = testBackend({ metrics: { load, loadWebVitals }, priceList: { loadLinks } })
   return render(
     <BackendProvider backend={backend}>
       <QueryClientProvider client={queryClient}>
@@ -123,5 +127,76 @@ describe('MetricsTab', () => {
     expect(await screen.findByText('Equipos vistos')).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
     expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows field p75 per route template and release, with the slow elements', async () => {
+    const loadWebVitals = vi.fn(async (_days: number): Promise<WebVitalsReport> => ({
+      since: '2026-12-01',
+      rows: [
+        {
+          route: '/producto/$model',
+          release: 'abc1234',
+          renderer: 'react-dom',
+          metric: 'lcp',
+          samples: 40,
+          p75: 2500,
+        },
+        {
+          route: '/producto/$model',
+          release: 'abc1234',
+          renderer: 'react-dom',
+          metric: 'inp',
+          samples: 30,
+          p75: 200,
+        },
+        {
+          route: '/producto/$model',
+          release: 'abc1234',
+          renderer: 'react-dom',
+          metric: 'cls',
+          samples: 40,
+          p75: 0.1,
+        },
+        {
+          route: '/producto/$model',
+          release: 'abc1234',
+          renderer: 'react-dom',
+          metric: 'ttfb',
+          samples: 40,
+          p75: 600,
+        },
+        {
+          route: '/producto/$model',
+          release: 'abc1234',
+          renderer: 'react-dom',
+          metric: 'nav',
+          samples: 18,
+          p75: 180,
+        },
+      ],
+      attribution: [
+        { metric: 'lcp', attribution: 'img#hero', samples: 12 },
+        { metric: 'inp', attribution: 'button.cta', samples: 8 },
+      ],
+    }))
+    renderTab({ load: async () => siteMetrics(), loadWebVitals })
+
+    expect(await screen.findByText('Velocidad en el campo (p75)')).toBeTruthy()
+    expect(await screen.findByText('/producto/$model')).toBeTruthy()
+    expect(loadWebVitals).toHaveBeenCalledWith(30)
+    expect(screen.getByText('abc1234')).toBeTruthy()
+    expect(screen.getByText('2.50 s')).toBeTruthy()
+    expect(screen.getByText('200 ms')).toBeTruthy()
+    expect(screen.getByText('0.10')).toBeTruthy()
+    expect(screen.getByText(/img#hero/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '7 días' }))
+    await waitFor(() => expect(loadWebVitals).toHaveBeenCalledWith(7))
+  })
+
+  it('says when field samples have not arrived yet', async () => {
+    renderTab({ load: async () => siteMetrics() })
+
+    expect(await screen.findByText(/Todavía no hay muestras de campo/)).toBeTruthy()
   })
 })
