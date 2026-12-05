@@ -1,33 +1,86 @@
-import React from 'react'
-import { cva } from 'class-variance-authority'
-import type { VariantProps } from 'class-variance-authority'
+import type { HTMLAttributes } from 'react'
+import { create, props as stylexProps } from '@stylexjs/stylex'
 
-import { cn } from '@/lib/utils'
+import {
+  colors,
+  fontSize,
+  fontWeight,
+  lineHeight,
+  radius,
+  shadow,
+  space,
+} from '../../styles/tokens.stylex'
 
-const badgeVariants = cva(
-  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
-  {
-    variants: {
-      variant: {
-        default: 'border-transparent bg-primary text-primary-foreground hover:bg-primary/80',
-        secondary:
-          'border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        destructive:
-          'border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80',
-        outline: 'text-foreground',
-      },
-    },
-    defaultVariants: {
-      variant: 'default',
+const styles = create({
+  base: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colors.border,
+    paddingTop: space['0_5'],
+    paddingBottom: space['0_5'],
+    paddingLeft: space['2_5'],
+    paddingRight: space['2_5'],
+    fontSize: fontSize.xs,
+    lineHeight: lineHeight.xs,
+    fontWeight: fontWeight.semibold,
+    transitionProperty:
+      'color, background-color, border-color, text-decoration-color, fill, stroke',
+    transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)',
+    transitionDuration: '150ms',
+    ':focus': {
+      outline: '2px solid transparent',
+      outlineOffset: 2,
+      boxShadow: shadow.focusRing,
     },
   },
-)
+  default: {
+    borderColor: 'transparent',
+    backgroundColor: colors.primary,
+    color: colors.primaryForeground,
+    ':hover': {
+      backgroundColor: colors.primaryHover,
+    },
+  },
+  secondary: {
+    borderColor: 'transparent',
+    backgroundColor: colors.secondary,
+    color: colors.secondaryForeground,
+    ':hover': {
+      backgroundColor: colors.secondaryHover,
+    },
+  },
+  destructive: {
+    borderColor: 'transparent',
+    backgroundColor: colors.destructive,
+    color: colors.destructiveForeground,
+    ':hover': {
+      backgroundColor: colors.destructiveHover,
+    },
+  },
+  outline: {
+    color: colors.foreground,
+  },
+})
 
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
+export type BadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline'
 
-function Badge({ className, variant, ...props }: BadgeProps) {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />
+export interface BadgeProps extends HTMLAttributes<HTMLDivElement> {
+  variant?: BadgeVariant
 }
 
-export { Badge, badgeVariants }
+function Badge({ className, variant = 'default', ...props }: BadgeProps) {
+  const { className: stylexClassName, ...elementProps } = stylexProps(styles.base, styles[variant])
+
+  return (
+    <div
+      {...props}
+      {...elementProps}
+      className={[stylexClassName, className].filter(Boolean).join(' ')}
+    />
+  )
+}
+
+export { Badge }

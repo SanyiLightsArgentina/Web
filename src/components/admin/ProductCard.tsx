@@ -32,7 +32,7 @@ export function ProductCard({ presentation, onEdit, onDelete }: ProductCardProps
               {presentation.model}
             </h3>
             {presentation.isNew && (
-              <Badge className="bg-emerald-50 text-emerald-700 hover:bg-emerald-50 border-0 text-[10px] px-2 py-0.5 font-medium">
+              <Badge className="!bg-emerald-50 !text-emerald-700 hover:!bg-emerald-50 !border-0 !text-[10px] !leading-normal !px-2 py-0.5 !font-medium">
                 Nuevo
               </Badge>
             )}
@@ -48,7 +48,7 @@ export function ProductCard({ presentation, onEdit, onDelete }: ProductCardProps
       <div className="hidden md:block">
         <Badge
           variant="outline"
-          className="font-normal text-muted-foreground text-[11px] border-border bg-muted/20 whitespace-normal"
+          className="!font-normal !text-muted-foreground !text-[11px] !leading-normal border-border !bg-muted/20 whitespace-normal"
         >
           {presentation.categoryLabel}
         </Badge>

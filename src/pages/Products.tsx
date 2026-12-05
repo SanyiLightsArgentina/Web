@@ -108,8 +108,8 @@ const Products = () => {
             <div className="flex flex-wrap gap-2">
               <Badge
                 variant={!selectedCategory ? 'default' : 'secondary'}
-                className={`cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 ${
-                  !selectedCategory ? 'bg-primary text-primary-foreground' : ''
+                className={`cursor-pointer hover:!bg-primary hover:!text-primary-foreground transition-colors !text-xs sm:!text-sm !px-2 sm:!px-3 !py-1 sm:!py-2 ${
+                  !selectedCategory ? '!bg-primary !text-primary-foreground' : ''
                 }`}
                 onClick={() => handleCategorySelect('')}
               >
@@ -119,8 +119,8 @@ const Products = () => {
                 <Badge
                   key={category.id}
                   variant={selectedCategory === category.name ? 'default' : 'secondary'}
-                  className={`cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 ${
-                    selectedCategory === category.name ? 'bg-primary text-primary-foreground' : ''
+                  className={`cursor-pointer hover:!bg-primary hover:!text-primary-foreground transition-colors !text-xs sm:!text-sm !px-2 sm:!px-3 !py-1 sm:!py-2 ${
+                    selectedCategory === category.name ? '!bg-primary !text-primary-foreground' : ''
                   }`}
                   onClick={() => handleCategorySelect(category.name)}
                 >
@@ -140,21 +140,21 @@ const Products = () => {
                   {selectedCategory && (
                     <span className="ml-2">
                       en{' '}
-                      <Badge variant="secondary" className="text-xs sm:text-sm">
+                      <Badge variant="secondary" className="!text-xs sm:!text-sm">
                         {selectedCategory}
                       </Badge>
                     </span>
                   )}
                   {showOnlyNew && (
                     <span className="ml-2">
-                      <Badge variant="secondary" className="text-xs sm:text-sm">
+                      <Badge variant="secondary" className="!text-xs sm:!text-sm">
                         Solo nuevos
                       </Badge>
                     </span>
                   )}
                   {page.totalPages > 1 && (
                     <span className="ml-2">
-                      <Badge variant="outline" className="text-xs sm:text-sm">
+                      <Badge variant="outline" className="!text-xs sm:!text-sm">
                         Página {page.page} de {page.totalPages}
                       </Badge>
                     </span>

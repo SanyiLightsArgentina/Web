@@ -196,7 +196,9 @@ export default function Support() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap gap-2 items-center mb-1">
                         <h3 className="font-bold break-words">{product.model}</h3>
-                        {product.isNew && <Badge className="bg-green-600">Nuevo</Badge>}
+                        {product.isNew && (
+                          <Badge className="!bg-green-600 hover:!bg-primary/80">Nuevo</Badge>
+                        )}
                       </div>
                       <p className="text-sm text-muted-foreground line-clamp-2">
                         {product.description}

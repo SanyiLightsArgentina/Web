@@ -33,7 +33,7 @@ export const ProductCard = ({
               loading="lazy"
             />
             {product.isNew && (
-              <Badge className="absolute top-2 right-2 bg-green-500 hover:bg-green-600 text-white font-semibold text-xs px-2 py-1 shadow-lg">
+              <Badge className="absolute top-2 right-2 !bg-green-500 hover:!bg-green-600 !text-white font-semibold text-xs !px-2 !py-1 shadow-lg">
                 Nuevo
               </Badge>
             )}

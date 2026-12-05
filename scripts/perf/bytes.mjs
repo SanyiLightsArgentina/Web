@@ -10,6 +10,10 @@
 // route chunk closure. "Route-specific startup JS" is the route closure minus
 // what the shell already loads. "First-view CSS" is every CSS file in both
 // closures, again deduplicated.
+//
+// StyleX is extracted into the same CSS asset as Tailwind (appended after it),
+// so the totals above already include it. "StyleX CSS" is the size of the
+// extracted StyleX slice, found by its first token, variable or atomic rule.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, constants } from 'node:zlib'
@@ -117,6 +121,36 @@ const shellKeys = closure(shellKey)
 const shellFiles = collectFiles(shellKeys)
 const shellJs = totals([...shellFiles.files].filter((file) => JS.test(file)))
 
+// StyleX's extracted rules are appended to the CSS asset Vite emits. Find the
+// slice by its first emitted marker: token variables or an @property rule.
+const STYLEX_MARKERS = [':root, .x', '@property --x', String.raw`:not(#\#)`]
+const allCssFiles = new Set()
+for (const entry of Object.values(manifest)) {
+  for (const file of entry.css ?? []) {
+    allCssFiles.add(file)
+  }
+}
+const stylexCss = { raw: 0, brotli: 0, files: [] }
+for (const file of allCssFiles) {
+  const text = readFileSync(join(DIST, file), 'utf8')
+  let start = -1
+  for (const marker of STYLEX_MARKERS) {
+    const at = text.indexOf(marker)
+    if (at !== -1 && (start === -1 || at < start)) {
+      start = at
+    }
+  }
+  if (start === -1) {
+    continue
+  }
+  const slice = Buffer.from(text.slice(start))
+  stylexCss.raw += slice.length
+  stylexCss.brotli += brotliCompressSync(slice, {
+    params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
+  }).length
+  stylexCss.files.push(file)
+}
+
 const report = {
   manifest: '.vite/manifest.json',
   compression: 'brotli quality 11',
@@ -125,6 +159,7 @@ const report = {
     js: shellJs,
     css: totals([...shellFiles.css]),
   },
+  stylexCss,
   routes: [],
 }
 
@@ -163,6 +198,11 @@ if (process.argv.includes('--json')) {
   console.log(
     `Shell (index.html): ${kB(shellJs.brotli)} JS, ${kB(report.shell.css.brotli)} CSS (all of it ships to every route)`,
   )
+  if (stylexCss.files.length > 0) {
+    console.log(
+      `StyleX (extracted): ${kB(stylexCss.brotli)} CSS in ${stylexCss.files.length} file(s), included in first-view CSS`,
+    )
+  }
   console.log('')
   console.log(
     [

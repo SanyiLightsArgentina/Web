@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
+import stylex from '@stylexjs/unplugin'
 import path from 'node:path'
 
 // https://vite.dev/config/
@@ -13,7 +14,13 @@ export default defineConfig({
   // Final plugin order (later migration PRs slot in here):
   // TanStack Router (autoCodeSplitting) → StyleX → react() → Babel with
   // reactCompilerPreset() → redact() from @tanstack/redact/vite.
-  plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
+  // @stylexjs/unplugin appends the extracted StyleX CSS to Vite's single CSS
+  // asset; it has no option to emit a second stylesheet. See README "Estilos".
+  plugins: [
+    stylex.vite({ runtimeInjection: false }),
+    react(),
+    babel({ presets: [reactCompilerPreset()] }),
+  ],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

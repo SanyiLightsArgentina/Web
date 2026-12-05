@@ -74,6 +74,47 @@ Nunca se edita una migración que ya está en `main` (el CI rechaza el PR): el a
 
 Los tests viven junto al código (`src/**/*.test.ts|tsx`). Los helpers puros del catálogo, medios, configuración y presentación se prueban directamente; los componentes se montan con React Testing Library.
 
+## 🎨 Estilos: StyleX y Tailwind
+
+La migración a StyleX es incremental: Tailwind sigue mandando en el resto del sitio y los dos conviven hasta #32. El build extrae el CSS de StyleX (`runtimeInjection: false`) y lo agrega al final del único archivo CSS que emite Vite, después de Tailwind. Por eso StyleX gana los empates de especificidad y el preflight de Tailwind no lo pisa. `bun run perf:bytes` informa por separado el tamaño de la porción de CSS de StyleX.
+
+### Dónde viven los estilos
+
+- `src/styles/tokens.stylex.ts`: colores, radios, tipografía, espaciado, sombras y breakpoints, portados de `src/index.css` y `tailwind.config.ts`.
+- `src/styles/motion.stylex.ts`: nombres de las animaciones portadas de `tailwind.config.ts` y `tailwindcss-animate`. Los `@keyframes` están en `src/index.css` porque StyleX 0.19.2 exige declararlos en el mismo archivo que el estilo que los usa; los componentes los referencian por nombre (`animationName: motion.fadeIn`).
+- Los estilos de cada componente se definen en su propio archivo con `stylex.create`, fuera del componente. No se crean archivos `.css` por componente.
+
+Los imports de tokens son relativos (`../../styles/tokens.stylex`): el plugin de Babel de StyleX no resuelve el alias `@/`. Los breakpoints se usan como condición de una propiedad (`color: { default: '…', [breakpoints.md]: '…' }`), no como clave de primer nivel.
+
+### Patrón de componente
+
+`Badge` ([badge.tsx](src/components/ui/badge.tsx)) es la referencia:
+
+```tsx
+const styles = stylex.create({
+  base: { display: 'inline-flex' /* … */ },
+  default: { backgroundColor: colors.primary /* … */ },
+  outline: { color: colors.foreground },
+})
+
+function Badge({ className, variant = 'default', ...props }: BadgeProps) {
+  const { className: stylexClassName, ...stylexProps } = stylex.props(styles.base, styles[variant])
+  return (
+    <div
+      {...props}
+      {...stylexProps}
+      className={[stylexClassName, className].filter(Boolean).join(' ')}
+    />
+  )
+}
+```
+
+- Las variantes son objetos dentro de `stylex.create` y reemplazan a `cva`. El orden de `stylex.props` decide qué gana: la última variante pisa a la anterior.
+- `className` se concatena para no romper a quien lo pasa, pero **el orden de las clases en el atributo no decide el CSS**. StyleX se emite después de Tailwind y además sube la especificidad (`:not(#\#)`), así que un utilitario de Tailwind que toque la misma propiedad pierde.
+- Durante la convivencia, para pisar un estilo de StyleX desde `className` usá el modificador `!` de Tailwind (`!bg-green-500`, `hover:!bg-green-600`). Es lo que hacen los llamadores de `Badge` que cambian color o tamaño. En código nuevo, agregá una variante de StyleX.
+- No pases utilidades de Tailwind que StyleX ya define sin `!`: pierden en desarrollo y en producción.
+- El modo oscuro no está conectado (no hay clase `.dark` ni utilidades `dark:`), así que los tokens definen solo los valores claros. Si se activa, los valores oscuros de `src/index.css` tienen que pasar a un `stylex.createTheme`.
+
 ## 📁 Estructura del Proyecto
 
 ```
