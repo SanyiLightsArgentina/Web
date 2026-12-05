@@ -1,17 +1,22 @@
-import { primaryProductImage } from '@/lib/product-images'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
-import { Menu, X } from 'lucide-react'
-import { useState } from 'react'
+import { Menu, Search } from 'lucide-react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { SearchDialog } from './search-dialog'
 import { NavigationLinks } from './navigation-links'
-import { useCatalog } from '@/hooks/use-catalog'
-import { findProductByModel } from '@/lib/catalog'
 import logo from '@/assets/logo.png'
 import { useQuoteList } from '@/hooks/use-quote-list'
-import { useWhatsAppContact } from '@/hooks/use-contact'
+
+// Sheets and the search dialog: only downloaded when the visitor reaches for them.
+const loadOverlays = () => import('./navigation-overlays')
+const NavigationOverlays = lazy(() =>
+  loadOverlays().then((module) => ({ default: module.NavigationOverlays })),
+)
+
+const preloadOverlays = () => {
+  // A speculative download must not turn a hover into an unhandled rejection.
+  void loadOverlays().catch(() => {})
+}
 
 const scrollToContact = (event: MouseEvent) => {
   event.preventDefault()
@@ -21,9 +26,31 @@ const scrollToContact = (event: MouseEvent) => {
 export const Navigation = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isQuoteOpen, setIsQuoteOpen] = useState(false)
-  const { items, remove, clear } = useQuoteList()
-  const { openWhatsAppForModels } = useWhatsAppContact()
-  const { products } = useCatalog()
+  const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [overlaysReady, setOverlaysReady] = useState(false)
+  const opener = useRef<HTMLElement | null>(null)
+  const { items } = useQuoteList()
+
+  const openOverlay = (event: MouseEvent<HTMLButtonElement>, show: () => void) => {
+    opener.current = event.currentTarget
+    // Mount and open only after the chunk is here: a failed download leaves the
+    // trigger collapsed and the page intact.
+    void loadOverlays()
+      .then(() => {
+        setOverlaysReady(true)
+        setIsMenuOpen(false)
+        setIsQuoteOpen(false)
+        setIsSearchOpen(false)
+        show()
+      })
+      .catch(() => {})
+  }
+
+  const restoreFocus = (event: Event) => {
+    event.preventDefault()
+    opener.current?.focus()
+  }
+
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-black backdrop-blur-md shadow-lg">
       <div className="container mx-auto px-4">
@@ -39,102 +66,58 @@ export const Navigation = () => {
           </Link>
           <NavigationLinks layout="desktop" onContact={scrollToContact} />
           <div className="flex items-center space-x-4">
-            <SearchDialog />
+            <Button
+              variant="ghost"
+              aria-label="Buscar productos"
+              aria-haspopup="dialog"
+              aria-expanded={isSearchOpen}
+              size="icon"
+              onMouseEnter={preloadOverlays}
+              onFocus={preloadOverlays}
+              onClick={(event) => openOverlay(event, () => setIsSearchOpen(true))}
+              className="relative bg-white/10 hover:bg-white/20 text-white border border-white/20 hover:border-white/30 h-9 w-9 sm:h-10 sm:w-10"
+            >
+              <Search className="h-4 w-4 sm:h-5 sm:w-5" />
+            </Button>
             <Button
               variant="default"
               className="bg-primary text-white hover:bg-primary/90"
-              onClick={() => setIsQuoteOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={isQuoteOpen}
+              onMouseEnter={preloadOverlays}
+              onFocus={preloadOverlays}
+              onClick={(event) => openOverlay(event, () => setIsQuoteOpen(true))}
             >
               Cotizar lista ({items.length})
             </Button>
-            <Sheet open={isQuoteOpen} onOpenChange={setIsQuoteOpen}>
-              <SheetContent side="right" className="w-[360px] sm:w-[420px] flex flex-col">
-                <SheetHeader className="flex-shrink-0">
-                  <SheetTitle className="text-left">Lista de cotización</SheetTitle>
-                </SheetHeader>
-                <div className="flex-1 overflow-y-auto py-4 space-y-3">
-                  {items.map((model) => {
-                    const product = findProductByModel(products, model)
-                    return (
-                      <div
-                        key={model}
-                        className="flex items-center gap-3 p-3 rounded-md border bg-background"
-                      >
-                        <img
-                          src={primaryProductImage(product, 'thumb')}
-                          alt={product?.description || model}
-                          className="w-16 h-16 rounded object-contain bg-muted"
-                          onError={(event) => {
-                            event.currentTarget.style.visibility = 'hidden'
-                          }}
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium truncate">{product?.model || model}</div>
-                          <div className="text-sm text-muted-foreground line-clamp-2">
-                            {product?.description || 'Producto'}
-                          </div>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => remove(model)}
-                          aria-label={`Quitar ${model}`}
-                        >
-                          <X data-icon="inline-start" />
-                        </Button>
-                      </div>
-                    )
-                  })}
-                  {items.length === 0 && (
-                    <div className="text-sm text-muted-foreground">
-                      No hay productos en la lista.
-                    </div>
-                  )}
-                </div>
-                <div className="flex-shrink-0 space-y-2 pt-2">
-                  <div className="flex gap-2">
-                    <Button
-                      className="flex-1"
-                      onClick={() => {
-                        openWhatsAppForModels(items)
-                        setIsQuoteOpen(false)
-                      }}
-                      disabled={!items.length}
-                    >
-                      Enviar por WhatsApp
-                    </Button>
-                    <Button variant="secondary" onClick={clear} disabled={!items.length}>
-                      Vaciar
-                    </Button>
-                  </div>
-                </div>
-              </SheetContent>
-            </Sheet>
-            <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Abrir menú"
-                  className="xl:hidden transition-all duration-300 text-white"
-                >
-                  <Menu data-icon="inline-start" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="right" className="w-[300px] sm:w-[400px] flex flex-col">
-                <SheetHeader className="flex-shrink-0">
-                  <SheetTitle className="text-left">Menú</SheetTitle>
-                </SheetHeader>
-                <div className="flex-1 overflow-y-auto py-6">
-                  <NavigationLinks
-                    layout="mobile"
-                    onContact={scrollToContact}
-                    onNavigate={() => setIsMenuOpen(false)}
-                  />
-                </div>
-              </SheetContent>
-            </Sheet>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Abrir menú"
+              aria-haspopup="dialog"
+              aria-expanded={isMenuOpen}
+              onMouseEnter={preloadOverlays}
+              onFocus={preloadOverlays}
+              onClick={(event) => openOverlay(event, () => setIsMenuOpen(true))}
+              className="xl:hidden transition-all duration-300 text-white"
+            >
+              <Menu data-icon="inline-start" />
+            </Button>
           </div>
+          {overlaysReady && (
+            <Suspense fallback={null}>
+              <NavigationOverlays
+                searchOpen={isSearchOpen}
+                onSearchOpenChange={setIsSearchOpen}
+                quoteOpen={isQuoteOpen}
+                onQuoteOpenChange={setIsQuoteOpen}
+                menuOpen={isMenuOpen}
+                onMenuOpenChange={setIsMenuOpen}
+                onContact={scrollToContact}
+                onCloseAutoFocus={restoreFocus}
+              />
+            </Suspense>
+          )}
         </div>
       </div>
     </nav>

@@ -6,6 +6,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useQuoteToggle } from '@/hooks/use-track'
 import type { ProductPresentation } from '@/lib/product-presentation'
 import { productNavigation } from '@/lib/catalog-location'
+import { prefetchRoute } from '@/lib/route-prefetch'
 
 export const ProductCard = ({
   product,
@@ -21,6 +22,8 @@ export const ProductCard = ({
     <Link
       {...productNavigation(location, product.href)}
       onClick={onNavigate}
+      onMouseEnter={() => prefetchRoute(product.href)}
+      onFocus={() => prefetchRoute(product.href)}
       className="block group h-full"
     >
       <Card className="overflow-hidden transition-all duration-300 hover:shadow-lg hover:scale-[1.02] cursor-pointer h-full flex flex-col">
