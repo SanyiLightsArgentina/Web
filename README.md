@@ -52,10 +52,21 @@ bun fmt                   # oxfmt (formatea en disco)
 bun fmt:check             # verifica formato sin modificar archivos
 bun run verify            # check, lint, fmt:check, test y build de producción
 bun run test:record-timings  # actualiza scripts/ci/test-timings.json para sharding en CI
-bun run test:sql          # aplica scripts/*.sql dos veces sobre Postgres (Docker) y corre sus tests
+bun run test:sql          # aplica supabase/migrations/ sobre Postgres (Docker) y corre scripts/sql-test/*.test.sql
 ```
 
-Los tests de SQL viven en `scripts/sql-test/`: `stub.sql` imita lo mínimo de Supabase (roles, `auth.uid()`, `auth.jwt()`) y cada migración tiene su `<nombre>.test.sql`. CI los corre en el job `sql`.
+Los tests de SQL viven en `scripts/sql-test/`: `stub.sql` imita lo mínimo de Supabase (roles, `auth.uid()`, `auth.jwt()`), `run.sh` aplica cada migración de `supabase/migrations/` en orden y después cada `*.test.sql`. CI los corre en el job `sql`.
+
+### Cambiar el esquema
+
+El repositorio es la fuente de verdad del esquema. Producción solo cambia al mergear a `main`.
+
+```bash
+supabase migration new <nombre>   # crea supabase/migrations/<timestamp>_<nombre>.sql
+bun run test:sql                  # aplica todas las migraciones sobre Postgres y corre los tests
+```
+
+Nunca se edita una migración que ya está en `main` (el CI rechaza el PR): el arreglo va en una migración nueva. Tampoco se corre SQL de esquema a mano: la integración de GitHub de Supabase aplica las pendientes al mergear en `main`, y [.github/workflows/supabase-migrations.yml](.github/workflows/supabase-migrations.yml) muestra en cada PR lo que aplicaría (`db push --dry-run`) y revisa una vez por semana que producción no tenga cambios sin migración.
 
 Los tests viven junto al código (`src/**/*.test.ts|tsx`). Los helpers puros del catálogo, medios, configuración y presentación se prueban directamente; los componentes se montan con React Testing Library.
 
@@ -74,14 +85,14 @@ src/
 
 ### Mapa de tareas
 
-| Si cambiás…                                                                          | Empezá por…                                                                                                                                                  | Verificá con…                                                                                                                      |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Filtros, URL o navegación de regreso en el catálogo                                  | [use-catalog.ts](src/hooks/use-catalog.ts), [catalog-location.ts](src/lib/catalog-location.ts)                                                               | [catalog-location.test.ts](src/lib/catalog-location.test.ts), [catalog-return.mjs](scripts/verification/catalog-return.mjs)        |
-| Tarjetas, miniaturas o imágenes al compartir un producto                             | [product-presentation.ts](src/lib/product-presentation.ts), [product-images.ts](src/lib/product-images.ts)                                                   | [product-presentation.test.ts](src/lib/product-presentation.test.ts), [product-images.test.ts](src/lib/product-images.test.ts)     |
-| Carga, publicación, reintentos o limpieza de archivos de productos                   | [product-media.ts](src/lib/product-media.ts), [media.ts](src/lib/media.ts), [media-publication.ts](src/lib/media-publication.ts)                             | [media-upload.test.ts](src/lib/media-upload.test.ts), [product-media.test.ts](src/lib/product-media.test.ts)                       |
-| Edición y guardado de secciones del sitio                                            | [site-settings.ts](src/lib/site-settings.ts), [site-section-store.ts](src/lib/site-section-store.ts), [save-site-section.sql](scripts/save-site-section.sql) | [site-section-rules.test.ts](src/lib/site-section-rules.test.ts), [site-section-store.test.ts](src/lib/site-section-store.test.ts) |
-| Lista de precios privada (`/lista/:token`), enlaces por cliente o métricas del panel | [price-list.ts](src/lib/price-list.ts), [site-metrics.ts](src/lib/site-metrics.ts), [price-list-and-metrics.sql](scripts/price-list-and-metrics.sql)         | [price-list.test.ts](src/lib/price-list.test.ts), [PriceList.test.tsx](src/pages/PriceList.test.tsx)                               |
-| Cuentas de vendedor y su pantalla de links                                           | [SellerWorkspace.tsx](src/components/admin/SellerWorkspace.tsx), [PriceListLinks.tsx](src/components/admin/PriceListLinks.tsx), [auth.ts](src/lib/auth.ts)   | [Admin.test.tsx](src/pages/Admin.test.tsx), `bun run test:sql`                                                                     |
+| Si cambiás…                                                                          | Empezá por…                                                                                                                                                | Verificá con…                                                                                                                      |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Filtros, URL o navegación de regreso en el catálogo                                  | [use-catalog.ts](src/hooks/use-catalog.ts), [catalog-location.ts](src/lib/catalog-location.ts)                                                             | [catalog-location.test.ts](src/lib/catalog-location.test.ts), [catalog-return.mjs](scripts/verification/catalog-return.mjs)        |
+| Tarjetas, miniaturas o imágenes al compartir un producto                             | [product-presentation.ts](src/lib/product-presentation.ts), [product-images.ts](src/lib/product-images.ts)                                                 | [product-presentation.test.ts](src/lib/product-presentation.test.ts), [product-images.test.ts](src/lib/product-images.test.ts)     |
+| Carga, publicación, reintentos o limpieza de archivos de productos                   | [product-media.ts](src/lib/product-media.ts), [media.ts](src/lib/media.ts), [media-publication.ts](src/lib/media-publication.ts)                           | [media-upload.test.ts](src/lib/media-upload.test.ts), [product-media.test.ts](src/lib/product-media.test.ts)                       |
+| Edición y guardado de secciones del sitio                                            | [site-settings.ts](src/lib/site-settings.ts), [site-section-store.ts](src/lib/site-section-store.ts), [supabase/migrations/](supabase/migrations/)         | [site-section-rules.test.ts](src/lib/site-section-rules.test.ts), [site-section-store.test.ts](src/lib/site-section-store.test.ts) |
+| Lista de precios privada (`/lista/:token`), enlaces por cliente o métricas del panel | [price-list.ts](src/lib/price-list.ts), [site-metrics.ts](src/lib/site-metrics.ts), [supabase/migrations/](supabase/migrations/)                           | [price-list.test.ts](src/lib/price-list.test.ts), [PriceList.test.tsx](src/pages/PriceList.test.tsx)                               |
+| Cuentas de vendedor y su pantalla de links                                           | [SellerWorkspace.tsx](src/components/admin/SellerWorkspace.tsx), [PriceListLinks.tsx](src/components/admin/PriceListLinks.tsx), [auth.ts](src/lib/auth.ts) | [Admin.test.tsx](src/pages/Admin.test.tsx), `bun run test:sql`                                                                     |
 
 Los precios viven solo en Supabase: este repositorio es público, así que nunca se suben precios al código. La lista se carga desde el panel (Lista de precios → Subir lista CSV). Las fotos de la lista están en Supabase Storage (`product-images/price-list/`) y se suben desde el modal de cada equipo.
 
@@ -113,9 +124,9 @@ Las cuentas de vendedor se crean, se resetean y se desactivan desde **Vendedores
 
 El catálogo se puede leer públicamente. Los cambios del catálogo, las categorías, los archivos y la configuración requieren una sesión con rol de administrador, validada mediante RLS. La tabla de usuarios del login anterior queda cerrada a la API pública y su contraseña original fue retirada.
 
-La migración aplicada está documentada en `scripts/enable-admin-auth.sql`. El frontend que usa Auth debe publicarse junto con este cambio: una versión anterior del panel no puede usar las escrituras protegidas con sesión.
+La migración que agregó Auth y las políticas RLS está en `supabase/migrations/`. El frontend que usa Auth debe publicarse junto con este cambio: una versión anterior del panel no puede usar las escrituras protegidas con sesión.
 
-La función `save_site_section`, la única vía de escritura de las secciones del sitio, tiene una sola definición: `scripts/save-site-section.sql`. Se puede volver a ejecutar sin riesgo y replica las reglas de `src/lib/site-settings.ts`; `src/lib/site-section-rules.test.ts` falla si se desalinean.
+La función `save_site_section`, la única vía de escritura de las secciones del sitio, tiene una sola definición: `supabase/migrations/`. Replica las reglas de `src/lib/site-settings.ts`; `src/lib/site-section-rules.test.ts` falla si se desalinean.
 
 ## Videos del admin
 

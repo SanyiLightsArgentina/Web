@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-/** Limits mirrored by scripts/price-list-and-metrics.sql. */
+/** Limits mirrored by supabase/migrations (price_list_items and replace_price_list). */
 export const PRICE_LIST_LIMITS = {
   maxItems: 2000,
   sector: 60,

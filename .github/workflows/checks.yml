@@ -41,6 +41,13 @@ jobs:
       - run: bun ci
       - run: bun run build
 
+  sql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-bun
+      - run: bun run test:sql
+
   test:
     runs-on: ubuntu-latest
     strategy:

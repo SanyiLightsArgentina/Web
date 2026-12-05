@@ -17,13 +17,12 @@ const GLOBAL_TRIGGER_EXACT = new Set([
   'vite.config.ts',
 ])
 
-const GLOBAL_TRIGGER_PREFIXES = ['src/test/', 'scripts/ci/', '.github/workflows/']
-
-// Non-JS contract tests that read SQL files directly from disk.
-const EXTRA_REVERSE_EDGES = {
-  'scripts/save-site-section.sql': ['src/lib/site-section-rules.test.ts'],
-  'scripts/price-list-and-metrics.sql': ['src/lib/price-list-and-metrics-rules.test.ts'],
-}
+const GLOBAL_TRIGGER_PREFIXES = [
+  'src/test/',
+  'scripts/ci/',
+  '.github/workflows/',
+  'supabase/migrations/',
+]
 
 const SPECIFIER_RE =
   /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g
@@ -99,12 +98,6 @@ export function buildReverseGraph(rootDir = ROOT) {
       if (resolved) {
         addEdge(resolved, file)
       }
-    }
-  }
-
-  for (const [sqlFile, dependentTests] of Object.entries(EXTRA_REVERSE_EDGES)) {
-    for (const testFile of dependentTests) {
-      addEdge(sqlFile, testFile)
     }
   }
 
