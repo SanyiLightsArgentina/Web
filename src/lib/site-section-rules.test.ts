@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'bun:test'
 import { siteSectionSaveError } from './site-section-store'
@@ -9,17 +9,26 @@ import {
   SITE_SECTION_LIMITS,
 } from './site-settings'
 
-// save_site_section enforces the same rules server-side. These checks fail when
-// one side changes without the other.
-const sql = readFileSync(resolve(process.cwd(), 'scripts/save-site-section.sql'), 'utf8')
-const raised = Array.from(sql.matchAll(/raise exception '([^']+)'/g), (match) => match[1])
+// save_site_section (supabase/migrations) enforces the same rules server-side. These checks
+// fail when one side changes without the other.
+const migrations = resolve(process.cwd(), 'supabase/migrations')
+const sql = readdirSync(migrations)
+  .sort()
+  .map((file) => readFileSync(resolve(migrations, file), 'utf8'))
+  .join('\n')
+// Only save_site_section: other functions raise their own errors.
+const sectionFn = sql.slice(
+  sql.indexOf('CREATE OR REPLACE FUNCTION "public"."save_site_section"'),
+  sql.indexOf('ALTER FUNCTION "public"."save_site_section"'),
+)
+const raised = Array.from(sectionFn.matchAll(/raise exception '([^']+)'/g), (match) => match[1])
 
 const makeClient = (id: string, company = 'Co') => ({ id, company, logo: '', link: '' })
 
 describe('Site section rules: TS and save_site_section agree', () => {
   it('accepts exactly the Site section keys', () => {
     const keys = Object.keys(defaultSettings).sort()
-    const heroLists = (sql.match(/not in \(([^)]+)\)/g) ?? []).filter((list) =>
+    const heroLists = (sectionFn.match(/not in \(([^)]+)\)/g) ?? []).filter((list) =>
       list.includes("'hero'"),
     )
     expect(heroLists.length).toBeGreaterThan(0)
@@ -31,13 +40,15 @@ describe('Site section rules: TS and save_site_section agree', () => {
   })
 
   it('uses the same limits', () => {
-    expect(sql).toContain(`jsonb_array_length(p_value) > ${SITE_SECTION_LIMITS.maxClients}`)
-    expect(sql).toContain(`not between 1 and ${SITE_SECTION_LIMITS.maxCompanyLength}`)
-    expect(sql).toContain(`octet_length(p_value::text) > ${SITE_SECTION_LIMITS.maxSectionBytes}`)
+    expect(sectionFn).toContain(`jsonb_array_length(p_value) > ${SITE_SECTION_LIMITS.maxClients}`)
+    expect(sectionFn).toContain(`not between 1 and ${SITE_SECTION_LIMITS.maxCompanyLength}`)
+    expect(sectionFn).toContain(
+      `octet_length(p_value::text) > ${SITE_SECTION_LIMITS.maxSectionBytes}`,
+    )
   })
 
   it('treats category ID 0 as invalid on write, on read and in SQL', () => {
-    expect(sql).toContain("v !~ '^[1-9][0-9]*$'")
+    expect(sectionFn).toContain("v !~ '^[1-9][0-9]*$'")
     expect(() => prepareSiteSection({ key: 'category_order', value: [0, 1] })).toThrow('orden')
     expect(parseSiteSettings([{ key: 'category_order', value: [0, 1] }]).category_order).toEqual([
       1,

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'bun:test'
 import { PRICE_LIST_LIMITS, PRICE_PER, parsePriceListCsv } from './price-list'
@@ -18,9 +18,15 @@ const _trackedKindsMatchSiteEvent: Exact<SiteEvent['kind'], (typeof TRACKED_EVEN
   true
 void _trackedKindsMatchSiteEvent
 
-// scripts/price-list-and-metrics.sql enforces the same limits and enums server-side.
-// These checks fail when one side changes without the other.
-const sql = readFileSync(resolve(process.cwd(), 'scripts/price-list-and-metrics.sql'), 'utf8')
+// supabase/migrations defines the tables and functions, and enforces the same limits and
+// enums server-side. These checks fail when one side changes without the other.
+const migrations = resolve(process.cwd(), 'supabase/migrations')
+const sql = readdirSync(migrations)
+  .sort()
+  .map((file) => readFileSync(resolve(migrations, file), 'utf8'))
+  .join('\n')
+  // pg_dump quotes every identifier; read it as plain SQL.
+  .replaceAll(/"(\w+)"/g, '$1')
 
 function extractQuotedList(pattern: RegExp): Array<string> {
   const match = sql.match(pattern)
@@ -38,48 +44,52 @@ function extractLimit(pattern: RegExp): number {
   return Number(match[1])
 }
 
+/** The last line declaring a named table check, e.g. `price_list_items_sector_check`. */
+function constraintLine(name: string): string {
+  const line = sql.match(new RegExp(`${name}\\s+CHECK \\([^\\n]*`, 'g'))?.at(-1)
+  if (!line) {
+    throw new Error(`SQL constraint not found: ${name}`)
+  }
+  return line
+}
+
+function constraintLimit(name: string): number {
+  const limit = constraintLine(name).match(/<= (\d+)/)
+  if (!limit) {
+    throw new Error(`SQL constraint has no upper bound: ${name}`)
+  }
+  return Number(limit[1])
+}
+
+function constraintValues(name: string): Array<string> {
+  return Array.from(constraintLine(name).matchAll(/'([^']*)'/g), (entry) => entry[1]).sort()
+}
+
 describe('Price list and Site metrics rules: TS and SQL agree', () => {
   it('uses the same price-list column lengths and row cap', () => {
-    expect(extractLimit(/length\(btrim\(sector\)\)\s+between\s+1\s+and\s+(\d+)\b/)).toBe(
-      PRICE_LIST_LIMITS.sector,
-    )
-    expect(extractLimit(/length\(btrim\(family\)\)\s+between\s+1\s+and\s+(\d+)\b/)).toBe(
-      PRICE_LIST_LIMITS.family,
-    )
-    expect(extractLimit(/length\(btrim\(name\)\)\s+between\s+1\s+and\s+(\d+)\b/)).toBe(
-      PRICE_LIST_LIMITS.name,
-    )
-    expect(extractLimit(/length\(model\)\s*<=\s*(\d+)\b/)).toBe(PRICE_LIST_LIMITS.model)
-    expect(extractLimit(/length\(pack_type\)\s*<=\s*(\d+)\b/)).toBe(PRICE_LIST_LIMITS.packType)
-    expect(extractLimit(/pack_qty between 1 and (\d+)\b/)).toBe(PRICE_LIST_LIMITS.packQty)
-    const pricePer = sql.match(/price_per in \(([^)]+)\)/)?.[1] ?? ''
-    expect(Array.from(pricePer.matchAll(/'([^']*)'/g), (entry) => entry[1])).toEqual([...PRICE_PER])
-    expect(extractLimit(/length\(btrim\(label\)\)\s+between\s+1\s+and\s+(\d+)\b/)).toBe(
-      PRICE_LIST_LIMITS.linkLabel,
-    )
-    expect(extractLimit(/jsonb_array_length\(p_items\)\s*>\s*(\d+)\b/)).toBe(
+    expect(constraintLimit('price_list_items_sector_check')).toBe(PRICE_LIST_LIMITS.sector)
+    expect(constraintLimit('price_list_items_family_check')).toBe(PRICE_LIST_LIMITS.family)
+    expect(constraintLimit('price_list_items_name_check')).toBe(PRICE_LIST_LIMITS.name)
+    expect(constraintLimit('price_list_items_model_check')).toBe(PRICE_LIST_LIMITS.model)
+    expect(constraintLimit('price_list_items_pack_type_check')).toBe(PRICE_LIST_LIMITS.packType)
+    expect(constraintLimit('price_list_items_pack_qty_check')).toBe(PRICE_LIST_LIMITS.packQty)
+    expect(constraintValues('price_list_items_price_per_check')).toEqual([...PRICE_PER].sort())
+    expect(constraintLimit('price_list_links_label_check')).toBe(PRICE_LIST_LIMITS.linkLabel)
+    expect(extractLimit(/jsonb_array_length\(p_items\)\s*>\s*(\d+)/)).toBe(
       PRICE_LIST_LIMITS.maxItems,
     )
   })
 
   it('uses the same site_events enums and query length cap', () => {
-    expect(extractQuotedList(/source in \(([^)]+)\)/)).toEqual([...SITE_EVENT_SOURCES].sort())
+    expect(constraintValues('site_events_source_check')).toEqual([...SITE_EVENT_SOURCES].sort())
     expect(extractQuotedList(/p_source not in \(([^)]+)\)/)).toEqual([...SITE_EVENT_SOURCES].sort())
-    expect(extractQuotedList(/site_events_kind_check\s+check \(kind in \(([^)]+)\)\)/)).toEqual(
-      [...SITE_EVENT_KINDS].sort(),
-    )
+    expect(constraintValues('site_events_kind_check')).toEqual([...SITE_EVENT_KINDS].sort())
     expect(extractQuotedList(/p_kind not in \(([^)]+)\)/)).toEqual([...TRACKED_EVENT_KINDS].sort())
-    expect(
-      extractQuotedList(/site_events_page_check\s+check \(page is null or page in \(([^)]+)\)\)/),
-    ).toEqual([...SITE_PAGES].sort())
+    expect(constraintValues('site_events_page_check')).toEqual([...SITE_PAGES].sort())
     expect(extractQuotedList(/p_page not in \(([^)]+)\)/)).toEqual([...SITE_PAGES].sort())
-    expect(
-      extractQuotedList(
-        /site_events_channel_check\s+check \(channel is null or channel in \(([^)]+)\)\)/,
-      ),
-    ).toEqual([...CHANNELS].sort())
+    expect(constraintValues('site_events_channel_check')).toEqual([...CHANNELS].sort())
     expect(extractQuotedList(/p_channel in \(([^)]+)\)/)).toEqual([...CHANNELS].sort())
-    expect(extractLimit(/length\(query\)\s*<=\s*(\d+)\b/)).toBe(MAX_QUERY_LENGTH)
+    expect(extractLimit(/length\(query\)\s*<=\s*(\d+)/)).toBe(MAX_QUERY_LENGTH)
     expect(extractLimit(/left\(p_query,\s*(\d+)\)/)).toBe(MAX_QUERY_LENGTH)
   })
 

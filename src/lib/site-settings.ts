@@ -38,7 +38,7 @@ export interface SiteSettings {
 }
 /**
  * Limits every Site section save must respect. save_site_section
- * (scripts/save-site-section.sql) enforces the same values server-side;
+ * (supabase/migrations) enforces the same values server-side;
  * site-section-rules.test.ts fails when the two drift apart.
  */
 export const SITE_SECTION_LIMITS = {

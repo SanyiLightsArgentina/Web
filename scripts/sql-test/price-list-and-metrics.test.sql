@@ -1,5 +1,5 @@
--- Behaviour of scripts/price-list-and-metrics.sql. Run by scripts/sql-test/run.sh after
--- the stub and the migration (applied twice, so it must be idempotent).
+-- Behaviour of the price list, site metrics and their RLS. Run by scripts/sql-test/run.sh
+-- after the stub and every migration in supabase/migrations.
 \set ON_ERROR_STOP 1
 \o /dev/null
 \set admin '{"sub":"00000000-0000-4000-8000-000000000001","app_metadata":{"role":"admin"}}'
@@ -12,16 +12,8 @@ begin
   if ok is not true then raise exception 'FAIL: %', message; end if;
 end $$;
 
--- Old text rows (price-list-and-metrics.before.sql) were moved into the fields.
-do $$ begin
-  assert not exists (select 1 from information_schema.columns where table_name = 'price_list_items' and column_name in ('unit', 'pack')), 'unit and pack are dropped';
-  assert (select array_agg(row(price_per, pack_type, pack_qty, pack_area)::text order by model) from public.price_list_items where sector = 'Legacy')
-    = array['("","",,)', '(pack,"Flight case",2,)', '(unit,Caja,4,)', '(pack,"Flight case",8,2.00)', '(kit,"",,)', '("","Flight case",1,)'],
-    'old unit and pack text become price_per and pack fields';
-end $$;
-delete from public.price_list_items where sector = 'Legacy';
 insert into public.categories (name) values ('Moving Head');
-insert into public.products (model, category_id) values ('SPL-380', 1);
+insert into public.products (model, description, category_id) values ('SPL-380', 'Beam 260', 1);
 insert into public.price_list_items (sort, sector, family, name, model, price) values
   (1, 'Iluminación', 'Beam', 'Beam 260', '', 100),
   (2, 'Iluminación', 'Beam', 'Beam 260', 'B2', 200);

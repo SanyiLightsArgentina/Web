@@ -1,7 +1,7 @@
 #!/bin/sh
-# Applies the Supabase stub, then each migration's .before.sql fixture if any, then each migration twice (they must be idempotent),
-# then its tests. Uses $DATABASE_URL (an empty database) when set; otherwise starts a
-# throwaway postgres:16 container. Usage: npm run test:sql
+# Applies the Supabase stub, then every migration in supabase/migrations in version order,
+# then each scripts/sql-test/*.test.sql. Uses $DATABASE_URL (an empty database) when set;
+# otherwise starts a throwaway postgres:16 container. Usage: npm run test:sql
 set -eu
 export PGOPTIONS='-c client_min_messages=warning'
 cd "$(dirname "$0")/../.."
@@ -22,11 +22,5 @@ else
 fi
 
 run_sql scripts/sql-test/stub.sql
-for migration in scripts/price-list-and-metrics.sql; do
-  # An optional fixture puts the database in the state the migration must upgrade.
-  before="scripts/sql-test/$(basename "$migration" .sql).before.sql"
-  if [ -f "$before" ]; then run_sql "$before"; fi
-  run_sql "$migration"
-  run_sql "$migration"
-  run_sql "scripts/sql-test/$(basename "$migration" .sql).test.sql"
-done
+for migration in supabase/migrations/*.sql; do run_sql "$migration"; done
+for test in scripts/sql-test/*.test.sql; do run_sql "$test"; done
