@@ -595,9 +595,10 @@ function ItemEditor({
       return
     }
     const { id: _id, ...current } = draft
+    const packAreaValue = packArea ?? null
     let fields: PriceListDraft
     try {
-      fields = preparePriceListItem({ ...current, price, pack_area: packArea ?? null })
+      fields = preparePriceListItem({ ...current, price, pack_area: packAreaValue })
     } catch (error_) {
       setError(error_ instanceof Error ? error_.message : 'Revisá los datos del equipo.')
       return

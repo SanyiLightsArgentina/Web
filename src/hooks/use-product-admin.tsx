@@ -75,10 +75,10 @@ function useProductAdminState() {
       if (!editor || publishInProgress.current || deleteInProgress.current) {
         return
       }
+      const editingId = editor.product?.id
       publishInProgress.current = true
       setIsPublishing(true)
       try {
-        const editingId = editor.product?.id
         await editor.session.publish(details, media, (draft) =>
           editingId
             ? writes.updateProduct(editingId, draft, draft.model)
@@ -86,6 +86,8 @@ function useProductAdminState() {
         )
         setEditor(null)
       } catch (error) {
+        publishInProgress.current = false
+        setIsPublishing(false)
         if (error instanceof ProductMediaUploadError) {
           toast({
             title: 'No se pudo subir el archivo',
@@ -94,10 +96,9 @@ function useProductAdminState() {
           })
         }
         throw error
-      } finally {
-        publishInProgress.current = false
-        setIsPublishing(false)
       }
+      publishInProgress.current = false
+      setIsPublishing(false)
     },
     cancelDeleteProduct: () => {
       if (!deleteInProgress.current) {
@@ -124,9 +125,8 @@ function useProductAdminState() {
         onDeleteProduct(null)
       } catch {
         // The write session reports failure; keep confirmation available for retry.
-      } finally {
-        deleteInProgress.current = false
       }
+      deleteInProgress.current = false
     },
   }
 }

@@ -66,11 +66,10 @@ export function useAdminSession(): AdminSession {
 
   const login = async (username: string, password: string) => {
     setIsLoggingIn(true)
-    try {
-      applyUser(await auth.authenticate(username, password))
-    } finally {
+    const admin = await auth.authenticate(username, password).finally(() => {
       setIsLoggingIn(false)
-    }
+    })
+    applyUser(admin)
   }
 
   const logout = async () => {

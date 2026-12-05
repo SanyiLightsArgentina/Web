@@ -13,9 +13,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/setup-bun
       - run: bun ci
       - run: bun lint
+      - name: React Doctor (new findings)
+        if: github.event_name == 'pull_request'
+        run: bun run react-doctor --scope changed --base "origin/${{ github.base_ref }}" --no-score
 
   fmt:
     runs-on: ubuntu-latest

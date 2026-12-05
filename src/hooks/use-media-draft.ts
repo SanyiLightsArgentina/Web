@@ -29,18 +29,18 @@ export function useMediaDraft() {
     errorTitle = 'No se pudo subir el archivo',
   ): Promise<string | undefined> => {
     setUploads((count) => count + 1)
+    let url: string | undefined
     try {
-      return await session.upload(file, target)
+      url = await session.upload(file, target)
     } catch (error) {
       toast({
         title: errorTitle,
         description: error instanceof Error ? error.message : 'Volvé a intentar.',
         variant: 'destructive',
       })
-      return undefined
-    } finally {
-      setUploads((count) => count - 1)
     }
+    setUploads((count) => count - 1)
+    return url
   }
 
   /** Runs `write` inside this editor's session; false when another publish is in flight or it failed. */
@@ -53,16 +53,16 @@ export function useMediaDraft() {
     }
     publishing.current = true
     setIsPublishing(true)
+    let published = false
     try {
       await session.publish(previousUrls, write)
-      return true
+      published = true
     } catch {
       // The admin write session reports the failure; the draft stays editable.
-      return false
-    } finally {
-      publishing.current = false
-      setIsPublishing(false)
     }
+    publishing.current = false
+    setIsPublishing(false)
+    return published
   }
 
   return { isUploading: uploads > 0, isPublishing, upload, publish }

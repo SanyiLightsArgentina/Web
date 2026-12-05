@@ -32,10 +32,9 @@ export function useCategoryAdmin() {
       complete()
     } catch {
       // The admin write session reports the failure; retain the draft/confirmation.
-    } finally {
-      inFlight.current = false
-      setBusy(false)
     }
+    inFlight.current = false
+    setBusy(false)
   }
   const cancelEditing = () => {
     if (inFlight.current) {

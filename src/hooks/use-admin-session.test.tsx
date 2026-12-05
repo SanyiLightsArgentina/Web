@@ -138,4 +138,26 @@ describe('useAdminSession', () => {
     expect(screen.getByText('No se pudo cerrar la sesión')).toBeTruthy()
     expect(screen.getByText('Sin red')).toBeTruthy()
   })
+
+  it('clears isLoggingIn when sign-in fails', async () => {
+    const { auth } = fakeAuth(null, {
+      authenticate: async () => {
+        throw new Error('Credenciales inválidas')
+      },
+    })
+    const { result } = harness(auth)
+    await waitFor(() => expect(result.current.status).toBe('signed-out'))
+
+    let failure: unknown
+    await act(async () => {
+      try {
+        await result.current.login('sanyi', 'mala')
+      } catch (error) {
+        failure = error
+      }
+    })
+
+    expect(failure instanceof Error && failure.message).toBe('Credenciales inválidas')
+    expect(result.current.isLoggingIn).toBe(false)
+  })
 })

@@ -24,6 +24,15 @@ export function usePriceListLinks() {
   return useQuery({ queryKey: queryKeys.priceListLinks, queryFn: () => store.loadLinks() })
 }
 
+/** Releases a media session once the work settles. Kept outside hooks so React Compiler never sees a try/finally. */
+async function discardAfter<T>(work: Promise<T>, discard: () => Promise<void>): Promise<T> {
+  try {
+    return await work
+  } finally {
+    await discard()
+  }
+}
+
 /** Everything the admin Price list tab reads and writes. */
 export function usePriceListAdmin() {
   const { priceList: store, media } = useBackend()
@@ -53,7 +62,7 @@ export function usePriceListAdmin() {
       const today = new Date().toLocaleDateString('en-CA')
       return tryRun('price-list', 'Lista publicada', async () => {
         const session = media.start()
-        try {
+        const publish = async () => {
           const previousImages = await store.loadItemImages()
           let written = 0
           await session.publish(previousImages, async () => {
@@ -61,9 +70,8 @@ export function usePriceListAdmin() {
             return drafts.flatMap((draft) => (draft.image ? [draft.image] : []))
           })
           return written
-        } finally {
-          await session.discard()
         }
+        return discardAfter(publish(), () => session.discard())
       })
     },
     ...usePriceListLinkActions(),

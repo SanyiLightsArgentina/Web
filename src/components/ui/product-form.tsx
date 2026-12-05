@@ -70,8 +70,9 @@ export function ProductForm({
       })
       return
     }
+    const id = product?.id
     try {
-      await onSubmit({ ...formData, category_id: effectiveCategoryId, id: product?.id }, media)
+      await onSubmit({ ...formData, category_id: effectiveCategoryId, id }, media)
     } catch {
       // The publishing module reports the failure and retains progress for retry.
     }
