@@ -12,9 +12,11 @@ import { prefetchRoute } from '@/lib/route-prefetch'
 export const ProductCard = ({
   product,
   onNavigate,
+  priority = false,
 }: {
   product: ProductPresentation
   onNavigate?: () => void
+  priority?: boolean
 }) => {
   const location = useLocation()
   const { to, state } = productNavigation(
@@ -39,7 +41,8 @@ export const ProductCard = ({
               src={product.cardImage}
               alt={product.description}
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-              loading="lazy"
+              loading={priority ? 'eager' : 'lazy'}
+              fetchPriority={priority ? 'high' : undefined}
             />
             {product.isNew && (
               <Badge className="absolute top-2 right-2 bg-green-500 hover:bg-green-600 text-white font-semibold text-xs px-2 py-1 shadow-lg">

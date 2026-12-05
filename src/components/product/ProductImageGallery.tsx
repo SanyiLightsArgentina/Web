@@ -30,6 +30,8 @@ export const ProductImageGallery = ({ images, productDescription }: ProductImage
               src={productImageUrl(images[currentImageIndex], 'detail')}
               alt={`${productDescription} - Imagen ${currentImageIndex + 1}`}
               className="w-full h-[250px] sm:h-[280px] object-contain mx-auto"
+              loading="eager"
+              fetchPriority="high"
             />
           </div>
 

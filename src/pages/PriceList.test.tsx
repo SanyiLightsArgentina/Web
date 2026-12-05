@@ -118,6 +118,7 @@ it('walks sectors in saved order, shows prices, and records item opens against t
     'href',
     '/productos',
   )
+  expect(document.querySelector('header img')).toHaveAttribute('fetchpriority', 'high')
   await user.click(screen.getByRole('button', { name: /Iluminación/ }))
   const card = await screen.findByRole('button', { name: /Beam 380/ })
   expect(card).toHaveTextContent('Ficha y videos')

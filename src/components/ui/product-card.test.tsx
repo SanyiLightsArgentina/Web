@@ -18,13 +18,13 @@ const presentation = presentProduct({
   new: true,
 })
 
-function renderCard(onNavigate?: () => void) {
+function renderCard(onNavigate?: () => void, priority?: boolean) {
   return renderRoutes('/', [
     {
       path: '/',
       element: (
         <QuoteListProvider>
-          <ProductCard product={presentation} onNavigate={onNavigate} />
+          <ProductCard product={presentation} onNavigate={onNavigate} priority={priority} />
         </QuoteListProvider>
       ),
     },
@@ -42,6 +42,22 @@ describe('ProductCard', () => {
       'https://example.com/card.webp',
     )
     expect(screen.getByText('Nuevo')).toBeInTheDocument()
+  })
+
+  it('prioritizes the card image only when the route asks for it', async () => {
+    const prioritized = await renderCard(undefined, true)
+    expect(screen.getByRole('img', { name: 'LED moving head' })).toHaveAttribute(
+      'fetchpriority',
+      'high',
+    )
+    expect(screen.getByRole('img', { name: 'LED moving head' })).toHaveAttribute('loading', 'eager')
+    prioritized.unmount()
+
+    await renderCard()
+    expect(screen.getByRole('img', { name: 'LED moving head' })).toHaveAttribute('loading', 'lazy')
+    expect(screen.getByRole('img', { name: 'LED moving head' })).not.toHaveAttribute(
+      'fetchpriority',
+    )
   })
 
   it('toggles the quote list from the card', async () => {
