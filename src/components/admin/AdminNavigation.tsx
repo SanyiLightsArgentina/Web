@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Link } from '@/components/ui/app-link'
 import { ArrowUpRight, LogOut, Menu } from 'lucide-react'
-import { adminSections } from './admin-sections'
+import { adminSections, warmAdminTab } from './admin-sections'
 import { TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/hooks/use-toast'
@@ -97,6 +97,9 @@ export function AdminNavigation({ activeValue, onSelect, onLogout }: AdminNaviga
                       <button
                         type="button"
                         aria-current={section.value === activeSection.value ? 'page' : undefined}
+                        onMouseEnter={() => warmAdminTab(section.value)}
+                        onFocus={() => warmAdminTab(section.value)}
+                        onPointerDown={() => warmAdminTab(section.value)}
                         onClick={() => {
                           onSelect(section.value)
                           setMenuOpen(false)
@@ -171,6 +174,9 @@ export function AdminNavigation({ activeValue, onSelect, onLogout }: AdminNaviga
               )}
               <TabsTrigger
                 value={section.value}
+                onMouseEnter={() => warmAdminTab(section.value)}
+                onFocus={() => warmAdminTab(section.value)}
+                onPointerDown={() => warmAdminTab(section.value)}
                 className="justify-start gap-2.5 shrink-0 rounded-xl px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary/[0.07] data-[state=active]:text-primary data-[state=active]:shadow-none"
               >
                 <section.icon className="h-[18px] w-[18px]" aria-hidden="true" />
