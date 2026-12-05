@@ -17,9 +17,10 @@ const sql = readdirSync(migrations)
   .map((file) => readFileSync(resolve(migrations, file), 'utf8'))
   .join('\n')
 // Only save_site_section: other functions raise their own errors.
+// The latest definition wins, so read the last one.
 const sectionFn = sql.slice(
-  sql.indexOf('CREATE OR REPLACE FUNCTION "public"."save_site_section"'),
-  sql.indexOf('ALTER FUNCTION "public"."save_site_section"'),
+  sql.lastIndexOf('CREATE OR REPLACE FUNCTION "public"."save_site_section"'),
+  sql.lastIndexOf('ALTER FUNCTION "public"."save_site_section"'),
 )
 const raised = Array.from(sectionFn.matchAll(/raise exception '([^']+)'/g), (match) => match[1])
 
@@ -53,6 +54,15 @@ describe('Site section rules: TS and save_site_section agree', () => {
     expect(parseSiteSettings([{ key: 'category_order', value: [0, 1] }]).category_order).toEqual([
       1,
     ])
+  })
+
+  it('keeps the clients section hidden unless a boolean says otherwise', () => {
+    expect(sectionFn).toContain("p_key = 'clients_visible' and jsonb_typeof(p_value) <> 'boolean'")
+    expect(parseSiteSettings(null).clients_visible).toBe(false)
+    expect(parseSiteSettings([{ key: 'clients_visible', value: 'yes' }]).clients_visible).toBe(
+      false,
+    )
+    expect(parseSiteSettings([{ key: 'clients_visible', value: true }]).clients_visible).toBe(true)
   })
 
   it('rejects in TS what SQL would reject for clients, before any request', () => {

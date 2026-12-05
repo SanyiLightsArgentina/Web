@@ -17,6 +17,8 @@ function sectionUpdate(settings: SiteSettings, section: keyof SiteSettings): Sit
       return { key: 'clients', value: settings.clients }
     case 'category_order':
       return { key: 'category_order', value: settings.category_order }
+    case 'clients_visible':
+      return { key: 'clients_visible', value: settings.clients_visible }
   }
 }
 

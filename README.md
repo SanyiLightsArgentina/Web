@@ -128,6 +128,8 @@ La migración que agregó Auth y las políticas RLS está en `supabase/migration
 
 La función `save_site_section`, la única vía de escritura de las secciones del sitio, tiene una sola definición: `supabase/migrations/`. Replica las reglas de `src/lib/site-settings.ts`; `src/lib/site-section-rules.test.ts` falla si se desalinean.
 
+La sección de clientes del inicio queda oculta hasta que un admin la activa con **Mostrar en el inicio** (pestaña Clientes), que guarda la clave `clients_visible`.
+
 ## Videos del admin
 
 Los archivos MP4 se suben al bucket `product-videos` y se guarda su URL pública, con un nombre único y tipo `video/mp4`. Si una subida falla, el formulario conserva los archivos y no guarda un producto incompleto. Las pestañas Hero y Videos también permiten subir archivos MP4/WebM; la página de videos los reproduce directamente. Los límites de tamaño de Supabase siguen aplicando y sus errores se muestran al usuario.

@@ -5,7 +5,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { ClientLogo } from '@/components/ui/client-logo'
-import { useSiteSettings } from '@/hooks/use-site-settings'
+import { Switch } from '@/components/ui/switch'
+import { useSaveSiteSection, useSiteSettings } from '@/hooks/use-site-settings'
 import { useSiteDraft } from '@/hooks/use-site-draft'
 import { SITE_SECTION_LIMITS } from '@/lib/site-settings'
 import type { SiteClient, SiteSettings } from '@/lib/site-settings'
@@ -22,7 +23,50 @@ export function ClientsTab() {
       </div>
     )
   }
-  return <ClientsEditor initial={settings} />
+  return (
+    <div className="space-y-6">
+      <ClientsVisibility
+        visible={settings.clients_visible}
+        hasClients={settings.clients.length > 0}
+      />
+      <ClientsEditor initial={settings} />
+    </div>
+  )
+}
+
+function ClientsVisibility({ visible, hasClients }: { visible: boolean; hasClients: boolean }) {
+  const save = useSaveSiteSection()
+  const toggle = async (value: boolean) => {
+    try {
+      await save.mutateAsync({ key: 'clients_visible', value })
+    } catch {
+      // The save session already reported the failure.
+    }
+  }
+  return (
+    <Card>
+      <CardContent className="flex items-center justify-between gap-4 p-4 sm:p-6">
+        <div className="space-y-1">
+          <Label htmlFor="clients-visible" className="text-base font-semibold">
+            Mostrar en el inicio
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            {visible
+              ? hasClients
+                ? 'La sección de clientes se ve en el inicio.'
+                : 'Se va a ver en el inicio cuando cargues al menos una empresa.'
+              : 'La sección de clientes está oculta. Podés seguir cargando empresas.'}
+          </p>
+        </div>
+        <Switch
+          id="clients-visible"
+          checked={visible}
+          disabled={save.isPending}
+          onCheckedChange={(value) => void toggle(value)}
+        />
+      </CardContent>
+    </Card>
+  )
 }
 
 function ClientsEditor({ initial }: { initial: SiteSettings }) {
@@ -64,7 +108,7 @@ function ClientsEditor({ initial }: { initial: SiteSettings }) {
         <form onSubmit={submit} className="space-y-6">
           <p className="text-sm text-muted-foreground">
             Agregá las empresas, sus logos y el enlace a sus sitios. El orden de esta lista se usa
-            en el inicio. La sección aparece en el inicio cuando hay al menos una empresa cargada.
+            en el inicio cuando la sección está visible.
           </p>
           <fieldset disabled={busy} className="space-y-4">
             {clients.length === 0 && (
