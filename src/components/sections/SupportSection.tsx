@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Download, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { prefetchRoute } from '@/lib/route-prefetch'
 
 export function SupportSection() {
   return (
@@ -18,7 +19,11 @@ export function SupportSection() {
           </p>
         </div>
         <Button asChild size="lg" className="shrink-0">
-          <Link to="/soporte">
+          <Link
+            to="/soporte"
+            onMouseEnter={() => prefetchRoute('/soporte')}
+            onFocus={() => prefetchRoute('/soporte')}
+          >
             Centro de descargas
             <ArrowRight className="ml-2 h-4 w-4" />
           </Link>

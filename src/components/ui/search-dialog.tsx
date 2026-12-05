@@ -1,11 +1,5 @@
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Search, X, Star } from 'lucide-react'
 import { useState } from 'react'
@@ -15,8 +9,15 @@ import { ProductCard } from '@/components/ui/product-card'
 import { useCatalog } from '@/hooks/use-catalog'
 import { useTrackSearch } from '@/hooks/use-track'
 
-export const SearchDialog = () => {
-  const [open, setOpen] = useState(false)
+export const SearchDialog = ({
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCloseAutoFocus: (event: Event) => void
+}) => {
   const [searchQuery, setSearchQuery] = useState('')
   const { products } = useCatalog()
   const featuredProducts = newProducts(products, 8)
@@ -25,7 +26,7 @@ export const SearchDialog = () => {
   useTrackSearch(searchQuery, searchResults.length)
 
   const handleOpenChange = (newOpen: boolean) => {
-    setOpen(newOpen)
+    onOpenChange(newOpen)
     if (!newOpen) {
       setSearchQuery('')
     }
@@ -33,17 +34,10 @@ export const SearchDialog = () => {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          aria-label="Buscar productos"
-          size="icon"
-          className="relative bg-white/10 hover:bg-white/20 text-white border border-white/20 hover:border-white/30 h-9 w-9 sm:h-10 sm:w-10"
-        >
-          <Search className="h-4 w-4 sm:h-5 sm:w-5" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="w-[95vw] max-w-[90vw] sm:max-w-[600px] md:max-w-[700px] lg:max-w-[800px] max-h-[90vh] sm:max-h-[80vh] overflow-y-auto p-4 sm:p-6 rounded-2xl sm:rounded-xl">
+      <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
+        className="w-[95vw] max-w-[90vw] sm:max-w-[600px] md:max-w-[700px] lg:max-w-[800px] max-h-[90vh] sm:max-h-[80vh] overflow-y-auto p-4 sm:p-6 rounded-2xl sm:rounded-xl"
+      >
         <DialogHeader className="pb-4">
           <DialogTitle className="text-lg sm:text-xl">Buscar Productos</DialogTitle>
         </DialogHeader>
@@ -83,7 +77,7 @@ export const SearchDialog = () => {
                   <div key={product.model} className="w-full">
                     <ProductCard
                       product={presentProduct(product)}
-                      onNavigate={() => setOpen(false)}
+                      onNavigate={() => onOpenChange(false)}
                     />
                   </div>
                 ))}
@@ -106,7 +100,7 @@ export const SearchDialog = () => {
                     <div key={product.model} className="w-full">
                       <ProductCard
                         product={presentProduct(product)}
-                        onNavigate={() => setOpen(false)}
+                        onNavigate={() => onOpenChange(false)}
                       />
                     </div>
                   ))}

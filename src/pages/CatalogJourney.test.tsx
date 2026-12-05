@@ -109,7 +109,7 @@ describe('catalog → Product → catalog', () => {
     Object.defineProperty(window, 'scrollY', { value: 640 })
     fireEvent.scroll(window)
     await user.click(screen.getByRole('button', { name: 'Buscar productos' }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByRole('textbox', { name: 'Buscar productos' }), 'Lamp 00')
     await user.click(within(dialog).getByRole('button', { name: 'Ver Detalles' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Lamp 00' })).toBeInTheDocument()
