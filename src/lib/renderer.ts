@@ -2,8 +2,8 @@ export type Renderer = 'react-dom' | 'redact'
 
 export const DEFAULT_RENDERER: Renderer = 'react-dom'
 
-export function resolveRenderer(value: unknown): Renderer {
-  if (value === undefined || value === null || value === '') {
+export function resolveRenderer(value: string | undefined): Renderer {
+  if (value === undefined) {
     return DEFAULT_RENDERER
   }
   if (value === 'react-dom' || value === 'redact') {

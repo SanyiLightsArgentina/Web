@@ -27,8 +27,9 @@ with `RENDERER=redact` and `bun run build:redact`; nothing is deleted.
 - Cold entries used a fresh browser context with the HTTP cache disabled through
   CDP. Warm navigation kept the cache. No CPU or network throttling.
 - Cold entry, warm navigation and typing: three runs per scenario, repeated in
-  six interleaved rounds (`DOM → Redact` and `Redact → DOM` alternating) and
-  reduced with the median of the per-round medians.
+  six interleaved rounds (rounds 1, 3 and 5 ran `DOM → Redact`; rounds 2, 4 and
+  6 ran `Redact → DOM`) and reduced with the median of the per-round medians.
+  The per-round values are in the raw-samples appendix.
 - Forms, portals and Suspense flows: five interleaved runs per scenario with the
   same selectors and page-ready predicates. Lazy tabs and overlays were opened
   without a hover so the cold chunk path is included. Every flow also asserted
@@ -134,13 +135,16 @@ under both renderers. "Lazy" rows open a code-split panel without a hover first.
 | Quote list sheet (lazy overlay)                     |    437 ms | 168 ms |
 | Search dialog (lazy overlay)                        |    536 ms | 263 ms |
 | Mobile menu sheet (lazy overlay)                    |    475 ms | 368 ms |
+| Metrics activity chart tooltip (hover)              |     28 ms |  20 ms |
 | Contact: product "Cotizar por WhatsApp" → popup URL |     32 ms |  44 ms |
 
 Redact is clearly faster when a lazy tab or overlay opens (React DOM pays more
 for the router transition/Suspense path), and the Radix select/media dialog are
 equivalent. It is slower on login, product-form open, CSV parsing and the
-contact flow. There is no tooltip instance in the app (only the unused
-`components/ui/tooltip` primitive), so tooltips had nothing to measure.
+contact flow. The only tooltip in the app is the Metrics activity chart's inline
+hover label (the Radix tooltip primitive is unused); it rendered inline under
+both renderers, and the hover-to-visible samples are in the raw-samples
+appendix.
 
 ## React Doctor traces
 
@@ -206,34 +210,108 @@ changes silently.
 
 ## Reproduce
 
+The second build overwrites `dist`, so keep both builds and point each preview
+at its own copy. `perf:bytes` reads the current `dist` manifest, so run it right
+after each build.
+
 ```bash
-bun install
+bun ci
 bunx playwright install chromium
 
-# Two builds from the same commit, both pointed at the local mock.
 VITE_PUBLIC_SUPABASE_URL=http://127.0.0.1:8091 \
   VITE_PUBLIC_SUPABASE_ANON_KEY=mock-anon-key bun run build:react-dom
+cp -r dist /tmp/renderer-dom
+bun run perf:bytes > /tmp/renderer-dom-bytes.txt
+
 VITE_PUBLIC_SUPABASE_URL=http://127.0.0.1:8091 \
   VITE_PUBLIC_SUPABASE_ANON_KEY=mock-anon-key bun run build:redact
-bun run perf:bytes                 # run once per build/outDir
+cp -r dist /tmp/renderer-redact
+bun run perf:bytes > /tmp/renderer-redact-bytes.txt
 
-# Mock on 8091; serve each build on its own port:
-DEV_MOCK_PORT=8091 node scripts/dev-mock/server.mjs        # prints the price-list token
-npx vite preview --port 8090 --strictPort                  # React DOM dist
-npx vite preview --port 18092 --strictPort                 # Redact dist
+# Mock on 8091; serve each build from its saved output directory:
+DEV_MOCK_PORT=8091 node scripts/dev-mock/server.mjs   # prints the price-list token
+npx vite preview --port 8090 --strictPort --outDir /tmp/renderer-dom
+npx vite preview --port 18092 --strictPort --outDir /tmp/renderer-redact
 
-# Primary harness, same command per build:
-PERF_BASE_URL=http://127.0.0.1:8090 \
-  PERF_PRICE_LIST_TOKEN="<token>" PERF_RUNS=3 bun run perf:scenarios
-PERF_BASE_URL=http://127.0.0.1:18092 \
-  PERF_PRICE_LIST_TOKEN="<token>" PERF_RUNS=3 bun run perf:scenarios
+# Six interleaved rounds: DOM first on rounds 1, 3, 5; Redact first on 2, 4, 6.
+PERF_BASE_URL=http://127.0.0.1:8090 PERF_PRICE_LIST_TOKEN="<token>" \
+  PERF_RUNS=3 PERF_OUTPUT=dom-round1.json bun run perf:scenarios
+PERF_BASE_URL=http://127.0.0.1:18092 PERF_PRICE_LIST_TOKEN="<token>" \
+  PERF_RUNS=3 PERF_OUTPUT=redact-round1.json bun run perf:scenarios
+# Then reverse the order for round 2, swap back for round 3, and so on.
 ```
 
-The forms/portals/Suspense matrix used the same Playwright selectors as
-`scripts/verification/admin-lazy-tabs.mjs` and the app's real labels (`#username`,
-`#password`, `Agregar Producto`, `#category`, `Cotizar`, `Cotizar lista (1)`,
-`Buscar productos`, `Abrir menú`, `Subir lista nueva`, `Elegir planilla`). The
-React Doctor command is in the traces section.
+Each scenario JSON keeps every run and sample; the tables above use the median
+of the six per-round medians. The raw per-round numbers are in the appendix.
+
+The forms/portals/Suspense matrix used five interleaved runs per scenario
+(alternating renderer order), a fresh browser context per run, cache on, and the
+same selectors as `scripts/verification/admin-lazy-tabs.mjs`. Admin flows signed
+in through `/admin` with the mock's any-credentials form and reused
+`storageState`. The timing endpoint is the first animation frame where the ready
+predicate is true, armed before the action; lazy tabs/overlays were clicked with
+DOM `.click()`/`mousedown` without a hover so the chunk load is included.
+
+| Scenario          | Action                                                                                | Ready when                                               |
+| ----------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Admin login       | Fill `#username`/`#password`, submit                                                  | Product search input visible                             |
+| Empty login toast | Dispatch empty form submit                                                            | Text `Ingresá el nombre de usuario`                      |
+| Lazy admin tabs   | Click `Lista de precios` or `Métricas`                                                | Tab content text (`Subir lista nueva`, `Páginas vistas`) |
+| Product form      | Click `Agregar Producto`                                                              | `.product-form-container`                                |
+| Category select   | Click `#category`                                                                     | `[role="listbox"]`                                       |
+| Media preview     | Add URL `/favicon.svg`, click `Ver imagen 1`                                          | `img[alt="Vista previa completa"]`                       |
+| CSV upload        | `setInputFiles` with `sector,familia,nombre,precio\nLuces,Beam,Fixture de prueba,100` | Text `Publicar lista`                                    |
+| Quote sheet       | Click a card `Cotizar`, then `Cotizar lista (1)`                                      | Dialog with `Lista de cotización`                        |
+| Search dialog     | Click `Buscar productos`                                                              | Dialog with `Buscar Productos`                           |
+| Mobile menu       | 390×844 viewport, click `Abrir menú`                                                  | Dialog with `Menú`                                       |
+| Metrics tooltip   | Hover the activity chart                                                              | `.bg-popover` tooltip visible                            |
+| Contact           | Stub `window.open`, click `Cotizar por WhatsApp` on a product                         | Popup URL starts with `https://wa.me/`                   |
+
+The React Doctor command is in the traces section.
+
+## Raw samples
+
+Per-round medians (DOM | Redact). Cold entry and typing are milliseconds.
+
+```text
+cold usable, rounds 1-6
+/                553,491,471,453,399,563 | 537,459,650,607,477,453
+/productos       772,672,684,798,592,604 | 600,683,636,709,610,612
+/producto/:model 736,618,611,664,650,652 | 645,608,615,625,614,615
+/lista/:token    460,430,423,430,459,438 | 396,448,411,457,442,489
+
+cold LCP, rounds 1-6
+/                936,748,764,708,740,776 | 760,712,868,768,608,740
+/productos       928,912,940,936,776,872 | 832,976,912,892,908,896
+/producto/:model 760,640,632,696,620,656 | 660,640,632,636,628,652
+/lista/:token    544,544,552,508,564,516 | 512,500,504,520,528,568
+
+warm navigation, rounds 1-6
+home -> catalog  138,147,125,127,122,106 | 188,146,148,160,180,147
+catalog -> product 44,54,43,38,32,32 | 115,101,94,101,88,89
+back link        40,36,41,55,37,37 | 67,66,85,67,103,100
+browser back     38,40,36,48,38,40 | 54,58,55,56,53,66
+
+typing input -> paint median, rounds 1-6
+                 23,23,20,22,22,45 | 40,47,45,42,46,42
+typing input -> paint p95
+                 242,124,26,199,120,564 | 125,115,73,79,164,188
+
+forms/portals/Suspense median, runs 1-5
+admin-login      413,449,401,367,363 | 413,397,599,560,583
+empty-login-toast 58,36,42,24,31 | 47,55,38,60,31
+lazy-admin-tab   366,356,380,354,359 | 172,195,142,181,219
+lazy-metrics-tab 432,407,430,423,666 | 328,265,214,231,295
+product-form      91,61,72,58,72 | 79,133,105,116,102
+category-select  258,209,171,177,176 | 165,166,246,173,245
+media-preview    133,120,130,119,122 | 114,93,120,109,120
+csv-upload        73,78,125,85,61 | 110,97,159,132,96
+quote-sheet      419,437,391,441,443 | 208,231,144,114,168
+search-dialog    539,472,587,536,508 | 312,263,320,261,196
+mobile-menu      566,475,1873,437,434 | 484,1178,368,265,221
+metrics-tooltip   25,35,23,34,28 | 20,20,18,18,25
+contact-whatsapp  31,32,41,4,70 | 3,44,42,83,72
+```
 
 ## Out of scope
 

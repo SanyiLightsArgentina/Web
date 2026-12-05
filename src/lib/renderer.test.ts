@@ -5,8 +5,6 @@ describe('resolveRenderer', () => {
   it('defaults to React DOM, the measured winner in docs/perf/renderer-decision.md', () => {
     expect(DEFAULT_RENDERER).toBe('react-dom')
     expect(resolveRenderer(undefined)).toBe('react-dom')
-    expect(resolveRenderer(null)).toBe('react-dom')
-    expect(resolveRenderer('')).toBe('react-dom')
   })
 
   it('keeps both renderers available through the build switch', () => {
@@ -15,8 +13,8 @@ describe('resolveRenderer', () => {
   })
 
   it('rejects anything that is not a renderer name', () => {
+    expect(() => resolveRenderer('')).toThrow(/RENDERER must be/)
     expect(() => resolveRenderer('Redact')).toThrow(/RENDERER must be/)
     expect(() => resolveRenderer('stylex')).toThrow(/RENDERER must be/)
-    expect(() => resolveRenderer(1)).toThrow(/RENDERER must be/)
   })
 })
