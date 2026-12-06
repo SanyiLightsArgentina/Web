@@ -50,18 +50,51 @@ export function joinCatalog(
   }))
 }
 
+type ModelIndex = Map<string, { product: CatalogProduct; index: number }>
+
+// Catalog queries replace their snapshots, so each array can own one index.
+const modelIndexes = new WeakMap<ReadonlyArray<CatalogProduct>, ModelIndex>()
+
+function getModelIndex(products: ReadonlyArray<CatalogProduct>): ModelIndex {
+  const cached = modelIndexes.get(products)
+  if (cached) {
+    return cached
+  }
+
+  const models: ModelIndex = new Map()
+  products.forEach((product, index) => {
+    if (!models.has(product.model)) {
+      models.set(product.model, { product, index })
+    }
+  })
+  modelIndexes.set(products, models)
+  return models
+}
+
 export function findProductByModel(
   products: ReadonlyArray<CatalogProduct>,
   model: string,
 ): CatalogProduct | undefined {
   let decoded = model
-  try {
-    decoded = decodeURIComponent(model)
-  } catch {
-    // Keep the raw segment when it is not valid percent-encoding.
+  if (model.includes('%')) {
+    try {
+      decoded = decodeURIComponent(model)
+    } catch {
+      // Keep the raw segment when it is not valid percent-encoding.
+    }
   }
   // Router params arrive decoded; Hero routes arrive encoded. Accept either.
-  return products.find((product) => product.model === model || product.model === decoded)
+  const models = getModelIndex(products)
+  const raw = models.get(model)
+  if (decoded === model) {
+    return raw?.product
+  }
+
+  const match = models.get(decoded)
+  if (!raw || (match && match.index < raw.index)) {
+    return match?.product
+  }
+  return raw.product
 }
 
 /** The catalog query as the page understands it, independent of URL spelling. */
