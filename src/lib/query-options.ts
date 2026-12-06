@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
 import type { Backend } from '@/lib/backend'
 import {
   queryKeys,
@@ -35,6 +36,24 @@ export function siteSettingsQueryOptions(backend: Backend) {
     queryFn: () => backend.catalog.loadSiteSettings(),
     staleTime: SITE_SETTINGS_STALE_TIME_MS,
   })
+}
+
+/** Warms every read a Catalog route renders, so the first view never waits on the cache. */
+export function ensureCatalog(queryClient: QueryClient, backend: Backend) {
+  return Promise.all([
+    queryClient.ensureQueryData(productsQueryOptions(backend)),
+    queryClient.ensureQueryData(categoriesQueryOptions(backend)),
+    queryClient.ensureQueryData(siteSettingsQueryOptions(backend)),
+  ])
+}
+
+/** Drops cached catalog failures so a route error's retry reads again from the Backend. */
+export function resetCatalog(queryClient: QueryClient): Promise<void> {
+  return Promise.all([
+    queryClient.resetQueries({ queryKey: queryKeys.products }),
+    queryClient.resetQueries({ queryKey: queryKeys.categories }),
+    queryClient.resetQueries({ queryKey: queryKeys.siteSettings }),
+  ]).then(() => undefined)
 }
 
 /** The client-facing read behind a private link; `data` is null for an unknown or revoked link. */

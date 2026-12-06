@@ -8,14 +8,17 @@ import {
   SUPABASE_STALE_TIME_MS,
 } from '@/lib/queries'
 import { testBackend } from '@/test/backend'
+import { defaultSettings } from '@/lib/site-settings'
 import {
   categoriesQueryOptions,
+  ensureCatalog,
   linkMetricsQueryOptions,
   priceListByTokenQueryOptions,
   priceListItemsQueryOptions,
   priceListLinksQueryOptions,
   priceListSettingsQueryOptions,
   productsQueryOptions,
+  resetCatalog,
   sellerAccountsQueryOptions,
   siteMetricsQueryOptions,
   siteSettingsQueryOptions,
@@ -75,5 +78,28 @@ describe('shared query options', () => {
     await client.ensureQueryData(productsQueryOptions(backend))
 
     expect(loadProducts).toHaveBeenCalledOnce()
+  })
+
+  it('warms every catalog read once and resets them together', async () => {
+    const loadProducts = vi.fn(async () => [])
+    const loadCategories = vi.fn(async () => [])
+    const loadSiteSettings = vi.fn(async () => defaultSettings)
+    const backend = readBackend({
+      catalog: { loadProducts, loadCategories, loadSiteSettings },
+    })
+    const client = new QueryClient()
+
+    await ensureCatalog(client, backend)
+    await ensureCatalog(client, backend)
+
+    expect(loadProducts).toHaveBeenCalledOnce()
+    expect(loadCategories).toHaveBeenCalledOnce()
+    expect(loadSiteSettings).toHaveBeenCalledOnce()
+
+    await resetCatalog(client)
+
+    expect(client.getQueryData(queryKeys.products)).toBeUndefined()
+    expect(client.getQueryData(queryKeys.categories)).toBeUndefined()
+    expect(client.getQueryData(queryKeys.siteSettings)).toBeUndefined()
   })
 })

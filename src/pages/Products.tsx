@@ -85,15 +85,11 @@ const Products = () => {
     })
   }
 
-  const { products, categories, isLoaded, error, refetch } = useCatalogSuspense()
+  const { products, categories, isLoaded } = useCatalogSuspense()
   const filteredProducts = applyCatalogQuery(products, criteria, categories)
   const page = paginate(filteredProducts, requestedPage)
   useTrackSearch(isLoaded ? searchQuery : '', filteredProducts.length)
   useCatalogPosition(location.pathname + location.searchStr, isLoaded)
-
-  if (error) {
-    return <ProductsLoadError onRetry={refetch} />
-  }
 
   const goToPage = (next: number) => {
     void navigate({
@@ -184,145 +180,130 @@ const Products = () => {
 
           <div className="mb-4 sm:mb-6">
             <div className="text-sm sm:text-base text-muted-foreground">
-              {isLoaded ? (
-                <>
-                  {page.total} productos encontrados
-                  {selectedCategory && (
-                    <span className="ml-2">
-                      en{' '}
-                      <Badge variant="secondary" className="text-xs sm:text-sm">
-                        {selectedCategory}
-                      </Badge>
-                    </span>
-                  )}
-                  {showOnlyNew && (
-                    <span className="ml-2">
-                      <Badge variant="secondary" className="text-xs sm:text-sm">
-                        Solo nuevos
-                      </Badge>
-                    </span>
-                  )}
-                  {page.totalPages > 1 && (
-                    <span className="ml-2">
-                      <Badge variant="outline" className="text-xs sm:text-sm">
-                        Página {page.page} de {page.totalPages}
-                      </Badge>
-                    </span>
-                  )}
-                </>
-              ) : (
-                'Cargando productos...'
+              {page.total} productos encontrados
+              {selectedCategory && (
+                <span className="ml-2">
+                  en{' '}
+                  <Badge variant="secondary" className="text-xs sm:text-sm">
+                    {selectedCategory}
+                  </Badge>
+                </span>
+              )}
+              {showOnlyNew && (
+                <span className="ml-2">
+                  <Badge variant="secondary" className="text-xs sm:text-sm">
+                    Solo nuevos
+                  </Badge>
+                </span>
+              )}
+              {page.totalPages > 1 && (
+                <span className="ml-2">
+                  <Badge variant="outline" className="text-xs sm:text-sm">
+                    Página {page.page} de {page.totalPages}
+                  </Badge>
+                </span>
               )}
             </div>
           </div>
 
-          {!isLoaded ? (
+          <div className="grid gap-3 sm:gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            {page.items.map((product, index) => (
+              <div key={product.model} className="w-full">
+                <ProductCard product={presentProduct(product)} priority={index === 0} />
+              </div>
+            ))}
+          </div>
+
+          {page.total === 0 && (
             <div className="text-center py-8 sm:py-12">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-muted-foreground text-base sm:text-lg">Cargando productos...</p>
+              <p className="text-muted-foreground text-base sm:text-lg">
+                No se encontraron productos que coincidan con tu búsqueda.
+              </p>
             </div>
-          ) : (
-            <>
-              <div className="grid gap-3 sm:gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                {page.items.map((product, index) => (
-                  <div key={product.model} className="w-full">
-                    <ProductCard product={presentProduct(product)} priority={index === 0} />
-                  </div>
-                ))}
+          )}
+
+          {/* Controles de paginación */}
+          {page.totalPages > 1 && (
+            <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="text-sm text-muted-foreground">
+                Mostrando {page.start + 1}-{page.end} de {page.total} productos
               </div>
 
-              {page.total === 0 && (
-                <div className="text-center py-8 sm:py-12">
-                  <p className="text-muted-foreground text-base sm:text-lg">
-                    No se encontraron productos que coincidan con tu búsqueda.
-                  </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={goToFirstPage}
+                  aria-label="Primera página"
+                  disabled={page.page === 1}
+                  className="h-8 w-8 p-0"
+                >
+                  <ChevronsLeft className="h-4 w-4" />
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={goToPreviousPage}
+                  aria-label="Página anterior"
+                  disabled={page.page === 1}
+                  className="h-8 w-8 p-0"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+
+                {/* Números de página */}
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.min(5, page.totalPages) }, (_, i) => {
+                    let pageNumber: number
+                    if (page.totalPages <= 5) {
+                      pageNumber = i + 1
+                    } else if (page.page <= 3) {
+                      pageNumber = i + 1
+                    } else if (page.page >= page.totalPages - 2) {
+                      pageNumber = page.totalPages - 4 + i
+                    } else {
+                      pageNumber = page.page - 2 + i
+                    }
+
+                    return (
+                      <Button
+                        key={pageNumber}
+                        variant={page.page === pageNumber ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => goToPage(pageNumber)}
+                        aria-current={page.page === pageNumber ? 'page' : undefined}
+                        className="h-8 w-8 p-0 text-xs"
+                      >
+                        {pageNumber}
+                      </Button>
+                    )
+                  })}
                 </div>
-              )}
 
-              {/* Controles de paginación */}
-              {page.totalPages > 1 && (
-                <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-                  <div className="text-sm text-muted-foreground">
-                    Mostrando {page.start + 1}-{page.end} de {page.total} productos
-                  </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={goToNextPage}
+                  aria-label="Página siguiente"
+                  disabled={page.page === page.totalPages}
+                  className="h-8 w-8 p-0"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
 
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={goToFirstPage}
-                      aria-label="Primera página"
-                      disabled={page.page === 1}
-                      className="h-8 w-8 p-0"
-                    >
-                      <ChevronsLeft className="h-4 w-4" />
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={goToPreviousPage}
-                      aria-label="Página anterior"
-                      disabled={page.page === 1}
-                      className="h-8 w-8 p-0"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </Button>
-
-                    {/* Números de página */}
-                    <div className="flex items-center gap-1">
-                      {Array.from({ length: Math.min(5, page.totalPages) }, (_, i) => {
-                        let pageNumber: number
-                        if (page.totalPages <= 5) {
-                          pageNumber = i + 1
-                        } else if (page.page <= 3) {
-                          pageNumber = i + 1
-                        } else if (page.page >= page.totalPages - 2) {
-                          pageNumber = page.totalPages - 4 + i
-                        } else {
-                          pageNumber = page.page - 2 + i
-                        }
-
-                        return (
-                          <Button
-                            key={pageNumber}
-                            variant={page.page === pageNumber ? 'default' : 'outline'}
-                            size="sm"
-                            onClick={() => goToPage(pageNumber)}
-                            aria-current={page.page === pageNumber ? 'page' : undefined}
-                            className="h-8 w-8 p-0 text-xs"
-                          >
-                            {pageNumber}
-                          </Button>
-                        )
-                      })}
-                    </div>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={goToNextPage}
-                      aria-label="Página siguiente"
-                      disabled={page.page === page.totalPages}
-                      className="h-8 w-8 p-0"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={goToLastPage}
-                      aria-label="Última página"
-                      disabled={page.page === page.totalPages}
-                      className="h-8 w-8 p-0"
-                    >
-                      <ChevronsRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={goToLastPage}
+                  aria-label="Última página"
+                  disabled={page.page === page.totalPages}
+                  className="h-8 w-8 p-0"
+                >
+                  <ChevronsRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
           )}
         </div>
       </div>
