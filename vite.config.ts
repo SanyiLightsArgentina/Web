@@ -1,22 +1,8 @@
 import { defineConfig } from 'vite'
-import type { PluginOption } from 'vite'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
-import { redact } from '@tanstack/redact/vite'
 import path from 'node:path'
-import { resolveRenderer } from './src/lib/renderer.ts'
-
-const renderer = resolveRenderer(process.env.RENDERER)
-
-function isPluginOption(value: unknown): value is PluginOption {
-  return typeof value === 'object' && value !== null && 'name' in value
-}
-
-// redact() returns its Vite plugin array, typed as any upstream.
-const redactResult: unknown = renderer === 'redact' ? redact() : []
-const redactValues: Array<unknown> = Array.isArray(redactResult) ? redactResult : []
-const redactPlugins = redactValues.filter(isPluginOption)
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -26,14 +12,11 @@ export default defineConfig({
     port: 8080,
   },
   // Plugin order: TanStack Router (autoCodeSplitting) → react() → Babel with
-  // reactCompilerPreset() → redact(). Redact aliases React imports to its own
-  // runtime, so app code keeps standard React imports; it is only added when
-  // RENDERER=redact.
+  // reactCompilerPreset().
   plugins: [
     tanstackRouter({ target: 'react', autoCodeSplitting: true }),
     react(),
     babel({ presets: [reactCompilerPreset()] }),
-    ...redactPlugins,
   ],
   resolve: {
     alias: {

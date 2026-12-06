@@ -45,7 +45,7 @@ export function rendererFrom(value: unknown): WebVitalRenderer {
 }
 
 export const WEB_VITALS_RELEASE = releaseFrom(import.meta.env?.VITE_RELEASE)
-export const WEB_VITALS_RENDERER = rendererFrom(import.meta.env?.VITE_RENDERER)
+export const WEB_VITALS_RENDERER: WebVitalRenderer = 'react-dom'
 
 /** True for the sampled page loads, so tests can pin the random draw. */
 export function shouldSample(random: number = Math.random()): boolean {
