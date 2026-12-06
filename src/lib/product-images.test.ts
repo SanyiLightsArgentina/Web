@@ -15,7 +15,8 @@ const root = `${origin}/storage/v1/object/public/product-images/`
 
 describe('productImageUrl', () => {
   it('keeps sizes separate and preserves encoded paths, query strings and hashes', () => {
-    const source = `${root}${paths[0]}?download=1#image`
+    const encoded = paths[0].split('/').map(encodeURIComponent).join('/')
+    const source = `${root}${encoded}?download=1#image`
     for (let repeat = 0; repeat < 2; repeat++) {
       for (const size of ['card', 'thumb', 'detail'] as const) {
         const expected = new URL(source)
@@ -43,12 +44,54 @@ describe('productImageUrl', () => {
     }
   })
 
+  it.each([
+    [
+      'products/Foto%20%C3%91/optimized-v1/detail.webp#photo?download=1',
+      'products/Foto%20%C3%91/optimized-v1/card.webp#photo?download=1',
+    ],
+    ['products/a/../b/optimized-v1/detail.webp?', 'products/b/optimized-v1/card.webp?'],
+    ['products/a/%2E%2e/b/optimized-v1/detail.webp#', 'products/b/optimized-v1/card.webp#'],
+    ['products/./b/optimized-v1/detail.webp', 'products/b/optimized-v1/card.webp'],
+    [String.raw`products\b/optimized-v1/detail.webp`, 'products/b/optimized-v1/card.webp'],
+    [
+      "products/b/optimized-v1/thumb.webp?q=it's a photo#Foto Ñ",
+      'products/b/optimized-v1/card.webp?q=it%27s%20a%20photo#Foto%20%C3%91',
+    ],
+    ['products/b/optimized-v1/%64etail.webp', 'products/b/optimized-v1/%64etail.webp'],
+  ])('resolves %s with URL-compatible escaping and normalization', (source, expected) => {
+    expect(productImageUrl(root + source, 'card')).toBe(root + expected)
+  })
+
+  it('refreshes the origin and cached resolutions when configuration changes', () => {
+    const key = 'VITE_PUBLIC_SUPABASE_URL'
+    const previous = process.env[key]
+    const first = `${root}products/env-override/optimized-v1/detail.webp`
+    const nextOrigin = 'https://other-supabase.example'
+    const next = first.replace(origin, nextOrigin)
+    try {
+      expect(productImageUrl(first, 'card')).toBe(first.replace('detail.webp', 'card.webp'))
+      expect(productImageUrl(next, 'card')).toBe(next)
+      process.env[key] = nextOrigin + '/ignored-path'
+      expect(productImageUrl(first, 'card')).toBe(first)
+      expect(productImageUrl(next, 'card')).toBe(next.replace('detail.webp', 'card.webp'))
+      process.env[key] = 'invalid'
+      expect(productImageUrl(next, 'card')).toBe(next)
+    } finally {
+      if (previous === undefined) {
+        delete process.env[key]
+      } else {
+        process.env[key] = previous
+      }
+    }
+    expect(productImageUrl(first, 'card')).toBe(first.replace('detail.webp', 'card.webp'))
+  })
+
   it('reuses parsed results and evicts the oldest entry at the cache limit', () => {
     const NativeURL = globalThis.URL
     const parse = vi.fn((source: string, base?: string | URL) => new NativeURL(source, base))
     Reflect.set(globalThis, 'URL', parse)
     try {
-      const first = `${root}${paths[1]}?cache-test=1`
+      const first = `${root}./${paths[1]}?cache-test=1`
       const expected = productImageUrl(first, 'card')
       expect(parse).toHaveBeenCalled()
       parse.mockClear()
