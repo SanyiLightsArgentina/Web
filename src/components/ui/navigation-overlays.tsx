@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { X } from 'lucide-react'
+import { useMemo } from 'react'
 import type { MouseEvent } from 'react'
 import { SearchDialog } from './search-dialog'
 import { NavigationLinks } from './navigation-links'
@@ -34,6 +35,40 @@ export function NavigationOverlays({
   const { openWhatsAppForModels } = useWhatsAppContact()
   const { products } = useCatalog()
 
+  const quoteRows = useMemo(
+    () =>
+      items.map((model) => {
+        const product = findProductByModel(products, model)
+        return (
+          <div key={model} className="flex items-center gap-3 p-3 rounded-md border bg-background">
+            <img
+              src={primaryProductImage(product, 'thumb')}
+              alt={product?.description || model}
+              className="w-16 h-16 rounded object-contain bg-muted"
+              onError={(event) => {
+                event.currentTarget.style.visibility = 'hidden'
+              }}
+            />
+            <div className="flex-1 min-w-0">
+              <div className="font-medium truncate">{product?.model || model}</div>
+              <div className="text-sm text-muted-foreground line-clamp-2">
+                {product?.description || 'Producto'}
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => remove(model)}
+              aria-label={`Quitar ${model}`}
+            >
+              <X data-icon="inline-start" />
+            </Button>
+          </div>
+        )
+      }),
+    [items, products, remove],
+  )
+
   return (
     <>
       <SearchDialog
@@ -51,38 +86,7 @@ export function NavigationOverlays({
             <SheetTitle className="text-left">Lista de cotización</SheetTitle>
           </SheetHeader>
           <div className="flex-1 overflow-y-auto py-4 space-y-3">
-            {items.map((model) => {
-              const product = findProductByModel(products, model)
-              return (
-                <div
-                  key={model}
-                  className="flex items-center gap-3 p-3 rounded-md border bg-background"
-                >
-                  <img
-                    src={primaryProductImage(product, 'thumb')}
-                    alt={product?.description || model}
-                    className="w-16 h-16 rounded object-contain bg-muted"
-                    onError={(event) => {
-                      event.currentTarget.style.visibility = 'hidden'
-                    }}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium truncate">{product?.model || model}</div>
-                    <div className="text-sm text-muted-foreground line-clamp-2">
-                      {product?.description || 'Producto'}
-                    </div>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => remove(model)}
-                    aria-label={`Quitar ${model}`}
-                  >
-                    <X data-icon="inline-start" />
-                  </Button>
-                </div>
-              )
-            })}
+            {quoteRows}
             {items.length === 0 && (
               <div className="text-sm text-muted-foreground">No hay productos en la lista.</div>
             )}

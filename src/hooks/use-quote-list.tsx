@@ -34,10 +34,11 @@ export const QuoteListProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [items])
 
-  const api = useMemo<QuoteListContextValue>(
-    () => ({
+  const api = useMemo<QuoteListContextValue>(() => {
+    const membership = new Set(items)
+    return {
       items,
-      has: (model: string) => items.includes(model),
+      has: (model: string) => membership.has(model),
       add: (model: string) => setItems((prev) => (prev.includes(model) ? prev : [...prev, model])),
       remove: (model: string) => setItems((prev) => prev.filter((m) => m !== model)),
       toggle: (model: string) =>
@@ -45,9 +46,8 @@ export const QuoteListProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           prev.includes(model) ? prev.filter((m) => m !== model) : [...prev, model],
         ),
       clear: () => setItems([]),
-    }),
-    [items],
-  )
+    }
+  }, [items])
 
   return <QuoteListContext.Provider value={api}>{children}</QuoteListContext.Provider>
 }

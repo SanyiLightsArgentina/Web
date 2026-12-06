@@ -290,3 +290,26 @@ describe('catalogReturnHref and productNavigation', () => {
     })
   })
 })
+
+describe('findProductByModel', () => {
+  const [decoded, raw, duplicate, malformed] = joinCatalog(
+    ['SPL 800', 'SPL%20800', 'SPL 800', '%E0%A4%A'].map((model, index) => ({
+      model,
+      description: String(index),
+      category_id: 1,
+      new: false,
+    })),
+    categories,
+  )
+
+  it('chooses the earlier raw or decoded product in each snapshot', () => {
+    expect(findProductByModel([decoded, raw], raw.model)).toBe(decoded)
+    expect(findProductByModel([raw, decoded], raw.model)).toBe(raw)
+  })
+
+  it('keeps the first duplicate and accepts literal malformed encoding', () => {
+    const snapshot = [decoded, duplicate, malformed]
+    expect(findProductByModel(snapshot, decoded.model)).toBe(decoded)
+    expect(findProductByModel(snapshot, malformed.model)).toBe(malformed)
+  })
+})
