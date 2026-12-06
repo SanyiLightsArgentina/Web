@@ -206,6 +206,9 @@ export interface PriceListSector {
 export const FAMILY_PICKER_MIN = 5
 
 export function fold(text: string): string {
+  if (/^\p{ASCII}*$/u.test(text)) {
+    return text.toLowerCase()
+  }
   return text
     .normalize('NFD')
     .replaceAll(/[\u0300-\u036f]/g, '')
@@ -312,27 +315,44 @@ export function groupPriceList(
   items: ReadonlyArray<PriceListItem>,
   sectorOrder: ReadonlyArray<string> = [],
 ): Array<PriceListSector> {
-  const sectors = new Map<string, PriceListSector>()
+  const sectors = new Map<
+    string,
+    { sector: PriceListSector; families: Map<string, PriceListSector['families'][number]> }
+  >()
   for (const item of items) {
-    let sector = sectors.get(item.sector)
-    if (!sector) {
-      sector = { name: item.sector, families: [], items: [] }
-      sectors.set(item.sector, sector)
+    let group = sectors.get(item.sector)
+    if (!group) {
+      group = {
+        sector: { name: item.sector, families: [], items: [] },
+        families: new Map(),
+      }
+      sectors.set(item.sector, group)
     }
-    sector.items.push(item)
-    let family = sector.families.find((entry) => entry.name === item.family)
+    group.sector.items.push(item)
+    let family = group.families.get(item.family)
     if (!family) {
       family = { name: item.family, items: [] }
-      sector.families.push(family)
+      group.families.set(item.family, family)
+      group.sector.families.push(family)
     }
     family.items.push(item)
   }
-  const rank = (name: string) => {
-    const index = sectorOrder.indexOf(name)
-    return index < 0 ? sectorOrder.length : index
-  }
-  return [...sectors.values()].sort((a, b) => rank(a.name) - rank(b.name))
+  const ranks = new Map<string, number>()
+  sectorOrder.forEach((name, index) => {
+    if (!ranks.has(name)) {
+      ranks.set(name, index)
+    }
+  })
+  const rank = (name: string) => ranks.get(name) ?? sectorOrder.length
+  return Array.from(sectors.values(), ({ sector }) => sector).sort(
+    (a, b) => rank(a.name) - rank(b.name),
+  )
 }
+
+const searchText = new WeakMap<
+  PriceListItem,
+  Pick<PriceListItem, 'name' | 'model' | 'family'> & { folded: string }
+>()
 
 /** Items whose name, model or family contains the text, accent- and case-insensitive. */
 export function searchPriceList(
@@ -343,7 +363,16 @@ export function searchPriceList(
   if (!needle) {
     return items.slice()
   }
-  return items.filter((item) => fold(`${item.name} ${item.model} ${item.family}`).includes(needle))
+  return items.filter((item) => {
+    const { name, model, family } = item
+    const cached = searchText.get(item)
+    if (cached?.name === name && cached.model === model && cached.family === family) {
+      return cached.folded.includes(needle)
+    }
+    const folded = fold(`${name} ${model} ${family}`)
+    searchText.set(item, { name, model, family, folded })
+    return folded.includes(needle)
+  })
 }
 
 function modelKey(model: string): string {
@@ -362,11 +391,24 @@ export function siteProductIndex(products: ReadonlyArray<{ model: string }>): Ma
   return index
 }
 
+type ModeledItem = Pick<PriceListItem, 'model'>
+
+const itemModelKeys = new WeakMap<ModeledItem, { model: string; key: string }>()
+
 export function siteModelFor(
-  item: Pick<PriceListItem, 'model'>,
+  item: ModeledItem,
   index: ReadonlyMap<string, string>,
 ): string | undefined {
-  const key = modelKey(item.model)
+  if (index.size === 0 || !item.model) {
+    return undefined
+  }
+  const { model } = item
+  const cached = itemModelKeys.get(item)
+  if (cached?.model === model) {
+    return cached.key ? index.get(cached.key) : undefined
+  }
+  const key = modelKey(model)
+  itemModelKeys.set(item, { model, key })
   return key ? index.get(key) : undefined
 }
 

@@ -373,10 +373,11 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
     }
     return [...counts]
   }, [items])
-  const shown = useMemo(
-    () => searchPriceList(sector ? items.filter((item) => item.sector === sector) : items, query),
-    [items, sector, query],
+  const sectorItems = useMemo(
+    () => (sector ? items.filter((item) => item.sector === sector) : items),
+    [items, sector],
   )
+  const shown = useMemo(() => searchPriceList(sectorItems, query), [sectorItems, query])
   const reset = () => setLimit(PAGE)
 
   return (
@@ -579,13 +580,19 @@ function ItemEditor({
     setError('')
     setDraft((previous) => ({ ...previous, ...patch }))
   }
-  const sectors = [...new Set(items.map((entry) => entry.sector))]
-  const packTypes = [
-    ...new Set([...PACK_TYPES, ...items.map((entry) => entry.pack_type).filter(Boolean)]),
-  ]
-  const families = [
-    ...new Set(items.filter((entry) => entry.sector === draft.sector).map((entry) => entry.family)),
-  ]
+  const sectors = useMemo(() => [...new Set(items.map((entry) => entry.sector))], [items])
+  const packTypes = useMemo(
+    () => [...new Set([...PACK_TYPES, ...items.map((entry) => entry.pack_type).filter(Boolean)])],
+    [items],
+  )
+  const families = useMemo(
+    () => [
+      ...new Set(
+        items.filter((entry) => entry.sector === draft.sector).map((entry) => entry.family),
+      ),
+    ],
+    [items, draft.sector],
+  )
   const existing = item.id
   const busy = admin.isSaving || isUploading
 
