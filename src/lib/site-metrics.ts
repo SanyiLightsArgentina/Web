@@ -95,7 +95,7 @@ const ROUTE_TEMPLATES: Array<[RegExp, string]> = [
 ]
 
 /** Where the splat route (`/$`) renders: a path that matches no known template. */
-export const UNKNOWN_ROUTE_TEMPLATE = '/$'
+const UNKNOWN_ROUTE_TEMPLATE = '/$'
 
 /**
  * The template a pathname belongs to; null for the panel and redirects, which are
@@ -216,10 +216,10 @@ export interface SiteMetricsStore {
 }
 
 /** The metrics kept in the daily rollup. `nav` is cached navigation to visible content. */
-export const WEB_VITAL_METRICS = ['lcp', 'inp', 'cls', 'ttfb', 'nav'] as const
+const WEB_VITAL_METRICS = ['lcp', 'inp', 'cls', 'ttfb', 'nav'] as const
 export type WebVitalMetric = (typeof WEB_VITAL_METRICS)[number]
 
-export const WEB_VITAL_RENDERERS = ['react-dom', 'redact'] as const
+const WEB_VITAL_RENDERERS = ['react-dom', 'redact'] as const
 export type WebVitalRenderer = (typeof WEB_VITAL_RENDERERS)[number]
 
 /** One measurement, already stripped of URLs, tokens and personal data by the reporter. */
@@ -236,7 +236,7 @@ export interface WebVitalSample {
 }
 
 /** A p75 cell of the report: one metric for one route, release and renderer. */
-export interface WebVitalRow {
+interface WebVitalRow {
   route: string
   release: string
   renderer: WebVitalRenderer
@@ -247,7 +247,7 @@ export interface WebVitalRow {
 }
 
 /** Frequent element labels, so the panel can point at the slow element without showing the URL. */
-export interface WebVitalAttribution {
+interface WebVitalAttribution {
   metric: WebVitalMetric
   attribution: string
   samples: number
@@ -286,7 +286,7 @@ function safely<T>(read: () => T, fallback: T): T {
 }
 
 /** A random, anonymous id per browser, so the panel can count distinct visitors. */
-export function visitorId(): string {
+function visitorId(): string {
   return safely(() => {
     let id = localStorage.getItem(VISITOR_KEY)
     if (!id) {
@@ -337,14 +337,6 @@ function isAutomatedBrowser(): boolean {
  */
 function isCounted(): boolean {
   return !isAutomatedBrowser()
-}
-
-/**
- * Whether this browser is a real visit: not a crawler, a test browser or localhost.
- * Shared with field web-vitals so both use the same automated-visit rules.
- */
-export function isCountedVisit(): boolean {
-  return isCounted()
 }
 
 /** The production TrackingSession: this browser's localStorage, sessionStorage and navigator. */
@@ -424,7 +416,7 @@ export const VITAL_LABELS: Record<WebVitalMetric, string> = {
 }
 export const VITAL_ORDER: Array<WebVitalMetric> = ['lcp', 'inp', 'cls', 'ttfb', 'nav']
 
-export interface VitalGroup {
+interface VitalGroup {
   route: string
   release: string
   renderer: string
@@ -484,7 +476,7 @@ export interface MetricsDay {
 }
 
 /** A report's days laid over the whole period, and how much of it was measured. */
-export interface Period {
+interface Period {
   rows: Array<MetricsDay>
   /** First tracked day, or null when the report does not say. */
   since: string | null

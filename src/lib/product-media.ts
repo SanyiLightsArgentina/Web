@@ -2,6 +2,7 @@ import type { Product } from '@/data/products'
 import type { ProductDraft } from './catalog-writes'
 import type { MediaTarget } from './media'
 import type { MediaPublication } from './media-publication'
+import { errorMessage } from './utils'
 
 export type MediaItem = { type: 'url'; value: string } | { type: 'file'; value: File }
 export type ProductMedia = Record<'images' | 'contents' | 'videos', Array<MediaItem>>
@@ -99,9 +100,7 @@ export function createProductMediaPublishing(publication: MediaPublication) {
           try {
             resolved = await resolveProductMedia(media, details.model, session.upload)
           } catch (error) {
-            throw new ProductMediaUploadError(
-              error instanceof Error ? error.message : 'Volvé a intentar.',
-            )
+            throw new ProductMediaUploadError(errorMessage(error))
           }
           const draft = { ...details, ...resolved }
           await session.publish(publishedProductMedia(previous), async () => {

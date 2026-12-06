@@ -7,13 +7,12 @@ import {
   productsQueryOptions,
   siteSettingsQueryOptions,
 } from '@/lib/query-options'
+import { searchText } from '@/lib/router-search'
 
 export interface PriceListSearch {
   sector?: string
   familia?: string
 }
-
-const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
 
 function PriceListRouteError() {
   const router = useRouter()
@@ -30,8 +29,8 @@ function PriceListRouteError() {
 
 export const Route = createFileRoute('/lista/$token')({
   validateSearch: (search: Record<string, string>): PriceListSearch => ({
-    sector: text(search.sector),
-    familia: text(search.familia),
+    sector: searchText(search.sector),
+    familia: searchText(search.familia),
   }),
   // No loaderDeps: moving between sectors is a client-side change on the same
   // private link, and must not reload (or count) the price list again.

@@ -4,7 +4,7 @@ import type { CatalogProduct, Category } from '@/lib/catalog'
 import { primaryProductImage } from '@/lib/product-images'
 
 /** Counts and flags derived from a Product row; the admin overview tallies these. */
-export interface ProductFacts {
+interface ProductFacts {
   isNew: boolean
   imageCount: number
   contentCount: number
@@ -79,7 +79,7 @@ export function presentProduct(product: CatalogProduct): ProductPresentation {
   return presentation
 }
 
-export interface ProductDownload {
+interface ProductDownload {
   readonly href: string
   readonly kind: 'pdf' | 'image' | 'file'
   readonly format: string
@@ -117,13 +117,13 @@ export function productDownloads(contents?: ReadonlyArray<string> | null): Array
   })
 }
 
-export interface CategoryStat {
+interface CategoryStat {
   name: string
   count: number
   percentage: number
 }
 
-export interface CatalogSummary {
+interface CatalogSummary {
   totalProducts: number
   newProducts: number
   productsWithVideo: number

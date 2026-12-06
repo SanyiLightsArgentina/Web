@@ -11,12 +11,10 @@ import { useCatalogSuspense } from '@/hooks/use-catalog'
 import { useSEO } from '@/hooks/useSEO'
 import { useTrack } from '@/hooks/use-track'
 import { primaryProductImage } from '@/lib/product-images'
-import {
-  ProductHeader,
-  ProductTechnicalDescription,
-  ProductImageGallery,
-  ProductSpecifications,
-} from '@/components/product'
+import { ProductHeader } from '@/components/product/ProductHeader'
+import { ProductImageGallery } from '@/components/product/ProductImageGallery'
+import { ProductSpecifications } from '@/components/product/ProductSpecifications'
+import { ProductTechnicalDescription } from '@/components/product/ProductTechnicalDescription'
 
 // Below the first view: their chunks download after the product is on screen.
 const ProductVideos = lazy(() =>

@@ -4,10 +4,11 @@ import { useBackend } from '@/hooks/use-backend'
 import { toast } from '@/hooks/use-toast'
 import type { PanelUser } from '@/lib/auth'
 import { clearPanelQueries } from '@/lib/queries'
+import { errorMessage } from '@/lib/utils'
 
-export type AdminSessionStatus = 'loading' | 'signed-out' | 'signed-in'
+type AdminSessionStatus = 'loading' | 'signed-out' | 'signed-in'
 
-export interface AdminSession {
+interface AdminSession {
   status: AdminSessionStatus
   user: PanelUser | null
   isLoggingIn: boolean
@@ -80,7 +81,7 @@ export function useAdminSession(): AdminSession {
       toast({
         variant: 'destructive',
         title: 'No se pudo cerrar la sesión',
-        description: error instanceof Error ? error.message : 'Volvé a intentar.',
+        description: errorMessage(error),
       })
     }
   }

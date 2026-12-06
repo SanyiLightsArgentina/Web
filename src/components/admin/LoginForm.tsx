@@ -8,7 +8,7 @@ import { useToast } from '@/hooks/use-toast'
 import logo from '@/assets/logo.png'
 
 /** Who the form is for: the admin panel at /admin, or sellers at /vendedores. */
-export type LoginAudience = 'admin' | 'seller'
+type LoginAudience = 'admin' | 'seller'
 
 const COPY: Record<
   LoginAudience,

@@ -4,13 +4,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useToast } from '@/hooks/use-toast'
 import { invalidateAfterWrite } from '@/lib/queries'
 import type { WriteKind } from '@/lib/queries'
+import { errorMessage } from '@/lib/utils'
 
-export type WriteResult<T> = { ok: true; value: T } | { ok: false }
+type WriteResult<T> = { ok: true; value: T } | { ok: false }
 
 /** `serialize` keeps the failure so the caller can add its own feedback. */
-export type SerializedWrite<T> = { ok: true; value: T } | { ok: false; error: unknown }
+type SerializedWrite<T> = { ok: true; value: T } | { ok: false; error: unknown }
 
-export interface AdminWriteSession {
+interface AdminWriteSession {
   isSaving: boolean
   lastSaved: Date | null
   /** Synchronous read of the session lock, for event handlers that guard on a pending write. */
@@ -23,10 +24,6 @@ export interface AdminWriteSession {
   serialize: <T>(action: () => Promise<T>) => Promise<SerializedWrite<T>>
   /** Serialized, non-throwing write for UI callers: ignores double-submits and reports failures via toast. */
   tryRun: <T>(kind: WriteKind, success: string, action: () => Promise<T>) => Promise<WriteResult<T>>
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : 'Volvé a intentar.'
 }
 
 function useAdminWriteSession(): AdminWriteSession {
@@ -55,7 +52,7 @@ function useAdminWriteSession(): AdminWriteSession {
       toast({
         variant: 'destructive',
         title: 'No se pudo guardar',
-        description: messageOf(error),
+        description: errorMessage(error),
       })
       throw error
     }

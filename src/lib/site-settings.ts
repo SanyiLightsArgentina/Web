@@ -8,12 +8,12 @@ export interface HeroSlide {
   productRoute: string
   new: boolean
 }
-export interface SiteVideo {
+interface SiteVideo {
   id: string
   title: string
   url: string
 }
-export interface ContactSettings {
+interface ContactSettings {
   phone: string
   phoneLabel: string
   email: string
@@ -50,7 +50,7 @@ export const SITE_SECTION_LIMITS = {
 } as const
 
 /** Category IDs are positive integers (serial keys). */
-export const isCategoryId = (id: unknown): id is number =>
+const isCategoryId = (id: unknown): id is number =>
   typeof id === 'number' && Number.isInteger(id) && id > 0
 
 export type SiteSectionUpdate = {

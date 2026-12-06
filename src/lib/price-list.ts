@@ -206,7 +206,7 @@ export interface PriceListSector {
 /** Sectors with many families open on a family picker instead of one long page. */
 export const FAMILY_PICKER_MIN = 5
 
-export function fold(text: string): string {
+function fold(text: string): string {
   if (/^\p{ASCII}*$/u.test(text)) {
     return text.toLowerCase()
   }
@@ -222,13 +222,11 @@ export function slug(text: string): string {
     .replaceAll(/^-|-$/g, '')
 }
 
-const usd = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
+const decimalFormat = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
 
 export function formatPrice(price: number | null): string | null {
-  return price === null ? null : `US$ ${usd.format(price)}`
+  return price === null ? null : `US$ ${decimalFormat.format(price)}`
 }
-
-const area = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
 
 type Pack = Pick<PriceListItem, 'pack_type' | 'pack_qty' | 'pack_area'>
 
@@ -237,7 +235,7 @@ export function formatPack(item: Pack): string {
   return [
     item.pack_type.trim(),
     item.pack_qty ? `${item.pack_qty} u.` : '',
-    item.pack_area ? `${area.format(item.pack_area)} m²` : '',
+    item.pack_area ? `${decimalFormat.format(item.pack_area)} m²` : '',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -260,7 +258,7 @@ export function formatPricePer(item: Pack & Pick<PriceListItem, 'price_per'>): s
 }
 
 /** Reads "Flight case · 8 u. · 2 m²" (the old free-text pack); undefined when it does not fit. */
-export function parsePack(raw: string): Pack | undefined {
+function parsePack(raw: string): Pack | undefined {
   const parts = raw
     .split(/[·|]/)
     .map((part) => part.trim())
@@ -285,7 +283,7 @@ export function parsePack(raw: string): Pack | undefined {
 const FOLDED_PACK_TYPES = new Set(PACK_TYPES.map(fold))
 
 /** Reads "unidad", "embalaje", "kit", and the old "por flight case de 2 u." text. */
-export function parsePricePer(raw: string): PricePer | undefined {
+function parsePricePer(raw: string): PricePer | undefined {
   const text = fold(raw.trim()).replace(/^por\s+/, '')
   if (!text) {
     return ''
@@ -418,7 +416,7 @@ export function siteModelFor(
 // CSV ------------------------------------------------------------------------
 // Semicolon-separated so it opens in a Spanish-locale spreadsheet without a wizard.
 
-export const CSV_COLUMNS = [
+const CSV_COLUMNS = [
   'sector',
   'familia',
   'nombre',
@@ -671,7 +669,7 @@ export function parsePriceListCsv(text: string): CsvImport {
   return { items, errors }
 }
 
-export interface PriceChange {
+interface PriceChange {
   name: string
   model: string
   from: number | null

@@ -8,15 +8,12 @@ import {
   Portal as AlertDialogPrimitive_Portal,
   Root as AlertDialogPrimitive_Root,
   Title as AlertDialogPrimitive_Title,
-  Trigger as AlertDialogPrimitive_Trigger,
 } from '@radix-ui/react-alert-dialog'
 
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
 
 const AlertDialog = AlertDialogPrimitive_Root
-
-const AlertDialogTrigger = AlertDialogPrimitive_Trigger
 
 const AlertDialogPortal = AlertDialogPrimitive_Portal
 
@@ -129,9 +126,6 @@ function AlertDialogCancel({
 
 export {
   AlertDialog,
-  AlertDialogPortal,
-  AlertDialogOverlay,
-  AlertDialogTrigger,
   AlertDialogContent,
   AlertDialogHeader,
   AlertDialogFooter,

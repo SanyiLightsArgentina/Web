@@ -5,8 +5,6 @@ import type { SiteSectionUpdate } from '@/lib/site-settings'
 import { siteSettingsQueryOptions } from '@/lib/query-options'
 import { useAdminWrite } from '@/hooks/use-admin-write'
 
-export type { SiteSectionUpdate } from '@/lib/site-settings'
-
 export function useSiteSettings() {
   const backend = useBackend()
   const query = useQuery(siteSettingsQueryOptions(backend))

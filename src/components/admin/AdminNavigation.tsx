@@ -6,6 +6,7 @@ import { TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/hooks/use-toast'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { errorMessage } from '@/lib/utils'
 import logo from '@/assets/logo.png'
 
 interface AdminNavigationProps {
@@ -133,7 +134,7 @@ export function AdminNavigation({ activeValue, onSelect, onLogout }: AdminNaviga
                         toast({
                           variant: 'destructive',
                           title: 'No se pudo cerrar la sesión',
-                          description: error instanceof Error ? error.message : 'Volvé a intentar.',
+                          description: errorMessage(error),
                         }),
                       )
                     }}

@@ -26,6 +26,7 @@ import {
 import { usePriceListAdmin } from '@/hooks/use-price-list'
 import { PriceListLinks } from '@/components/admin/PriceListLinks'
 import { useMediaDraft } from '@/hooks/use-media-draft'
+import { errorMessage } from '@/lib/utils'
 import {
   PACK_TYPES,
   PRICE_LIST_LIMITS,
@@ -607,7 +608,7 @@ function ItemEditor({
     try {
       fields = preparePriceListItem({ ...current, price, pack_area: packAreaValue })
     } catch (error_) {
-      setError(error_ instanceof Error ? error_.message : 'Revisá los datos del equipo.')
+      setError(errorMessage(error_, 'Revisá los datos del equipo.'))
       return
     }
     setError('')

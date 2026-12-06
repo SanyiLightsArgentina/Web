@@ -84,7 +84,7 @@ export const adminSections = [
   },
 ] as const
 
-export type AdminSectionValue = (typeof adminSections)[number]['value']
+type AdminSectionValue = (typeof adminSections)[number]['value']
 
 // One import() per tab, shared by the lazy component and the intent preload so a
 // hovered tab is already in the module cache when it opens.

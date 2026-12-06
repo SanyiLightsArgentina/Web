@@ -51,7 +51,7 @@ export interface MediaPublication {
   remove: (previousUrls: ReadonlyArray<string>, write: () => Promise<void>) => Promise<void>
 }
 
-export interface MediaPublicationSession {
+interface MediaPublicationSession {
   upload: (file: File, target: MediaTarget) => Promise<string>
   /**
    * Run `write`, which resolves to the media URLs the owner now references,
