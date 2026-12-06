@@ -415,6 +415,66 @@ export function summarizeMetrics(data: SiteMetrics) {
   return { toSite, visits, searched }
 }
 
+export const VITAL_LABELS: Record<WebVitalMetric, string> = {
+  lcp: 'LCP',
+  inp: 'INP',
+  cls: 'CLS',
+  ttfb: 'TTFB',
+  nav: 'Navegación',
+}
+export const VITAL_ORDER: Array<WebVitalMetric> = ['lcp', 'inp', 'cls', 'ttfb', 'nav']
+
+export interface VitalGroup {
+  route: string
+  release: string
+  renderer: string
+  samples: number
+  values: Partial<Record<WebVitalMetric, number>>
+}
+
+/** One row per route template, release and renderer, with a p75 per metric. */
+export function summarizeWebVitals(data: WebVitalsReport): Array<VitalGroup> {
+  const groups = new Map<string, VitalGroup>()
+  for (const row of data.rows) {
+    const key = `${row.route}\u0000${row.release}\u0000${row.renderer}`
+    const group = groups.get(key) ?? {
+      route: row.route,
+      release: row.release,
+      renderer: row.renderer,
+      samples: 0,
+      values: {},
+    }
+    group.values[row.metric] = row.p75
+    // LCP is reported once per page load, so it is the page sample count.
+    if (row.metric === 'lcp') {
+      group.samples = row.samples
+    } else {
+      group.samples = Math.max(group.samples, row.samples)
+    }
+    groups.set(key, group)
+  }
+  return [...groups.values()].sort(
+    (a, b) =>
+      a.route.localeCompare(b.route) ||
+      a.release.localeCompare(b.release) ||
+      a.renderer.localeCompare(b.renderer),
+  )
+}
+
+/** The most frequent slow element per metric, for the panel's one-line summary. */
+export function topAttribution(data: WebVitalsReport): string {
+  const labels = new Map<WebVitalMetric, string>()
+  for (const row of data.attribution) {
+    if (!labels.has(row.metric)) {
+      labels.set(row.metric, row.attribution)
+    }
+  }
+  return VITAL_ORDER.flatMap((metric) => {
+    const label = labels.get(metric)
+    return label ? [`${VITAL_LABELS[metric]} ${label}`] : []
+  }).join(' · ')
+}
+
 export interface MetricsDay {
   day: string
   views: number

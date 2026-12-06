@@ -10,6 +10,7 @@ export const queryClient = new QueryClient({
 
 const siteMetricsKey = ['site-metrics'] as const
 const linkMetricsKey = ['link-metrics'] as const
+const webVitalsKey = ['web-vitals'] as const
 
 export const queryKeys = {
   products: ['products'] as const,
@@ -21,6 +22,7 @@ export const queryKeys = {
   priceListLinks: ['price-list-links'] as const,
   siteMetrics: (days: number) => [...siteMetricsKey, days] as const,
   linkMetrics: (days: number) => [...linkMetricsKey, days] as const,
+  webVitals: (days: number) => [...webVitalsKey, days] as const,
   sellers: ['sellers'] as const,
 }
 
@@ -33,6 +35,7 @@ const panelQueryKeys = [
   // Prefixes, so every period the metrics board asked for is evicted too.
   linkMetricsKey,
   siteMetricsKey,
+  webVitalsKey,
 ]
 
 /** Drops every panel read, so one account's data cannot show up for the next one. */

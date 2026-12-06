@@ -9,7 +9,9 @@ import {
   periodDays,
   routeTemplateFor,
   summarizeMetrics,
+  summarizeWebVitals,
   todayInBuenosAires,
+  topAttribution,
 } from './site-metrics'
 import type { SiteMetrics, WebVitalsReport } from './site-metrics'
 
@@ -480,5 +482,71 @@ describe('createSupabaseSiteMetrics', () => {
     await expect(createSupabaseSiteMetrics(malformed.client).loadWebVitals(30)).rejects.toThrow(
       'No se pudieron cargar las métricas',
     )
+  })
+})
+
+describe('summarizeWebVitals', () => {
+  it('groups rows into one p75 row per route, release and renderer, using LCP as samples', () => {
+    const data: WebVitalsReport = {
+      since: '2026-12-01',
+      rows: [
+        {
+          route: '/producto/$model',
+          release: 'abc1234',
+          renderer: 'react-dom',
+          metric: 'lcp',
+          samples: 40,
+          p75: 2500,
+        },
+        {
+          route: '/producto/$model',
+          release: 'abc1234',
+          renderer: 'react-dom',
+          metric: 'inp',
+          samples: 30,
+          p75: 200,
+        },
+        {
+          route: '/productos',
+          release: 'abc1234',
+          renderer: 'redact',
+          metric: 'cls',
+          samples: 12,
+          p75: 0.1,
+        },
+      ],
+      attribution: [],
+    }
+
+    expect(summarizeWebVitals(data)).toEqual([
+      {
+        route: '/producto/$model',
+        release: 'abc1234',
+        renderer: 'react-dom',
+        samples: 40,
+        values: { lcp: 2500, inp: 200 },
+      },
+      {
+        route: '/productos',
+        release: 'abc1234',
+        renderer: 'redact',
+        samples: 12,
+        values: { cls: 0.1 },
+      },
+    ])
+  })
+
+  it('labels the top attribution per metric in metric order', () => {
+    const data: WebVitalsReport = {
+      since: null,
+      rows: [],
+      attribution: [
+        { metric: 'inp', attribution: 'button.cta', samples: 8 },
+        { metric: 'lcp', attribution: 'img#hero', samples: 12 },
+        { metric: 'lcp', attribution: 'img#other', samples: 4 },
+      ],
+    }
+
+    expect(topAttribution(data)).toBe('LCP img#hero · INP button.cta')
   })
 })

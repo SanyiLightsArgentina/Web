@@ -1,17 +1,64 @@
 import { describe, expect, it, vi } from 'bun:test'
+import { createMemoryTrackingSession } from './site-metrics'
 import {
   createWebVitalsReporter,
   elementLabel,
+  installWebVitals,
   releaseFrom,
   rendererFrom,
   shouldSample,
   WEB_VITALS_SAMPLE_RATE,
+} from './web-vitals'
+import type {
+  ReportableVital,
+  RouterNavigationEvent,
+  WebVitalsObserver,
+  WebVitalsObserverOptions,
+  WebVitalsObservers,
+  WebVitalsRouter,
 } from './web-vitals'
 import type { WebVitalSample } from './site-metrics'
 
 function sink() {
   const recordWebVital = vi.fn(async (_sample: WebVitalSample) => {})
   return { recordWebVital }
+}
+
+function stubObservers() {
+  const reports: Array<{
+    report: (metric: ReportableVital) => void
+    options: WebVitalsObserverOptions
+  }> = []
+  const observer: WebVitalsObserver = (report, options) => {
+    reports.push({ report, options })
+  }
+  const observers = {
+    onLCP: observer,
+    onINP: observer,
+    onCLS: observer,
+    onTTFB: observer,
+  } satisfies WebVitalsObservers
+  return { observers, reports }
+}
+
+interface RouterStub extends WebVitalsRouter {
+  emit(eventType: 'onBeforeNavigate' | 'onRendered', event: RouterNavigationEvent): void
+  listening(): number
+}
+
+function stubRouter(pathname = '/productos'): RouterStub {
+  const listeners = new Map<string, (event: RouterNavigationEvent) => void>()
+  return {
+    state: { resolvedLocation: { pathname }, location: { pathname } },
+    subscribe(eventType, listener) {
+      listeners.set(eventType, listener)
+      return () => listeners.delete(eventType)
+    },
+    emit(eventType, event) {
+      listeners.get(eventType)?.(event)
+    },
+    listening: () => listeners.size,
+  }
 }
 
 describe('releaseFrom', () => {
@@ -175,6 +222,161 @@ describe('createWebVitalsReporter', () => {
     report({ name: 'LCP', value: 1000, navigationId: 1 })
     report({ name: 'LCP', value: -1, navigationId: 8 })
 
+    expect(target.recordWebVital).not.toHaveBeenCalled()
+  })
+})
+
+describe('installWebVitals', () => {
+  it('does not register observers or listeners for an unsampled page load', () => {
+    const target = sink()
+    const router = stubRouter()
+    const { observers, reports } = stubObservers()
+
+    const dispose = installWebVitals({
+      sink: target,
+      router,
+      observers,
+      session: createMemoryTrackingSession(),
+      random: () => 0.9,
+    })
+
+    expect(reports).toHaveLength(0)
+    expect(router.listening()).toBe(0)
+    dispose()
+  })
+
+  it('does not register observers or listeners for a non-counted visit', () => {
+    const target = sink()
+    const router = stubRouter()
+    const { observers, reports } = stubObservers()
+
+    installWebVitals({
+      sink: target,
+      router,
+      observers,
+      session: createMemoryTrackingSession({ visitorId: null }),
+      random: () => 0,
+    })
+
+    expect(reports).toHaveLength(0)
+    expect(router.listening()).toBe(0)
+  })
+
+  it('registers the four observers on a sampled visit and records their samples', () => {
+    const target = sink()
+    const router = stubRouter()
+    const { observers, reports } = stubObservers()
+
+    installWebVitals({
+      sink: target,
+      router,
+      observers,
+      session: createMemoryTrackingSession(),
+      random: () => 0,
+    })
+
+    expect(reports).toHaveLength(4)
+    for (const entry of reports) {
+      expect(entry.options.reportSoftNavs).toBe(true)
+    }
+
+    reports[0].report({
+      name: 'LCP',
+      value: 1200,
+      navigationId: 1,
+      attribution: { target: 'img#hero' },
+    })
+    expect(target.recordWebVital).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metric: 'lcp',
+        value: 1200,
+        route: '/productos',
+        attribution: 'img#hero',
+      }),
+    )
+  })
+
+  it('measures cached client navigation from router start to the rendered frame', () => {
+    const target = sink()
+    const router = stubRouter()
+    const { observers } = stubObservers()
+    let time = 100
+
+    installWebVitals({
+      sink: target,
+      router,
+      observers,
+      session: createMemoryTrackingSession(),
+      random: () => 0,
+      now: () => time,
+      frame: (callback) => callback(),
+    })
+
+    router.emit('onBeforeNavigate', { pathChanged: true })
+    time = 175
+    router.emit('onRendered', {
+      pathChanged: true,
+      toLocation: { pathname: '/producto/SPL-380' },
+    })
+
+    expect(target.recordWebVital).toHaveBeenCalledWith({
+      metric: 'nav',
+      value: 75,
+      route: '/producto/$model',
+      release: 'dev',
+      renderer: 'react-dom',
+      attribution: '',
+    })
+  })
+
+  it('stops reporting and unsubscribes the router on dispose', () => {
+    const target = sink()
+    const router = stubRouter()
+    const { observers, reports } = stubObservers()
+
+    const dispose = installWebVitals({
+      sink: target,
+      router,
+      observers,
+      session: createMemoryTrackingSession(),
+      random: () => 0,
+      now: () => 100,
+      frame: (callback) => callback(),
+    })
+    expect(router.listening()).toBe(2)
+
+    dispose()
+
+    expect(router.listening()).toBe(0)
+    reports[0].report({ name: 'LCP', value: 1200, navigationId: 1 })
+    router.emit('onBeforeNavigate', { pathChanged: true })
+    router.emit('onRendered', {
+      pathChanged: true,
+      toLocation: { pathname: '/productos' },
+    })
+    expect(target.recordWebVital).not.toHaveBeenCalled()
+  })
+
+  it('ignores another navigation start without a rendered destination', () => {
+    const target = sink()
+    const router = stubRouter()
+    const { observers } = stubObservers()
+
+    installWebVitals({
+      sink: target,
+      router,
+      observers,
+      session: createMemoryTrackingSession(),
+      random: () => 0,
+      now: () => 100,
+      frame: (callback) => callback(),
+    })
+
+    router.emit('onBeforeNavigate', { pathChanged: true })
+    router.emit('onRendered', {
+      pathChanged: false,
+      toLocation: { pathname: '/productos' },
+    })
     expect(target.recordWebVital).not.toHaveBeenCalled()
   })
 })

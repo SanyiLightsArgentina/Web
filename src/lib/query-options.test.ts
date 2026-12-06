@@ -19,6 +19,7 @@ import {
   sellerAccountsQueryOptions,
   siteMetricsQueryOptions,
   siteSettingsQueryOptions,
+  webVitalsQueryOptions,
 } from './query-options'
 
 function readBackend(overrides: Parameters<typeof testBackend>[0] = {}): Backend {
@@ -61,6 +62,7 @@ describe('shared query options', () => {
     expect([...linkMetricsQueryOptions(backend, 30).queryKey]).toEqual([
       ...queryKeys.linkMetrics(30),
     ])
+    expect([...webVitalsQueryOptions(backend, 7).queryKey]).toEqual([...queryKeys.webVitals(7)])
     expect([...sellerAccountsQueryOptions(backend).queryKey]).toEqual([...queryKeys.sellers])
   })
 

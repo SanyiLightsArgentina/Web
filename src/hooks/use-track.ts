@@ -3,7 +3,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
 import { useBackend } from '@/hooks/use-backend'
 import { useQuoteList } from '@/hooks/use-quote-list'
-import { linkMetricsQueryOptions, siteMetricsQueryOptions } from '@/lib/query-options'
+import {
+  linkMetricsQueryOptions,
+  siteMetricsQueryOptions,
+  webVitalsQueryOptions,
+} from '@/lib/query-options'
 import { channelFor, normalizeSearch, pageFor } from '@/lib/site-metrics'
 import type { EventSource, SiteEvent } from '@/lib/site-metrics'
 
@@ -88,10 +92,6 @@ export function useLinkMetrics(days: number) {
 
 /** Field p75 per route template and release for the admin Metrics tab. */
 export function useWebVitalMetrics(days: number) {
-  const metrics = useBackend().metrics
-  return useQuery({
-    queryKey: ['web-vitals', days],
-    queryFn: () => metrics.loadWebVitals(days),
-    staleTime: 60_000,
-  })
+  const backend = useBackend()
+  return useQuery(webVitalsQueryOptions(backend, days))
 }

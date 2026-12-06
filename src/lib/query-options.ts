@@ -94,3 +94,11 @@ export function sellerAccountsQueryOptions(backend: Backend) {
     queryFn: () => backend.sellers.list(),
   })
 }
+
+export function webVitalsQueryOptions(backend: Backend, days: number) {
+  return queryOptions({
+    queryKey: queryKeys.webVitals(days),
+    queryFn: () => backend.metrics.loadWebVitals(days),
+    staleTime: 60_000,
+  })
+}

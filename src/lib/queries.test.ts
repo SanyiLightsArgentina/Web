@@ -56,6 +56,7 @@ describe('clearPanelQueries', () => {
       queryKeys.linkMetrics(7),
       queryKeys.linkMetrics(30),
       queryKeys.siteMetrics(90),
+      queryKeys.webVitals(7),
     ]
     for (const queryKey of panelKeys) {
       client.setQueryData(queryKey, { private: true })
