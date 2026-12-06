@@ -1,10 +1,43 @@
-import {
-  createMediaUploadSession,
-  isManagedMediaObject,
-  mediaObjectKey,
-  mediaObjectPaths,
-} from './media'
+import { createMediaUploadSession, isManagedMediaObject, mediaObjectKey } from './media'
 import type { MediaObject, MediaStore, MediaTarget } from './media'
+import { IMAGE_SIZES, PRODUCT_IMAGE_BUCKET, originalOfVariant, variantPath } from './product-images'
+
+const PUBLIC_OBJECT_MARKER = '/storage/v1/object/public/'
+// These paths require WHATWG URL normalization before decoding the storage key.
+const PATH_NEEDS_NORMALIZATION = /[^a-zA-Z0-9_./%~-]|(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i
+
+function publicObjectPath(url: string, origin: string, prefix: string | null): string | null {
+  if (prefix && url.startsWith(prefix)) {
+    const suffix = url.indexOf('?', prefix.length)
+    const hash = url.indexOf('#', prefix.length)
+    const end = Math.min(suffix === -1 ? url.length : suffix, hash === -1 ? url.length : hash)
+    const path = url.slice(prefix.length, end)
+    if (!PATH_NEEDS_NORMALIZATION.test(path)) {
+      return path
+    }
+  }
+  if (!url.includes(':')) {
+    return null
+  }
+  try {
+    const parsed = new URL(url)
+    if (parsed.origin !== origin) {
+      return null
+    }
+    const pathname = parsed.pathname
+    const markerAt = pathname.indexOf(PUBLIC_OBJECT_MARKER)
+    return markerAt === -1 ? null : pathname.slice(markerAt + PUBLIC_OBJECT_MARKER.length)
+  } catch {
+    return null
+  }
+}
+
+function addManagedObject(objects: Map<string, MediaObject>, bucket: string, path: string) {
+  const object = { bucket, path }
+  if (isManagedMediaObject(object)) {
+    objects.set(mediaObjectKey(object), object)
+  }
+}
 
 /**
  * Lifetime of uploaded media for any owner (a Product, a Site section, a Price list).
@@ -39,23 +72,55 @@ export function createMediaPublication(
   readReferencedUrls: () => Promise<ReadonlyArray<string>>,
   resize?: Parameters<typeof createMediaUploadSession>[1],
 ): MediaPublication {
-  function managedObjects(urls: ReadonlyArray<string>) {
-    return new Map(
-      urls.flatMap((url) => {
-        let origin: string
+  let storagePublicPrefix: string | null = null
+  try {
+    const parsed = new URL(storageOrigin)
+    if (
+      parsed.origin === storageOrigin &&
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:')
+    ) {
+      storagePublicPrefix = storageOrigin + PUBLIC_OBJECT_MARKER
+    }
+  } catch {
+    // Noncanonical origins still use the same origin comparison as before.
+  }
+
+  function managedObjects(urls: ReadonlyArray<string>, candidates?: ReadonlySet<string>) {
+    const objects = new Map<string, MediaObject>()
+    for (const url of urls) {
+      let publicPath = publicObjectPath(url, storageOrigin, storagePublicPrefix)
+      if (publicPath === null) {
+        continue
+      }
+      if (publicPath.includes('%')) {
         try {
-          origin = new URL(url).origin
+          publicPath = decodeURIComponent(publicPath)
         } catch {
-          return []
+          continue
         }
-        if (origin !== storageOrigin) {
-          return []
+      }
+      const separator = publicPath.indexOf('/')
+      if (separator <= 0) {
+        continue
+      }
+      const bucket = publicPath.slice(0, separator)
+      const path = publicPath.slice(separator + 1)
+      const original =
+        (path.endsWith('.webp') ? originalOfVariant(path) : null) ??
+        (bucket === PRODUCT_IMAGE_BUCKET && path.startsWith('products/') ? path : null)
+      if (candidates && !candidates.has(`${bucket}/${original ?? path}`)) {
+        continue
+      }
+      if (original === null) {
+        addManagedObject(objects, bucket, path)
+      } else {
+        addManagedObject(objects, bucket, original)
+        for (const size of IMAGE_SIZES) {
+          addManagedObject(objects, bucket, variantPath(original, size))
         }
-        return mediaObjectPaths(url)
-          .filter(isManagedMediaObject)
-          .map((object) => [mediaObjectKey(object), object] as const)
-      }),
-    )
+      }
+    }
+    return objects
   }
 
   async function finish(
@@ -69,7 +134,17 @@ export function createMediaPublication(
     let references: Map<string, MediaObject> | null = null
     if (retired.length || (ambiguousWrite && staged?.size)) {
       try {
-        references = managedObjects(await readReferencedUrls())
+        const referencedUrls = await readReferencedUrls()
+        // Only families that could be removed need to be retained.
+        const candidates = new Set<string>()
+        for (const [key, { bucket, path }] of [...retired, ...(staged ?? [])]) {
+          candidates.add(key)
+          const original = originalOfVariant(path)
+          if (original !== null) {
+            candidates.add(`${bucket}/${original}`)
+          }
+        }
+        references = managedObjects(referencedUrls, candidates)
       } catch {
         references = null
       }
