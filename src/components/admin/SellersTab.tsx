@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Copy, KeyRound, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -32,12 +32,51 @@ import { SELLER_PATH, SITE_ORIGIN } from '@/lib/auth'
 import { SELLER_USERNAME } from '@/lib/sellers'
 import type { SellerAccount } from '@/lib/sellers'
 
+const lastSeenFormat = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short' })
+const maxTimeout = 2 ** 31 - 1
+
+function useActiveLinksBySeller(links: ReturnType<typeof usePriceListLinks>) {
+  const { data, dataUpdatedAt } = links
+  const [expiryCheckedAt, setExpiryCheckedAt] = useState(Date.now)
+  const now = Math.max(dataUpdatedAt, expiryCheckedAt)
+  const { counts, nextExpiry } = useMemo(() => {
+    const counts = new Map<string, number>()
+    let nextExpiry = Infinity
+    for (const link of data ?? []) {
+      if (link.seller === null || linkStatus(link, now) !== 'active') {
+        continue
+      }
+      counts.set(link.seller, (counts.get(link.seller) ?? 0) + 1)
+      if (link.expires_at) {
+        const expiry = Date.parse(link.expires_at)
+        if (expiry < nextExpiry) {
+          nextExpiry = expiry
+        }
+      }
+    }
+    return { counts, nextExpiry }
+  }, [data, now])
+
+  useEffect(() => {
+    if (nextExpiry === Infinity) {
+      return
+    }
+    const timer = setTimeout(
+      () => setExpiryCheckedAt(Date.now()),
+      Math.min(maxTimeout, Math.max(0, nextExpiry - Date.now())),
+    )
+    return () => clearTimeout(timer)
+  }, [nextExpiry, now])
+
+  return counts
+}
+
 function lastSeen(seller: SellerAccount) {
   if (!seller.last_sign_in_at) {
     return 'Todavía no entró'
   }
   const date = new Date(seller.last_sign_in_at)
-  return `Último ingreso ${date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}`
+  return `Último ingreso ${Number.isNaN(date.getTime()) ? date.toLocaleDateString('es-AR') : lastSeenFormat.format(date)}`
 }
 
 /**
@@ -57,26 +96,17 @@ export function SellersTab() {
   const { toast } = useToast()
   const accounts = useSellerAccounts()
   const links = usePriceListLinks()
-  const [username, setUsername] = useState('')
   const [access, setAccess] = useState<{ username: string; password: string } | null>(null)
   const [resetting, setResetting] = useState<string | null>(null)
-  const normalized = username.trim().toLowerCase()
-  const valid = SELLER_USERNAME.test(normalized)
   const rows = accounts.sellers.data ?? []
-  const activeLinks = (name: string) =>
-    (links.data ?? []).filter((link) => link.seller === name && linkStatus(link) === 'active')
-      .length
+  const activeLinksBySeller = useActiveLinksBySeller(links)
 
-  const create = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!valid) {
-      return
-    }
-    const result = await accounts.create(normalized)
+  const create = async (username: string) => {
+    const result = await accounts.create(username)
     if (result.ok) {
-      setUsername('')
       setAccess({ username: result.value.seller.username, password: result.value.password })
     }
+    return result.ok
   }
   const reset = async (name: string) => {
     const result = await accounts.resetPassword(name)
@@ -133,7 +163,7 @@ export function SellersTab() {
           {rows.length > 0 && (
             <ul className="-mx-2 space-y-1">
               {rows.map((seller) => {
-                const count = activeLinks(seller.username)
+                const count = activeLinksBySeller.get(seller.username) ?? 0
                 return (
                   <li
                     key={seller.id}
@@ -181,38 +211,7 @@ export function SellersTab() {
         </CardContent>
       </Card>
 
-      <Card className="xl:sticky xl:top-6">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Nuevo vendedor</CardTitle>
-          <p className="text-xs text-muted-foreground">
-            La contraseña se genera sola y se muestra una única vez.
-          </p>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={create} className="space-y-2">
-            <Label htmlFor="seller-username">Usuario</Label>
-            <div className="flex gap-2">
-              <Input
-                id="seller-username"
-                value={username}
-                maxLength={40}
-                autoCapitalize="none"
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => setUsername(event.target.value)}
-                placeholder="juan"
-              />
-              <Button type="submit" disabled={!valid || accounts.isSaving} className="shrink-0">
-                <UserPlus className="mr-1.5 h-4 w-4" />
-                Crear
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Minúsculas, números, guion o guion bajo. Por ejemplo: juan, ana_perez.
-            </p>
-          </form>
-        </CardContent>
-      </Card>
+      <CreateSellerForm isSaving={accounts.isSaving} create={create} />
 
       <AlertDialog
         open={resetting !== null}
@@ -279,5 +278,59 @@ export function SellersTab() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+function CreateSellerForm({
+  isSaving,
+  create,
+}: {
+  isSaving: boolean
+  create: (username: string) => Promise<boolean>
+}) {
+  const [username, setUsername] = useState('')
+  const normalized = username.trim().toLowerCase()
+  const valid = SELLER_USERNAME.test(normalized)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (valid && (await create(normalized))) {
+      setUsername('')
+    }
+  }
+
+  return (
+    <Card className="xl:sticky xl:top-6">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg">Nuevo vendedor</CardTitle>
+        <p className="text-xs text-muted-foreground">
+          La contraseña se genera sola y se muestra una única vez.
+        </p>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={submit} className="space-y-2">
+          <Label htmlFor="seller-username">Usuario</Label>
+          <div className="flex gap-2">
+            <Input
+              id="seller-username"
+              value={username}
+              maxLength={40}
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => setUsername(event.target.value)}
+              placeholder="juan"
+            />
+            <Button type="submit" disabled={!valid || isSaving} className="shrink-0">
+              <UserPlus className="mr-1.5 h-4 w-4" />
+              Crear
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Minúsculas, números, guion o guion bajo. Por ejemplo: juan, ana_perez.
+          </p>
+        </form>
+      </CardContent>
+    </Card>
   )
 }
