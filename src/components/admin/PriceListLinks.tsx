@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Copy, ExternalLink, Plus, Trash2 } from 'lucide-react'
 import { WhatsAppIcon } from '@/components/ui/whatsapp-icon'
@@ -31,7 +31,7 @@ import {
   priceListUrl,
   shareMessage,
 } from '@/lib/price-list'
-import type { PriceListLink } from '@/lib/price-list'
+import type { LinkStatus, PriceListLink } from '@/lib/price-list'
 import type { LinkMetrics } from '@/lib/site-metrics'
 
 const urlOf = (token: string) => priceListUrl(window.location.origin, token)
@@ -43,45 +43,38 @@ function visitsOf(seen: LinkMetrics | undefined) {
   return `${seen.opens} ${seen.opens === 1 ? 'visita' : 'visitas'} · ${seen.product_views} a la web`
 }
 
-function statusLine(link: PriceListLink, seen: LinkMetrics | undefined, role: PanelRole) {
-  const status = linkStatus(link)
+function statusLine(
+  link: PriceListLink,
+  status: LinkStatus,
+  visits: string,
+  seller: string | null,
+) {
   const parts =
     status === 'revoked'
       ? [link.invalidated ? 'Lista reemplazada' : 'Desactivado']
       : status === 'expired'
         ? [describeExpiry(link.expires_at) ?? 'Vencido']
-        : [describeExpiry(link.expires_at) ?? 'Sin vencimiento', visitsOf(seen)]
-  if (role === 'admin' && link.seller) {
-    parts.unshift(`De ${link.seller}`)
+        : [describeExpiry(link.expires_at) ?? 'Sin vencimiento', visits]
+  if (seller) {
+    parts.unshift(seller)
   }
   return parts.join(' · ')
 }
 
-/**
- * Create, share and switch off price-list links. Admins see every link, can make one that
- * never expires and can delete old ones; sellers only see and manage the links they made.
- */
-export function PriceListLinks({ role }: { role: PanelRole }) {
-  const { toast } = useToast()
-  const links = usePriceListLinks()
-  const actions = usePriceListLinkActions()
-  const metrics = useLinkMetrics(30)
+function CreateLinkForm({
+  role,
+  actions,
+  copy,
+}: {
+  role: PanelRole
+  actions: Pick<ReturnType<typeof usePriceListLinkActions>, 'createLink' | 'isSaving'>
+  copy: (token: string) => Promise<void>
+}) {
   const [label, setLabel] = useState('')
   const [days, setDays] = useState<number | null>(DEFAULT_LINK_DAYS)
-  const [removing, setRemoving] = useState<{ id: string; label: string } | null>(null)
-  const usage = new Map((metrics.data ?? []).map((link) => [link.link_id, link]))
-  const rows = links.data ?? []
   const durations: Array<number | null> =
     role === 'admin' ? [...LINK_DURATIONS, null] : [...LINK_DURATIONS]
 
-  const copy = async (token: string) => {
-    try {
-      await navigator.clipboard.writeText(urlOf(token))
-      toast({ title: 'Link copiado' })
-    } catch {
-      toast({ title: 'Copiá el link', description: urlOf(token) })
-    }
-  }
   const create = async (event: FormEvent) => {
     event.preventDefault()
     if (!label.trim()) {
@@ -96,6 +89,82 @@ export function PriceListLinks({ role }: { role: PanelRole }) {
   }
 
   return (
+    <form onSubmit={create} className="space-y-2">
+      <div className="flex gap-2">
+        <Label htmlFor="link-label" className="sr-only">
+          Nombre del cliente
+        </Label>
+        <Input
+          id="link-label"
+          value={label}
+          maxLength={PRICE_LIST_LIMITS.linkLabel}
+          onChange={(event) => setLabel(event.target.value)}
+          placeholder="Nombre del cliente"
+        />
+        <Button type="submit" disabled={!label.trim() || actions.isSaving} className="shrink-0">
+          <Plus className="mr-1.5 h-4 w-4" />
+          Crear
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <span id="link-duration">Vence en</span>
+        <div
+          className="inline-flex rounded-lg border bg-background p-0.5"
+          role="group"
+          aria-labelledby="link-duration"
+        >
+          {durations.map((option) => (
+            <button
+              key={option ?? 'never'}
+              type="button"
+              aria-pressed={option === days}
+              onClick={() => setDays(option)}
+              className="rounded-md px-2.5 py-1 font-medium transition-colors hover:text-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+            >
+              {option === null ? 'Nunca' : `${option} días`}
+            </button>
+          ))}
+        </div>
+      </div>
+    </form>
+  )
+}
+
+/**
+ * Create, share and switch off price-list links. Admins see every link, can make one that
+ * never expires and can delete old ones; sellers only see and manage the links they made.
+ */
+export function PriceListLinks({ role }: { role: PanelRole }) {
+  const { toast } = useToast()
+  const links = usePriceListLinks()
+  const actions = usePriceListLinkActions()
+  const metrics = useLinkMetrics(30)
+  const [removing, setRemoving] = useState<{ id: string; label: string } | null>(null)
+  const { data: linkData } = links
+  const { data: metricsData } = metrics
+  const rows = useMemo(() => {
+    const usage = new Map((metricsData ?? []).map((link) => [link.link_id, link]))
+    return (linkData ?? []).map((link) => ({
+      link,
+      visits: visitsOf(usage.get(link.id)),
+      seller: role === 'admin' && link.seller ? `De ${link.seller}` : null,
+      shareUrl:
+        link.revoked_at || link.invalidated
+          ? undefined
+          : whatsappUrl('', shareMessage(urlOf(link.token))),
+    }))
+  }, [linkData, metricsData, role])
+
+  const copy = async (token: string) => {
+    try {
+      await navigator.clipboard.writeText(urlOf(token))
+      toast({ title: 'Link copiado' })
+    } catch {
+      toast({ title: 'Copiá el link', description: urlOf(token) })
+    }
+  }
+
+  return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-lg">Links para clientes</CardTitle>
@@ -104,44 +173,7 @@ export function PriceListLinks({ role }: { role: PanelRole }) {
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
-        <form onSubmit={create} className="space-y-2">
-          <div className="flex gap-2">
-            <Label htmlFor="link-label" className="sr-only">
-              Nombre del cliente
-            </Label>
-            <Input
-              id="link-label"
-              value={label}
-              maxLength={PRICE_LIST_LIMITS.linkLabel}
-              onChange={(event) => setLabel(event.target.value)}
-              placeholder="Nombre del cliente"
-            />
-            <Button type="submit" disabled={!label.trim() || actions.isSaving} className="shrink-0">
-              <Plus className="mr-1.5 h-4 w-4" />
-              Crear
-            </Button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span id="link-duration">Vence en</span>
-            <div
-              className="inline-flex rounded-lg border bg-background p-0.5"
-              role="group"
-              aria-labelledby="link-duration"
-            >
-              {durations.map((option) => (
-                <button
-                  key={option ?? 'never'}
-                  type="button"
-                  aria-pressed={option === days}
-                  onClick={() => setDays(option)}
-                  className="rounded-md px-2.5 py-1 font-medium transition-colors hover:text-foreground aria-pressed:bg-foreground aria-pressed:text-background"
-                >
-                  {option === null ? 'Nunca' : `${option} días`}
-                </button>
-              ))}
-            </div>
-          </div>
-        </form>
+        <CreateLinkForm role={role} actions={actions} copy={copy} />
         {links.isError && (
           <p role="alert" className="text-sm text-destructive">
             No se pudieron cargar los links.
@@ -154,7 +186,8 @@ export function PriceListLinks({ role }: { role: PanelRole }) {
         )}
         {rows.length > 0 && (
           <ul className="-mx-2 space-y-1">
-            {rows.map((link) => {
+            {rows.map(({ link, visits, seller, shareUrl }) => {
+              // Expiry depends on the clock, even when query data has not changed.
               const status = linkStatus(link)
               const active = status === 'active'
               return (
@@ -171,14 +204,14 @@ export function PriceListLinks({ role }: { role: PanelRole }) {
                   <div className={`min-w-0 flex-1 ${active ? '' : 'opacity-60'}`}>
                     <p className="truncate text-sm font-medium">{link.label}</p>
                     <p className="text-xs leading-snug text-muted-foreground">
-                      {statusLine(link, usage.get(link.id), role)}
+                      {statusLine(link, status, visits, seller)}
                     </p>
                   </div>
                   {active && (
                     <div className="flex">
                       <Button type="button" variant="ghost" size="icon" className="h-8 w-8" asChild>
                         <a
-                          href={whatsappUrl('', shareMessage(urlOf(link.token)))}
+                          href={shareUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label={`Enviar a ${link.label} por WhatsApp`}
