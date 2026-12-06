@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'bun:test'
 import { AdminWriteProvider } from '@/hooks/use-admin-write'
 import type { PriceListDraft } from '@/lib/price-list'
-import { backendWrapper } from '@/test/backend'
+import { backendWrapper, inMemoryMediaPublication } from '@/test/backend'
 import type { Backend } from '@/lib/backend'
 import { usePriceListAdmin } from './use-price-list'
 
@@ -45,24 +45,15 @@ function wrapperWith(parts: { media: Backend['media']; priceList: Partial<Backen
 }
 
 describe('usePriceListAdmin', () => {
-  it('publishes the new list inside the media session and retires dropped photos', async () => {
+  it('publishes the new list and retires the photos it dropped', async () => {
     const oldImage = 'https://cdn.test/price-list/old.webp'
     const newImage = 'https://cdn.test/price-list/new.webp'
     const replaceAll = vi.fn(async () => 4)
-    const publish = vi.fn(
-      async (previousUrls: ReadonlyArray<string>, write: () => Promise<ReadonlyArray<string>>) => {
-        expect(replaceAll).not.toHaveBeenCalled()
-        const after = await write()
-        expect(previousUrls).toEqual([oldImage])
-        expect(after).toEqual([newImage])
-      },
-    )
-    const discard = vi.fn(async () => {})
-    const start = vi.fn(() => ({ upload: vi.fn(), publish, discard }))
+    const media = inMemoryMediaPublication()
     const { result } = renderHook(() => usePriceListAdmin(), {
       wrapper: wrapperWith({
-        media: { start, remove: vi.fn(async () => {}) },
-        priceList: { loadItemImages: vi.fn(async () => [oldImage]), replaceAll },
+        media,
+        priceList: { loadItemImages: async () => [oldImage], replaceAll },
       }),
     })
 
@@ -73,22 +64,17 @@ describe('usePriceListAdmin', () => {
     })
 
     expect(outcome).toEqual({ ok: true, value: 4 })
-    expect(publish).toHaveBeenCalledOnce()
-    expect(discard).toHaveBeenCalledOnce()
     expect(replaceAll).toHaveBeenCalledWith([next], expect.any(String), ['Iluminación'])
+    expect(media.removed).toEqual([oldImage])
   })
 
   it('retires an item photo only after the delete runs', async () => {
     const image = 'https://cdn.test/price-list/item.webp'
     const deleteItem = vi.fn(async () => {})
-    const remove = vi.fn(async (urls: ReadonlyArray<string>, write: () => Promise<void>) => {
-      expect(deleteItem).not.toHaveBeenCalled()
-      await write()
-      expect(urls).toEqual([image])
-    })
+    const media = inMemoryMediaPublication()
     const { result } = renderHook(() => usePriceListAdmin(), {
       wrapper: wrapperWith({
-        media: { start: vi.fn(), remove },
+        media,
         priceList: { deleteItem },
       }),
     })
@@ -100,24 +86,30 @@ describe('usePriceListAdmin', () => {
 
     expect(outcome).toEqual({ ok: true, value: undefined })
     expect(deleteItem).toHaveBeenCalledWith(1)
+    expect(media.removed).toEqual([image])
   })
 
-  it('edits an item without opening a media session of its own', async () => {
+  it('retires a replaced item photo and keeps the one in place', async () => {
+    const oldImage = 'https://cdn.test/price-list/old.webp'
+    const newImage = 'https://cdn.test/price-list/new.webp'
     const saveItem = vi.fn(async () => {})
-    const start = vi.fn()
+    const media = inMemoryMediaPublication()
     const { result } = renderHook(() => usePriceListAdmin(), {
       wrapper: wrapperWith({
-        media: { start, remove: vi.fn(async () => {}) },
+        media,
         priceList: { saveItem },
       }),
     })
 
-    const next = { ...draft(), id: 7 }
+    const next = { ...draft(), id: 7, image: newImage }
     await act(async () => {
-      await result.current.saveItem(next)
+      await result.current.saveItem(next, oldImage)
+    })
+    await act(async () => {
+      await result.current.saveItem(next, newImage)
     })
 
-    expect(saveItem).toHaveBeenCalledWith(next)
-    expect(start).not.toHaveBeenCalled()
+    expect(saveItem).toHaveBeenCalledTimes(2)
+    expect(media.removed).toEqual([oldImage])
   })
 })

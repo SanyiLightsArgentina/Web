@@ -5,7 +5,7 @@ import { BackendProvider } from '@/hooks/use-backend'
 import { AdminWriteProvider } from '@/hooks/use-admin-write'
 import { parseSiteSettings } from '@/lib/site-settings'
 import type { SiteSectionUpdate, SiteSettingsRow } from '@/lib/site-settings'
-import { testBackend } from '@/test/backend'
+import { testBackend, inMemoryMediaPublication } from '@/test/backend'
 import { ClientsTab } from './ClientsTab'
 
 describe('ClientsTab', () => {
@@ -21,15 +21,7 @@ describe('ClientsTab', () => {
     const backend = testBackend({
       catalog: { loadSiteSettings: async () => parseSiteSettings(rows) },
       siteSections: { save },
-      media: {
-        start: () => ({
-          upload: async () => '',
-          discard: async () => {},
-          publish: async (_previous, write) => {
-            await write()
-          },
-        }),
-      },
+      media: inMemoryMediaPublication(),
     })
     render(
       <BackendProvider backend={backend}>

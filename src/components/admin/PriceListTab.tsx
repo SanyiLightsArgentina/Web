@@ -565,7 +565,7 @@ function ItemEditor({
   onClose: () => void
   admin: Admin
 }) {
-  const { isUploading, isPublishing, upload, publish } = useMediaDraft()
+  const { isUploading, upload } = useMediaDraft()
   const [draft, setDraft] = useState(item)
   const [priceText, setPriceText] = useState(formatDecimal(item.price))
   const [areaText, setAreaText] = useState(formatDecimal(item.pack_area))
@@ -587,7 +587,7 @@ function ItemEditor({
     ...new Set(items.filter((entry) => entry.sector === draft.sector).map((entry) => entry.family)),
   ]
   const existing = item.id
-  const busy = admin.isSaving || isUploading || isPublishing
+  const busy = admin.isSaving || isUploading
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -604,15 +604,12 @@ function ItemEditor({
       return
     }
     setError('')
-    const ok = await publish(item.image ? [item.image] : [], async () => {
-      if (existing !== undefined) {
-        await admin.saveItem({ ...fields, id: existing })
-      } else {
-        await admin.addItem(fields)
-      }
-      return fields.image ? [fields.image] : []
-    })
-    if (ok) {
+    // The admin write session publishes the photo and retires the previous one.
+    const result =
+      existing !== undefined
+        ? await admin.saveItem({ ...fields, id: existing }, item.image)
+        : await admin.addItem(fields)
+    if (result.ok) {
       onClose()
     }
   }

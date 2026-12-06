@@ -1,8 +1,9 @@
-import { createContext, useContext, useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Product } from '@/data/products'
 import { useCatalog } from './use-catalog'
 import { useCatalogWrites } from './use-catalog-writes'
+import { useAdminWrite } from './use-admin-write'
 import { useBackend } from './use-backend'
 import { toast } from './use-toast'
 import { applyCatalogQuery } from '@/lib/catalog-query'
@@ -13,30 +14,24 @@ import type { ProductDetailsDraft, ProductMedia } from '@/lib/product-media'
 function useProductAdminState() {
   const catalog = useCatalog()
   const writes = useCatalogWrites()
+  const { serialize, isLocked } = useAdminWrite()
   const { media } = useBackend()
   const publishing = useMemo(() => createProductMediaPublishing(media), [media])
   type Editor = { product?: Product; session: ReturnType<typeof publishing.start> }
   const [editor, setEditor] = useState<Editor | null>(null)
-  const [isPublishing, setIsPublishing] = useState(false)
-  const publishInProgress = useRef(false)
   const [searchTerm, onSearchChange] = useState('')
   const [selectedCategoryId, onCategoryChange] = useState<number | null>(null)
   const [deleteProductConfirmation, onDeleteProduct] = useState<Product | null>(null)
-  const deleteInProgress = useRef(false)
 
   const openEditor = (product?: Product) => {
-    if (
-      publishInProgress.current ||
-      deleteInProgress.current ||
-      (editor && editor.product === product)
-    ) {
+    if (isLocked() || (editor && editor.product === product)) {
       return
     }
     void editor?.session.discard()
     setEditor({ product, session: publishing.start(product) })
   }
   const onCancelForm = () => {
-    if (publishInProgress.current) {
+    if (isLocked()) {
       return
     }
     setEditor(null)
@@ -58,7 +53,7 @@ function useProductAdminState() {
     loading: !catalog.isLoaded,
     error: catalog.error?.message ?? null,
     onRetry: catalog.refetch,
-    isSaving: writes.isSaving || isPublishing,
+    isSaving: writes.isSaving,
     lastSaved: writes.lastSaved,
     editingProduct: editor?.product ?? null,
     isAddingProduct: editor !== null && !editor.product,
@@ -72,41 +67,35 @@ function useProductAdminState() {
     onAddProduct: () => openEditor(),
     onEditProduct: openEditor,
     onSaveProduct: async (details: ProductDetailsDraft, media: ProductMedia) => {
-      if (!editor || publishInProgress.current || deleteInProgress.current) {
+      if (!editor) {
         return
       }
       const editingId = editor.product?.id
-      publishInProgress.current = true
-      setIsPublishing(true)
-      try {
-        await editor.session.publish(details, media, (draft) =>
+      // One serialized action: uploads, write and media retirement share the busy state.
+      const result = await serialize(() =>
+        editor.session.publish(details, media, (draft) =>
           editingId
             ? writes.updateProduct(editingId, draft, draft.model)
             : writes.addProduct(draft),
-        )
+        ),
+      )
+      if (result.ok) {
         setEditor(null)
-      } catch (error) {
-        publishInProgress.current = false
-        setIsPublishing(false)
-        if (error instanceof ProductMediaUploadError) {
-          toast({
-            title: 'No se pudo subir el archivo',
-            description: error.message,
-            variant: 'destructive',
-          })
-        }
-        throw error
+      } else if (result.error instanceof ProductMediaUploadError) {
+        toast({
+          title: 'No se pudo subir el archivo',
+          description: result.error.message,
+          variant: 'destructive',
+        })
       }
-      publishInProgress.current = false
-      setIsPublishing(false)
     },
     cancelDeleteProduct: () => {
-      if (!deleteInProgress.current) {
+      if (!isLocked()) {
         onDeleteProduct(null)
       }
     },
     confirmDeleteProduct: async () => {
-      if (!deleteProductConfirmation || deleteInProgress.current || publishInProgress.current) {
+      if (!deleteProductConfirmation) {
         return
       }
       const deleted = deleteProductConfirmation
@@ -119,14 +108,12 @@ function useProductAdminState() {
         })
         return
       }
-      deleteInProgress.current = true
-      try {
-        await publishing.remove(deleted, () => writes.deleteProduct(id, deleted.model))
+      const result = await serialize(() =>
+        publishing.remove(deleted, () => writes.deleteProduct(id, deleted.model)),
+      )
+      if (result.ok) {
         onDeleteProduct(null)
-      } catch {
-        // The write session reports failure; keep confirmation available for retry.
       }
-      deleteInProgress.current = false
     },
   }
 }

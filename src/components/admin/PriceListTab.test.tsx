@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import { AdminWriteProvider } from '@/hooks/use-admin-write'
-import { testBackend } from '@/test/backend'
+import { inMemoryMediaPublication, testBackend } from '@/test/backend'
 import type { Backend } from '@/lib/backend'
 import type { PriceListLink, PriceListItem } from '@/lib/price-list'
 import { PriceListTab } from './PriceListTab'
@@ -64,15 +64,7 @@ describe('PriceListTab upload', () => {
         replaceAll,
       },
       metrics: { loadLinks: async () => [] },
-      media: {
-        start: () => ({
-          upload: async () => '',
-          discard: async () => {},
-          publish: async (_previous, write) => {
-            await write()
-          },
-        }),
-      },
+      media: inMemoryMediaPublication(),
     })
     renderTab(backend)
 
@@ -94,7 +86,7 @@ describe('PriceListTab item editor', () => {
     const newImage = 'https://cdn.test/price-list/new.webp'
     const saved = equipment({ name: 'Beam', image: oldImage })
     const saveItem = vi.fn(async () => {})
-    let published: { previous: ReadonlyArray<string>; after: ReadonlyArray<string> } | undefined
+    const media = inMemoryMediaPublication({ upload: async () => newImage })
     const backend = testBackend({
       priceList: {
         loadItems: async () => [saved],
@@ -103,16 +95,7 @@ describe('PriceListTab item editor', () => {
         saveItem,
       },
       metrics: { loadLinks: async () => [] },
-      media: {
-        start: () => ({
-          upload: async () => newImage,
-          discard: async () => {},
-          publish: async (previous, write) => {
-            published = { previous, after: await write() }
-          },
-        }),
-        remove: async () => {},
-      },
+      media,
     })
     renderTab(backend)
 
@@ -125,7 +108,7 @@ describe('PriceListTab item editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await waitFor(() => expect(saveItem).toHaveBeenCalled())
-    expect(published).toEqual({ previous: [oldImage], after: [newImage] })
     expect(saveItem).toHaveBeenCalledWith({ ...saved, image: newImage })
+    expect(media.removed).toEqual([oldImage])
   })
 })

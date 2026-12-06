@@ -64,7 +64,7 @@ describe('product admin', () => {
     expect(result.current.editingProduct).toEqual(product)
     writes.updateProduct.mockRejectedValueOnce(new Error('offline'))
     await act(async () => {
-      await expect(result.current.onSaveProduct(product, productMedia())).rejects.toThrow('offline')
+      await result.current.onSaveProduct(product, productMedia())
     })
     expect(result.current.editingProduct).toEqual(product)
     await act(async () => {
@@ -116,7 +116,7 @@ describe('product admin media, through the Backend seam', () => {
     act(() => result.current.onEditProduct(edited))
     writes.updateProduct.mockRejectedValueOnce(new Error('offline'))
     await act(async () => {
-      await expect(result.current.onSaveProduct(product, productMedia())).rejects.toThrow('offline')
+      await result.current.onSaveProduct(product, productMedia())
     })
     expect(store.remove).not.toHaveBeenCalled()
 

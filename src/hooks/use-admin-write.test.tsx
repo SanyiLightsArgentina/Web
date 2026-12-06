@@ -62,4 +62,26 @@ describe('useAdminWrite', () => {
       expect(await first).toEqual({ ok: true, value: 'done' })
     })
   })
+
+  it('serialize covers the whole action and keeps its failure for the caller', async () => {
+    const client = new QueryClient()
+    const { result } = renderHook(() => useAdminWrite(), { wrapper: makeWrapper(client) })
+    const failure = new Error('falló')
+    let released!: () => void
+    const pending = new Promise<never>((_resolve, reject) => {
+      released = () => reject(failure)
+    })
+
+    let outcome!: Promise<unknown>
+    act(() => {
+      outcome = result.current.serialize(() => pending)
+    })
+    expect(result.current.isSaving).toBe(true)
+
+    await act(async () => {
+      released()
+      expect(await outcome).toEqual({ ok: false, error: failure })
+    })
+    expect(result.current.isSaving).toBe(false)
+  })
 })

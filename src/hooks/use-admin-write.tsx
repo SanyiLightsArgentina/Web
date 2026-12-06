@@ -7,10 +7,20 @@ import type { WriteKind } from '@/lib/queries'
 
 export type WriteResult<T> = { ok: true; value: T } | { ok: false }
 
+/** `serialize` keeps the failure so the caller can add its own feedback. */
+export type SerializedWrite<T> = { ok: true; value: T } | { ok: false; error: unknown }
+
 export interface AdminWriteSession {
   isSaving: boolean
   lastSaved: Date | null
+  /** Synchronous read of the session lock, for event handlers that guard on a pending write. */
+  isLocked: () => boolean
   run: <T>(kind: WriteKind, success: string, action: () => Promise<T>) => Promise<T>
+  /**
+   * Serialized, non-throwing action for callers that own their feedback. Busy
+   * covers the whole action, so uploads and their write count as one save.
+   */
+  serialize: <T>(action: () => Promise<T>) => Promise<SerializedWrite<T>>
   /** Serialized, non-throwing write for UI callers: ignores double-submits and reports failures via toast. */
   tryRun: <T>(kind: WriteKind, success: string, action: () => Promise<T>) => Promise<WriteResult<T>>
 }
@@ -51,26 +61,40 @@ function useAdminWriteSession(): AdminWriteSession {
     }
   }
 
+  const serialize = async <T,>(action: () => Promise<T>): Promise<SerializedWrite<T>> => {
+    if (locked.current) {
+      return { ok: false, error: undefined }
+    }
+    locked.current = true
+    setPending((count) => count + 1)
+    let result: SerializedWrite<T>
+    try {
+      result = { ok: true, value: await action() }
+    } catch (error) {
+      result = { ok: false, error }
+    }
+    setPending((count) => count - 1)
+    locked.current = false
+    return result
+  }
+
   const tryRun = async <T,>(
     kind: WriteKind,
     success: string,
     action: () => Promise<T>,
   ): Promise<WriteResult<T>> => {
-    if (locked.current) {
-      return { ok: false }
-    }
-    locked.current = true
-    try {
-      const value = await run(kind, success, action)
-      locked.current = false
-      return { ok: true, value }
-    } catch {
-      locked.current = false
-      return { ok: false }
-    }
+    const result = await serialize(() => run(kind, success, action))
+    return result.ok ? result : { ok: false }
   }
 
-  return { isSaving: pending > 0, lastSaved, run, tryRun }
+  return {
+    isSaving: pending > 0,
+    lastSaved,
+    isLocked: () => locked.current,
+    run,
+    serialize,
+    tryRun,
+  }
 }
 
 const AdminWriteContext = createContext<AdminWriteSession | null>(null)
