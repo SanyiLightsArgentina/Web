@@ -35,6 +35,10 @@ export interface MediaStore {
 }
 
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp'])
+export const HERO_VIDEO_RECOMMENDED_MB = 3
+export const HERO_VIDEO_MAX_MB = 10
+export const BYTES_PER_MB = 1_000_000
+
 const MAX_CLIENT_LOGO_BYTES = 10 * 1024 * 1024
 
 export function sanitizePathSegment(value: string, fallback = 'archivo'): string {
@@ -85,6 +89,13 @@ export function validateMedia(target: MediaTarget, file: File): string | null {
     if (!file.type.startsWith('video/') && !DIRECT_VIDEO_FILE.test(file.name)) {
       return 'Seleccioná un archivo de video válido.'
     }
+  }
+  if (
+    target.kind === 'site-video' &&
+    target.section === 'hero' &&
+    file.size > HERO_VIDEO_MAX_MB * BYTES_PER_MB
+  ) {
+    return `Usá un video de hasta ${HERO_VIDEO_MAX_MB} MB para el hero.`
   }
   return null
 }

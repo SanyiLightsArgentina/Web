@@ -64,6 +64,14 @@ describe('media paths', () => {
 })
 
 describe('media validation', () => {
+  it('caps hero video uploads at 10 MB', () => {
+    const hero = { kind: 'site-video', section: 'hero' } as const
+    expect(validateMedia(hero, fakeFile('hero.mp4', 'video/mp4', 10_000_000))).toBeNull()
+    const oversized = fakeFile('hero.mp4', 'video/mp4', 10_000_001)
+    expect(validateMedia(hero, oversized)).toMatch(/10 MB/)
+    expect(validateMedia({ kind: 'site-video', section: 'videos' }, oversized)).toBeNull()
+  })
+
   it('accepts the supported logo formats and rejects the rest', () => {
     expect(validateMedia({ kind: 'client-logo', clientId: '1' }, image)).toBeNull()
     expect(

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { useSiteSettings } from '@/hooks/use-site-settings'
 import type { HeroSlide } from '@/lib/site-settings'
 import { parseVideoSource } from '@/lib/video-source'
@@ -8,7 +9,32 @@ import { useNavigate } from '@tanstack/react-router'
 import { useCatalog } from '@/hooks/use-catalog'
 import { findProductByModel, modelFromRoute, productRoute as routeForModel } from '@/lib/catalog'
 
-const renderVideoContent = (video: HeroSlide) => {
+function HeroVideo({ src, playing }: { src: string; playing: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const video = ref.current
+    if (!video || !playing) {
+      return
+    }
+    // Muted autoplay can still be denied by browser or user settings.
+    void video.play().catch(() => {})
+    return () => video.pause()
+  }, [playing, src])
+
+  return (
+    <video
+      ref={ref}
+      src={src}
+      preload="none"
+      muted
+      loop
+      playsInline
+      className="w-full h-full object-cover"
+    />
+  )
+}
+
+const renderImageOrEmbed = (video: HeroSlide) => {
   if (video.type === 'image') {
     return (
       <img
@@ -22,17 +48,7 @@ const renderVideoContent = (video: HeroSlide) => {
   }
   const source = parseVideoSource(video.src)
   if (source.kind !== 'youtube') {
-    return (
-      <video
-        key={video.src}
-        src={video.src}
-        autoPlay
-        muted
-        loop
-        playsInline
-        className="w-full h-full object-cover"
-      />
-    )
+    return null
   }
   return (
     <iframe
@@ -49,6 +65,27 @@ const renderVideoContent = (video: HeroSlide) => {
 export const HeroSection = () => {
   const { settings } = useSiteSettings()
   const professionalVideos = settings.hero
+  const heroRef = useRef<HTMLElement>(null)
+  const [isInView, setIsInView] = useState(() => typeof IntersectionObserver === 'undefined')
+  const [isTabVisible, setIsTabVisible] = useState(() => document.visibilityState === 'visible')
+
+  useEffect(() => {
+    const hero = heroRef.current
+    if (!hero || typeof IntersectionObserver === 'undefined') {
+      return
+    }
+    const observer = new IntersectionObserver(([entry]) => setIsInView(entry.isIntersecting))
+    observer.observe(hero)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const syncVisibility = () => setIsTabVisible(document.visibilityState === 'visible')
+    document.addEventListener('visibilitychange', syncVisibility)
+    syncVisibility()
+    return () => document.removeEventListener('visibilitychange', syncVisibility)
+  }, [])
+
   const {
     index: activeIndex,
     goTo: goToImage,
@@ -74,10 +111,23 @@ export const HeroSection = () => {
   const activeVideo = professionalVideos[activeIndex]
 
   return (
-    <section className="relative h-screen w-full overflow-hidden">
+    <section ref={heroRef} className="relative h-screen w-full overflow-hidden">
       <div className="absolute inset-0" {...touchHandlers}>
         <div className="absolute inset-0">
-          {renderVideoContent(activeVideo)}
+          {professionalVideos.map((slide, index) => {
+            const active = index === activeIndex
+            const nativeVideo =
+              slide.type === 'video' && parseVideoSource(slide.src).kind !== 'youtube'
+            if (!nativeVideo) {
+              return null
+            }
+            return (
+              <div key={`${index}:${slide.src}`} hidden={!active} className="absolute inset-0">
+                <HeroVideo src={slide.src} playing={active && isInView && isTabVisible} />
+              </div>
+            )
+          })}
+          {renderImageOrEmbed(activeVideo)}
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-r from-black/30 via-transparent to-black/30" />
         </div>

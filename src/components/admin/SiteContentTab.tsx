@@ -3,6 +3,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { useSiteSettings } from '@/hooks/use-site-settings'
+import { useToast } from '@/hooks/use-toast'
+import { BYTES_PER_MB, HERO_VIDEO_MAX_MB, HERO_VIDEO_RECOMMENDED_MB } from '@/lib/media'
 import { useSiteDraft } from '@/hooks/use-site-draft'
 import { isWebUrl } from '@/lib/site-settings'
 import type { SiteSettings } from '@/lib/site-settings'
@@ -104,6 +106,7 @@ function ContentEditor({ section, initial }: { section: Section; initial: SiteSe
     initial,
     section,
   )
+  const { toast } = useToast()
   const setHero = (index: number, updates: Partial<SiteSettings['hero'][number]>) =>
     setDraft((d) => ({
       ...d,
@@ -121,6 +124,16 @@ function ContentEditor({ section, initial }: { section: Section; initial: SiteSe
   const uploadVideo = async (file: File | undefined, update: (url: string) => void) => {
     if (!file || busy) {
       return
+    }
+    if (
+      section === 'hero' &&
+      file.size > HERO_VIDEO_RECOMMENDED_MB * BYTES_PER_MB &&
+      file.size <= HERO_VIDEO_MAX_MB * BYTES_PER_MB
+    ) {
+      toast({
+        title: 'Video pesado para el hero',
+        description: `Recomendamos hasta ${HERO_VIDEO_RECOMMENDED_MB} MB para que el inicio cargue más rápido.`,
+      })
     }
     const url = await upload(
       file,
@@ -208,6 +221,10 @@ function ContentEditor({ section, initial }: { section: Section; initial: SiteSe
                             event.target.value = ''
                           }}
                         />
+                        <span className="text-sm text-muted-foreground">
+                          Hasta {HERO_VIDEO_MAX_MB} MB. Recomendado: {HERO_VIDEO_RECOMMENDED_MB} MB
+                          o menos.
+                        </span>
                       </Label>
                     )}
                     {slide.type === 'image' && isWebUrl(slide.src) && (
