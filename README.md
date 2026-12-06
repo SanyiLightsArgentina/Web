@@ -70,7 +70,7 @@ supabase migration new <nombre>   # crea supabase/migrations/<timestamp>_<nombre
 bun run test:sql                  # aplica todas las migraciones sobre Postgres y corre los tests
 ```
 
-Nunca se edita una migración que ya está en `main` (el CI rechaza el PR): el arreglo va en una migración nueva. Tampoco se corre SQL de esquema a mano: la integración de GitHub de Supabase aplica las pendientes al mergear en `main`, y [.github/workflows/supabase-migrations.yml](.github/workflows/supabase-migrations.yml) muestra en cada PR lo que aplicaría (`db push --dry-run`) y revisa una vez por semana que producción no tenga cambios sin migración.
+Nunca se edita una migración que ya está en `main`: el arreglo va en una migración nueva. Tampoco se corre SQL de esquema a mano: la integración de GitHub de Supabase aplica las pendientes al mergear en `main`.
 
 Los tests viven junto al código (`src/**/*.test.ts|tsx`). Los helpers puros del catálogo, medios, configuración y presentación se prueban directamente; los componentes se montan con React Testing Library.
 
