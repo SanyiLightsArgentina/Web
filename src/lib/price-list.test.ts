@@ -364,6 +364,91 @@ describe('loadByToken', () => {
 
     expect(session.rememberedPriceLink()).toBeNull()
   })
+
+  it('keeps valid rows in order and coerces only own fields', async () => {
+    const inheritedId: unknown = Object.create({ id: 10 })
+    const itemWithInheritedFields = Object.setPrototypeOf(
+      { id: 2, price: '', price_per: 'invalid', pack_qty: '0', pack_area: 'bad', is_new: 1 },
+      { sector: 'Inherited', family: 'Inherited', image: 'inherited.webp' },
+    )
+    Object.defineProperty(itemWithInheritedFields, 'model', { value: 'M2' })
+    const { store } = storeAnswering({
+      error: null,
+      data: {
+        updated_on: '2026-01-01',
+        sectors: ['Audio', null, 'Video'],
+        items: [
+          inheritedId,
+          {
+            id: 1,
+            sector: 'Audio',
+            family: 'Parlantes',
+            name: 'Equipo',
+            model: 42,
+            price: '12.5',
+            price_per: 'pack',
+            pack_type: 'Caja',
+            pack_qty: 2,
+            pack_area: null,
+            is_new: false,
+            image: '/equipo.webp',
+          },
+          null,
+          { id: '3' },
+          itemWithInheritedFields,
+        ],
+      },
+    })
+
+    await expect(store.loadByToken('tok')).resolves.toEqual({
+      updated_on: '2026-01-01',
+      sectors: ['Audio', 'Video'],
+      items: [
+        {
+          id: 1,
+          sector: 'Audio',
+          family: 'Parlantes',
+          name: 'Equipo',
+          model: '',
+          price: 12.5,
+          price_per: 'pack',
+          pack_type: 'Caja',
+          pack_qty: 2,
+          pack_area: null,
+          is_new: false,
+          image: '/equipo.webp',
+        },
+        {
+          id: 2,
+          sector: '',
+          family: '',
+          name: '',
+          model: 'M2',
+          price: null,
+          price_per: '',
+          pack_type: '',
+          pack_qty: 0,
+          pack_area: Number.NaN,
+          is_new: true,
+          image: '',
+        },
+      ],
+    })
+  })
+
+  it('defaults missing payload fields', async () => {
+    const inheritedPayload: unknown = Object.create({
+      updated_on: '2026-01-01',
+      sectors: ['Audio'],
+      items: [{ id: 1 }],
+    })
+    const { store } = storeAnswering({ error: null, data: inheritedPayload })
+    await expect(store.loadByToken('tok')).resolves.toEqual({
+      updated_on: null,
+      sectors: [],
+      items: [],
+    })
+  })
 })
 
 describe('createLink', () => {

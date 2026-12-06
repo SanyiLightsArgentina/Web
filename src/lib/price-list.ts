@@ -754,34 +754,52 @@ const toNumber = (value: unknown): number | null =>
 
 const toPricePer = (value: unknown): PricePer => PRICE_PER.find((entry) => entry === value) ?? ''
 
+interface RawPriceListItem {
+  id?: unknown
+  sector?: unknown
+  family?: unknown
+  name?: unknown
+  model?: unknown
+  price?: unknown
+  price_per?: unknown
+  pack_type?: unknown
+  pack_qty?: unknown
+  pack_area?: unknown
+  is_new?: unknown
+  image?: unknown
+}
+
+function isRawPriceListItem(raw: unknown): raw is RawPriceListItem {
+  return raw !== null && typeof raw === 'object'
+}
+
+function toStringOrEmpty(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
 function parsePriceListItem(raw: unknown): PriceListItem | null {
-  if (!raw || typeof raw !== 'object') {
+  if (!isRawPriceListItem(raw)) {
     return null
   }
-  const id: unknown = Object.getOwnPropertyDescriptor(raw, 'id')?.value
+  // RPC rows are decoded JSON. Fixed property names let these reads specialize.
+  const id = Object.hasOwn(raw, 'id') ? raw.id : undefined
   if (typeof id !== 'number') {
     return null
   }
-  const str = (key: string): string => {
-    const value: unknown = Object.getOwnPropertyDescriptor(raw, key)?.value
-    return typeof value === 'string' ? value : ''
-  }
-  const num = (key: string): number | null =>
-    toNumber(Object.getOwnPropertyDescriptor(raw, key)?.value)
-  const pricePer: unknown = Object.getOwnPropertyDescriptor(raw, 'price_per')?.value
+  const pricePer = Object.hasOwn(raw, 'price_per') ? raw.price_per : undefined
   return {
     id,
-    sector: str('sector'),
-    family: str('family'),
-    name: str('name'),
-    model: str('model'),
-    price: num('price'),
-    price_per: toPricePer(pricePer),
-    pack_type: str('pack_type'),
-    pack_qty: num('pack_qty'),
-    pack_area: num('pack_area'),
-    is_new: Boolean(Object.getOwnPropertyDescriptor(raw, 'is_new')?.value),
-    image: str('image'),
+    sector: toStringOrEmpty(Object.hasOwn(raw, 'sector') ? raw.sector : undefined),
+    family: toStringOrEmpty(Object.hasOwn(raw, 'family') ? raw.family : undefined),
+    name: toStringOrEmpty(Object.hasOwn(raw, 'name') ? raw.name : undefined),
+    model: toStringOrEmpty(Object.hasOwn(raw, 'model') ? raw.model : undefined),
+    price: toNumber(Object.hasOwn(raw, 'price') ? raw.price : undefined),
+    price_per: pricePer === 'unit' || pricePer === 'pack' || pricePer === 'kit' ? pricePer : '',
+    pack_type: toStringOrEmpty(Object.hasOwn(raw, 'pack_type') ? raw.pack_type : undefined),
+    pack_qty: toNumber(Object.hasOwn(raw, 'pack_qty') ? raw.pack_qty : undefined),
+    pack_area: toNumber(Object.hasOwn(raw, 'pack_area') ? raw.pack_area : undefined),
+    is_new: Boolean(Object.hasOwn(raw, 'is_new') ? raw.is_new : undefined),
+    image: toStringOrEmpty(Object.hasOwn(raw, 'image') ? raw.image : undefined),
   }
 }
 
@@ -823,12 +841,20 @@ function parsePriceListPayload(raw: unknown): PriceList | null {
   const sectors = Array.isArray(rawSectors)
     ? rawSectors.filter((s): s is string => typeof s === 'string')
     : []
-  const items = Array.isArray(rawItems)
-    ? rawItems.flatMap((entry) => {
-        const parsed = parsePriceListItem(entry)
-        return parsed ? [parsed] : []
-      })
-    : []
+  const items: Array<PriceListItem> = []
+  if (Array.isArray(rawItems)) {
+    const length = rawItems.length
+    for (let index = 0; index < length; index++) {
+      if (!(index in rawItems)) {
+        continue
+      }
+      const entry: unknown = rawItems[index]
+      const parsed = parsePriceListItem(entry)
+      if (parsed) {
+        items.push(parsed)
+      }
+    }
+  }
   return { updated_on, sectors, items }
 }
 
