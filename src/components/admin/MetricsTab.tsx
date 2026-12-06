@@ -18,15 +18,16 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ClientLinkCard } from '@/components/admin/ClientLinkCard'
 import { usePriceListLinks } from '@/hooks/use-price-list'
 import { useSiteMetrics, useWebVitalMetrics } from '@/hooks/use-track'
-import { periodDays, summarizeMetrics, todayInBuenosAires } from '@/lib/site-metrics'
-import type {
-  Channel,
-  MetricsDay,
-  SiteMetrics,
-  SitePage,
-  WebVitalMetric,
-  WebVitalsReport,
+import {
+  periodDays,
+  summarizeMetrics,
+  summarizeWebVitals,
+  todayInBuenosAires,
+  topAttribution,
+  VITAL_LABELS,
+  VITAL_ORDER,
 } from '@/lib/site-metrics'
+import type { Channel, MetricsDay, SiteMetrics, SitePage, WebVitalMetric } from '@/lib/site-metrics'
 
 const RANGES = [7, 30, 90] as const
 const LONGEST_RANGE = 90
@@ -184,15 +185,6 @@ export function MetricsTab() {
 
 // Field web-vitals -------------------------------------------------------------
 
-const VITAL_LABELS: Record<WebVitalMetric, string> = {
-  lcp: 'LCP',
-  inp: 'INP',
-  cls: 'CLS',
-  ttfb: 'TTFB',
-  nav: 'Navegación',
-}
-const VITAL_ORDER: Array<WebVitalMetric> = ['lcp', 'inp', 'cls', 'ttfb', 'nav']
-
 function formatVital(metric: WebVitalMetric, value: number | undefined) {
   if (value === undefined) {
     return '—'
@@ -201,56 +193,6 @@ function formatVital(metric: WebVitalMetric, value: number | undefined) {
     return value.toFixed(2)
   }
   return value >= 1000 ? `${(value / 1000).toFixed(2)} s` : `${Math.round(value)} ms`
-}
-
-interface VitalGroup {
-  route: string
-  release: string
-  renderer: string
-  samples: number
-  values: Partial<Record<WebVitalMetric, number>>
-}
-
-/** One row per route template, release and renderer, with a p75 per metric. */
-export function summarizeWebVitals(data: WebVitalsReport): Array<VitalGroup> {
-  const groups = new Map<string, VitalGroup>()
-  for (const row of data.rows) {
-    const key = `${row.route}\u0000${row.release}\u0000${row.renderer}`
-    const group = groups.get(key) ?? {
-      route: row.route,
-      release: row.release,
-      renderer: row.renderer,
-      samples: 0,
-      values: {},
-    }
-    group.values[row.metric] = row.p75
-    // LCP is reported once per page load, so it is the page sample count.
-    if (row.metric === 'lcp') {
-      group.samples = row.samples
-    } else {
-      group.samples = Math.max(group.samples, row.samples)
-    }
-    groups.set(key, group)
-  }
-  return [...groups.values()].sort(
-    (a, b) =>
-      a.route.localeCompare(b.route) ||
-      a.release.localeCompare(b.release) ||
-      a.renderer.localeCompare(b.renderer),
-  )
-}
-
-function topAttribution(data: WebVitalsReport): string {
-  const labels = new Map<WebVitalMetric, string>()
-  for (const row of data.attribution) {
-    if (!labels.has(row.metric)) {
-      labels.set(row.metric, row.attribution)
-    }
-  }
-  return VITAL_ORDER.flatMap((metric) => {
-    const label = labels.get(metric)
-    return label ? [`${VITAL_LABELS[metric]} ${label}`] : []
-  }).join(' · ')
 }
 
 function WebVitalsCard({ days }: { days: number }) {

@@ -6,8 +6,7 @@ import { useLocation } from '@tanstack/react-router'
 import { Link } from '@/components/ui/app-link'
 import { useQuoteToggle } from '@/hooks/use-track'
 import type { ProductPresentation } from '@/lib/product-presentation'
-import { productNavigation } from '@/lib/catalog-location'
-import { prefetchRoute } from '@/lib/route-prefetch'
+import { productNavigation } from '@/lib/catalog'
 
 export const ProductCard = ({
   product,
@@ -26,14 +25,7 @@ export const ProductCard = ({
   const { has, toggle } = useQuoteToggle()
 
   return (
-    <Link
-      to={to}
-      state={state}
-      onClick={onNavigate}
-      onMouseEnter={() => prefetchRoute(product.href)}
-      onFocus={() => prefetchRoute(product.href)}
-      className="block group h-full"
-    >
+    <Link to={to} state={state} onClick={onNavigate} className="block group h-full">
       <Card className="overflow-hidden transition-all duration-300 hover:shadow-lg hover:scale-[1.02] cursor-pointer h-full flex flex-col">
         <CardHeader className="p-0 relative flex-shrink-0">
           <div className="aspect-square overflow-hidden">

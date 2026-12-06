@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { Link } from '@/components/ui/app-link'
 import { WhatsAppIcon } from '@/components/ui/whatsapp-icon'
@@ -6,10 +6,9 @@ import HERO_IMAGE from '@/assets/price-list-hero.webp'
 import { ArrowLeft, ArrowRight, PlayCircle, Search } from 'lucide-react'
 import { Navigation } from '@/components/ui/navigation'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { useBackend } from '@/hooks/use-backend'
 import { usePriceListByToken, usePriceListSiteIndex } from '@/hooks/use-price-list'
 import { useSiteSettings } from '@/hooks/use-site-settings'
-import { productRoute } from '@/lib/catalog-query'
+import { productRoute } from '@/lib/catalog'
 import { useTrack, useTrackSearch } from '@/hooks/use-track'
 import { useSEO } from '@/hooks/useSEO'
 import {
@@ -61,7 +60,6 @@ export const PriceListLoadError = ({ onRetry }: { onRetry: () => void }) => (
 
 export default function PriceListRoute() {
   const { token } = useParams({ from: '/lista/$token' })
-  const metrics = useBackend().metrics
   useSEO({
     title: 'Lista de precios',
     description: 'Lista de precios para clientes de Sanyi Lights Argentina.',
@@ -69,11 +67,6 @@ export default function PriceListRoute() {
   })
   const list = usePriceListByToken(token)
   const isValidating = list.isPending || list.fetchStatus !== 'idle'
-  useEffect(() => {
-    if (list.data && !isValidating && !list.isError) {
-      metrics.rememberPriceLink(token)
-    }
-  }, [list.data, isValidating, list.isError, token, metrics])
 
   if (isValidating) {
     return (

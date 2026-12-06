@@ -6,9 +6,7 @@ import { ArrowRight } from 'lucide-react'
 import { useCarousel } from '@/hooks/use-carousel'
 import { useNavigate } from '@tanstack/react-router'
 import { useCatalog } from '@/hooks/use-catalog'
-import { findProductByModel } from '@/lib/catalog'
-import { modelFromRoute, productRoute as routeForModel } from '@/lib/catalog-query'
-import { prefetchRoute } from '@/lib/route-prefetch'
+import { findProductByModel, modelFromRoute, productRoute as routeForModel } from '@/lib/catalog'
 
 const renderVideoContent = (video: HeroSlide) => {
   if (video.type === 'image') {
@@ -138,8 +136,6 @@ export const HeroSection = () => {
                 <Button
                   size="lg"
                   onClick={() => handleProductClick(activeVideo.productRoute)}
-                  onMouseEnter={() => prefetchRoute(activeVideo.productRoute)}
-                  onFocus={() => prefetchRoute(activeVideo.productRoute)}
                   className="bg-white text-black hover:bg-red-600 hover:text-white shadow-elegant group w-auto text-base sm:text-lg lg:text-xl px-6 sm:px-8 py-6 sm:py-8 font-bold tracking-wide hover:scale-105 transition-all duration-300"
                 >
                   DESCUBRILO

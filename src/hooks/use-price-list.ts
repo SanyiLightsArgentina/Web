@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
-import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useBackend } from '@/hooks/use-backend'
 import { useAdminWrite } from '@/hooks/use-admin-write'
+import type { MediaPublication } from '@/lib/media-publication'
 import {
   priceListByTokenQueryOptions,
   priceListItemsQueryOptions,
@@ -15,16 +16,7 @@ import { siteProductIndex } from '@/lib/price-list'
 /** The client-facing read behind a private link. `data` is null for an unknown or revoked link. */
 export function usePriceListByToken(token: string) {
   const backend = useBackend()
-  const queryClient = useQueryClient()
-  const options = priceListByTokenQueryOptions(backend, token)
-  // Route loaders await this read before rendering. If the cache already has
-  // the list, skipping the mount refetch keeps the link from loading (and
-  // counting a view) twice; without cached data the mount fetch is unchanged.
-  const alreadyLoaded = queryClient.getQueryData(options.queryKey) !== undefined
-  return useSuspenseQuery({
-    ...options,
-    refetchOnMount: alreadyLoaded ? false : options.refetchOnMount,
-  })
+  return useSuspenseQuery(priceListByTokenQueryOptions(backend, token))
 }
 
 /** Site products matched by model, but only once the first view needs the link. */
@@ -49,11 +41,32 @@ async function discardAfter<T>(work: Promise<T>, discard: () => Promise<void>): 
   }
 }
 
+/** One price-list write under a fresh media session: it retires dropped photos, then releases staged ones. */
+async function publishWithMedia<T>(
+  publication: MediaPublication,
+  previousUrls: ReadonlyArray<string>,
+  write: () => Promise<T>,
+  publishedUrls: (result: T) => ReadonlyArray<string>,
+): Promise<T> {
+  const session = publication.start()
+  let result!: T
+  await discardAfter(
+    session.publish(previousUrls, async () => {
+      result = await write()
+      return publishedUrls(result)
+    }),
+    () => session.discard(),
+  )
+  return result
+}
+
+const draftImages = (draft: PriceListDraft) => (draft.image ? [draft.image] : [])
+
 /** Everything the admin Price list tab reads and writes. */
 export function usePriceListAdmin() {
   const backend = useBackend()
   const { priceList: store, media } = backend
-  const { run, tryRun } = useAdminWrite()
+  const { tryRun } = useAdminWrite()
   const items = useQuery(priceListItemsQueryOptions(backend))
   const settings = useQuery(priceListSettingsQueryOptions(backend))
   const links = usePriceListLinks()
@@ -61,31 +74,39 @@ export function usePriceListAdmin() {
     items,
     settings,
     links,
-    saveItem: (item: PriceListItem) =>
-      run('price-list', 'Equipo guardado', () => store.saveItem(item)),
+    saveItem: (item: PriceListItem, previousImage?: string) =>
+      tryRun('price-list', 'Equipo guardado', () =>
+        publishWithMedia(
+          media,
+          previousImage ? [previousImage] : [],
+          () => store.saveItem(item),
+          () => (item.image ? [item.image] : []),
+        ),
+      ),
     // New items sort last; the page groups by sector and family, so they still land in their family.
     addItem: (item: PriceListDraft) =>
-      run('price-list', 'Equipo agregado', () => store.addItem({ ...item, sort: 1_000_000 })),
+      tryRun('price-list', 'Equipo agregado', () => store.addItem({ ...item, sort: 1_000_000 })),
     deleteItem: (item: Pick<PriceListItem, 'id' | 'image'>) =>
       tryRun('price-list', 'Equipo eliminado', () =>
-        media.remove(item.image ? [item.image] : [], () => store.deleteItem(item.id)),
+        publishWithMedia(
+          media,
+          item.image ? [item.image] : [],
+          () => store.deleteItem(item.id),
+          () => [],
+        ),
       ),
     /** Publishes a new list, dated today, and retires any dropped managed photos. */
     replaceAll: (drafts: Array<PriceListDraft>) => {
       const sectors = [...new Set(drafts.map((item) => item.sector))]
       const today = new Date().toLocaleDateString('en-CA')
       return tryRun('price-list', 'Lista publicada', async () => {
-        const session = media.start()
-        const publish = async () => {
-          const previousImages = await store.loadItemImages()
-          let written = 0
-          await session.publish(previousImages, async () => {
-            written = await store.replaceAll(drafts, today, sectors)
-            return drafts.flatMap((draft) => (draft.image ? [draft.image] : []))
-          })
-          return written
-        }
-        return discardAfter(publish(), () => session.discard())
+        const previousImages = await store.loadItemImages()
+        return publishWithMedia(
+          media,
+          previousImages,
+          () => store.replaceAll(drafts, today, sectors),
+          () => drafts.flatMap(draftImages),
+        )
       })
     },
     ...usePriceListLinkActions(),

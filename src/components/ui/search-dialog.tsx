@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { Search, X, Star } from 'lucide-react'
 import { useState } from 'react'
-import { applyCatalogQuery, newProducts } from '@/lib/catalog-query'
+import { applyCatalogQuery, newProducts } from '@/lib/catalog'
 import { presentProduct } from '@/lib/product-presentation'
 import { ProductCard } from '@/components/ui/product-card'
 import { useCatalog } from '@/hooks/use-catalog'

@@ -12,9 +12,7 @@ bun run test:sql                  # stub + todas las migraciones + scripts/sql-t
 ```
 
 - Al mergear en `main`, la integración de Supabase con GitHub aplica las migraciones pendientes a producción ([Deploy de migraciones](#deploy-de-migraciones-github)). No hay ningún paso manual.
-- En cada PR, [.github/workflows/supabase-migrations.yml](../.github/workflows/supabase-migrations.yml) muestra lo que aplicaría (`supabase db push --dry-run`) y falla si el PR edita o borra una migración que ya está en `main`.
 - `supabase migration repair --status reverted|applied <version>` solo se usó una vez, para alinear el historial de producción con el baseline. No hace falta para los cambios nuevos.
-- Un job semanal (`drift`) falla si el historial de migraciones no coincide con el repo o si producción tiene cambios de esquema que ninguna migración registra.
 
 Nunca correr DDL a mano (dashboard, `db query`, `db push` local). Si producción y el repo se separan, el arreglo es una migración nueva que la corrija.
 
@@ -40,16 +38,6 @@ El deploy lo hace la integración oficial de Supabase: Dashboard → Project Set
 | Automatic branching    | apagado (es del plan Pro)  |
 
 Al mergear en `main` aplica las migraciones nuevas y, si están declaradas en `supabase/config.toml`, las Edge Functions y los buckets. No la reemplaces por un workflow: un `db push` en paralelo competiría por las mismas migraciones.
-
-El workflow [.github/workflows/supabase-migrations.yml](../.github/workflows/supabase-migrations.yml) solo revisa las PRs (una migración ya aplicada es inmutable) y corre el chequeo semanal de drift. Para que muestre en cada PR lo que se aplicaría y avise del drift, cargá estos secrets en el environment `production` del repositorio (Settings → Environments → production):
-
-| Secret                  | De dónde sale                         |
-| ----------------------- | ------------------------------------- |
-| `SUPABASE_ACCESS_TOKEN` | Supabase → Account → Access Tokens    |
-| `SUPABASE_DB_PASSWORD`  | La contraseña de la base del proyecto |
-| `SUPABASE_PROJECT_ID`   | `yxldaywdnpzpfeftctpr`                |
-
-Sin esos secrets la PR muestra un warning y saltea el dry-run; el resto de los checks y el deploy de la integración funcionan igual.
 
 ## Cuentas del panel
 

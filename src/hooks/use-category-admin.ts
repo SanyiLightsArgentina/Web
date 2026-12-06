@@ -1,43 +1,35 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { Category } from '@/lib/catalog'
 import type { SiteSectionUpdate } from '@/lib/site-settings'
 import { useCatalog } from './use-catalog'
 import { useCatalogWrites } from './use-catalog-writes'
+import { useAdminWrite } from './use-admin-write'
 import { useSaveSiteSection } from './use-site-settings'
 
 /** Category intent, pending work and retry lifetime stay behind one interface. */
 export function useCategoryAdmin() {
   const catalog = useCatalog()
   const writes = useCatalogWrites()
+  const { serialize, isLocked, isSaving: busy } = useAdminWrite()
   const reorder = useSaveSiteSection()
   const [editingCategory, setEditingCategory] = useState<Category | null>(null)
   const [editingName, setEditingName] = useState('')
   const [newCategoryName, setNewCategoryName] = useState('')
   const [isAddingCategory, setIsAddingCategory] = useState(false)
   const [deleteConfirmation, setDeleteConfirmation] = useState<Category | null>(null)
-  const [busy, setBusy] = useState(false)
-  const inFlight = useRef(false)
 
+  // The admin write session serializes: a second action is dropped, not queued.
   const run = async (
     action: () => Promise<void | Category | SiteSectionUpdate>,
     complete: () => void,
   ) => {
-    if (inFlight.current) {
-      return
-    }
-    inFlight.current = true
-    setBusy(true)
-    try {
-      await action()
+    const result = await serialize(action)
+    if (result.ok) {
       complete()
-    } catch {
-      // The admin write session reports the failure; retain the draft/confirmation.
     }
-    inFlight.current = false
-    setBusy(false)
   }
   const cancelEditing = () => {
-    if (inFlight.current) {
+    if (isLocked()) {
       return
     }
     setEditingCategory(null)
@@ -58,21 +50,21 @@ export function useCategoryAdmin() {
     isAddingCategory,
     deleteConfirmation,
     startAdding: () => {
-      if (inFlight.current) {
+      if (isLocked()) {
         return
       }
       cancelEditing()
       setIsAddingCategory(true)
     },
     cancelAdding: () => {
-      if (inFlight.current) {
+      if (isLocked()) {
         return
       }
       setIsAddingCategory(false)
       setNewCategoryName('')
     },
     startEditing: (category: Category) => {
-      if (inFlight.current) {
+      if (isLocked()) {
         return
       }
       setIsAddingCategory(false)
@@ -94,7 +86,7 @@ export function useCategoryAdmin() {
       )
     },
     handleEditCategory: async () => {
-      if (inFlight.current || !editingCategory) {
+      if (isLocked() || !editingCategory) {
         return
       }
       const name = editingName.trim()
@@ -114,12 +106,12 @@ export function useCategoryAdmin() {
       )
     },
     handleDeleteCategory: (category: Category) => {
-      if (!inFlight.current) {
+      if (!isLocked()) {
         setDeleteConfirmation(category)
       }
     },
     cancelDeleteCategory: () => {
-      if (!inFlight.current) {
+      if (!isLocked()) {
         setDeleteConfirmation(null)
       }
     },

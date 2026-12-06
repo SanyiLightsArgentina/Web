@@ -3,11 +3,10 @@ import { Button } from '@/components/ui/button'
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link } from '@/components/ui/app-link'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { newProducts } from '@/lib/catalog-query'
+import { newProducts } from '@/lib/catalog'
 import { presentProduct } from '@/lib/product-presentation'
 import { useCatalog } from '@/hooks/use-catalog'
 import { useRef } from 'react'
-import { prefetchRoute } from '@/lib/route-prefetch'
 
 export const FeaturedProducts = () => {
   const { isMobile } = useIsMobile()
@@ -115,12 +114,7 @@ export const FeaturedProducts = () => {
         )}
 
         <div className="text-center">
-          <Link
-            to="/productos"
-            onClick={() => window.scrollTo(0, 0)}
-            onMouseEnter={() => prefetchRoute('/productos')}
-            onFocus={() => prefetchRoute('/productos')}
-          >
+          <Link to="/productos" onClick={() => window.scrollTo(0, 0)}>
             <Button size="lg" className="group">
               Ver Todos los Productos
               <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />

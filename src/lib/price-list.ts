@@ -1,4 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { browserTrackingSession } from './site-metrics'
+import type { TrackingSession } from './site-metrics'
 
 /** Limits mirrored by supabase/migrations (price_list_items and replace_price_list). */
 export const PRICE_LIST_LIMITS = {
@@ -620,8 +622,8 @@ export function priceListUrl(origin: string, token: string): string {
 // Store ----------------------------------------------------------------------
 
 export interface PriceListStore {
-  /** The public read: null when the link is unknown or revoked. */
-  loadByToken(token: string, session: string | null): Promise<PriceList | null>
+  /** The public read: null when the link is unknown or revoked. A valid read counts the visit and remembers the link. */
+  loadByToken(token: string): Promise<PriceList | null>
   loadItems(): Promise<Array<PriceListItem>>
   loadSettings(): Promise<{ updated_on: string; sectors: Array<string> }>
   saveItem(item: PriceListItem): Promise<void>
@@ -732,15 +734,25 @@ function parsePriceListPayload(raw: unknown): PriceList | null {
   return { updated_on, sectors, items }
 }
 
-export function createSupabasePriceListStore(client: SupabaseClient) {
+export function createSupabasePriceListStore(
+  client: SupabaseClient,
+  session: TrackingSession = browserTrackingSession,
+) {
   return {
-    async loadByToken(token, session) {
-      const response = await client.rpc('get_price_list', { p_token: token, p_session: session })
+    async loadByToken(token) {
+      const visitor = session.countedVisitorId()
+      const response = await client.rpc('get_price_list', { p_token: token, p_session: visitor })
       if (response.error) {
         fail('No se pudo cargar la lista de precios')
       }
       const raw: unknown = response.data
-      return parsePriceListPayload(raw)
+      const list = parsePriceListPayload(raw)
+      // Only a counted read of a real link is attributed: a revoked link or an
+      // automated browser must not credit later activity to this token.
+      if (list && visitor !== null) {
+        session.rememberPriceLink(token)
+      }
+      return list
     },
 
     async loadItems() {

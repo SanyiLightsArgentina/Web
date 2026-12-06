@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
 import { useRouter } from '@tanstack/react-router'
-import type { AnyRouter } from '@tanstack/react-router'
 import { onCLS, onINP, onLCP, onTTFB } from 'web-vitals/attribution'
 import { useBackend } from '@/hooks/use-backend'
-import { isCountedVisit, routeTemplateFor } from '@/lib/site-metrics'
+import { browserTrackingSession, routeTemplateFor } from '@/lib/site-metrics'
 import type {
   SiteMetricsStore,
+  TrackingSession,
   WebVitalMetric,
   WebVitalRenderer,
   WebVitalSample,
@@ -45,7 +45,7 @@ export function rendererFrom(value: unknown): WebVitalRenderer {
 }
 
 export const WEB_VITALS_RELEASE = releaseFrom(import.meta.env?.VITE_RELEASE)
-export const WEB_VITALS_RENDERER = rendererFrom(import.meta.env?.VITE_RENDERER)
+export const WEB_VITALS_RENDERER: WebVitalRenderer = 'react-dom'
 
 /** True for the sampled page loads, so tests can pin the random draw. */
 export function shouldSample(random: number = Math.random()): boolean {
@@ -177,22 +177,70 @@ export function createWebVitalsReporter({
   }
 }
 
-interface InstallOptions {
+/** The router surface field measurement needs, so tests can supply a small stub. */
+export interface RouterNavigationEvent {
+  pathChanged: boolean
+  toLocation?: { pathname: string }
+}
+
+export interface WebVitalsRouter {
+  state: {
+    resolvedLocation?: { pathname: string }
+    location: { pathname: string }
+  }
+  subscribe(
+    eventType: 'onBeforeNavigate' | 'onRendered',
+    listener: (event: RouterNavigationEvent) => void,
+  ): () => void
+}
+
+export interface InstallWebVitalsOptions {
   sink: Pick<SiteMetricsStore, 'recordWebVital'>
-  router: AnyRouter
+  router: WebVitalsRouter
   release?: string
   renderer?: WebVitalRenderer
   random?: () => number
+  /** Who is visiting; a memory session models an automated browser with `visitorId: null`. */
+  session?: Pick<TrackingSession, 'countedVisitorId'>
+  /** The metric observers; injected so the install lifecycle is testable. */
+  observers?: WebVitalsObservers
+  now?: () => number
+  frame?: (callback: () => void) => void
 }
 
-let installed = false
+export interface WebVitalsObserverOptions {
+  reportSoftNavs: true
+  generateTarget: (node: Node | null) => string
+}
 
-const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now())
+export type WebVitalsObserver = (
+  report: (metric: ReportableVital) => void,
+  options: WebVitalsObserverOptions,
+) => void
+
+export interface WebVitalsObservers {
+  onLCP: WebVitalsObserver
+  onINP: WebVitalsObserver
+  onCLS: WebVitalsObserver
+  onTTFB: WebVitalsObserver
+}
+
+const browserObservers: WebVitalsObservers = { onLCP, onINP, onCLS, onTTFB }
+
+const nowMs = () => (typeof performance === 'undefined' ? Date.now() : performance.now())
+
+const nextFrame = (callback: () => void) => {
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(callback)
+  } else {
+    callback()
+  }
+}
 
 /**
- * Starts field measurement once per browser tab. Call it from the root component:
- * it stays outside `main.tsx`, so both renderers share it, and it skips automated
- * and local visits before registering any observer.
+ * Starts field measurement for one mounted root and returns its disposer: call it
+ * on unmount so a re-mount starts from a clean slate. It skips automated, local
+ * and unsampled page loads before registering any observer.
  */
 export function installWebVitals({
   sink,
@@ -200,28 +248,37 @@ export function installWebVitals({
   release = WEB_VITALS_RELEASE,
   renderer = WEB_VITALS_RENDERER,
   random = Math.random,
-}: InstallOptions): boolean {
-  if (installed || !isCountedVisit() || !shouldSample(random())) {
-    return false
+  session = browserTrackingSession,
+  observers = browserObservers,
+  now = nowMs,
+  frame = nextFrame,
+}: InstallWebVitalsOptions): () => void {
+  if (!shouldSample(random()) || session.countedVisitorId() === null) {
+    return () => {}
   }
-  installed = true
 
   const initialPath = router.state.resolvedLocation?.pathname ?? router.state.location.pathname
-  const report = createWebVitalsReporter({
+  const reporter = createWebVitalsReporter({
     sink,
     initialRoute: routeTemplateFor(initialPath),
     release,
     renderer,
   })
-  const options = { reportSoftNavs: true, generateTarget }
-  onLCP(report, options)
-  onINP(report, options)
-  onCLS(report, options)
-  onTTFB(report, options)
+  let active = true
+  const report = (metric: ReportableVital) => {
+    if (active) {
+      reporter(metric)
+    }
+  }
+  const options: WebVitalsObserverOptions = { reportSoftNavs: true, generateTarget }
+  observers.onLCP(report, options)
+  observers.onINP(report, options)
+  observers.onCLS(report, options)
+  observers.onTTFB(report, options)
 
   // Cached client navigation: router start → paint after the destination rendered.
   let navigationStart: number | null = null
-  router.subscribe('onBeforeNavigate', (event) => {
+  const unsubscribeBefore = router.subscribe('onBeforeNavigate', (event) => {
     if (!event.pathChanged) {
       navigationStart = null
       return
@@ -232,13 +289,13 @@ export function installWebVitals({
     }
     navigationStart = now()
   })
-  router.subscribe('onRendered', (event) => {
+  const unsubscribeRendered = router.subscribe('onRendered', (event) => {
     const start = navigationStart
     if (start === null || !event.pathChanged) {
       return
     }
     navigationStart = null
-    const route = routeTemplateFor(event.toLocation.pathname)
+    const route = routeTemplateFor(event.toLocation?.pathname ?? '')
     if (!route) {
       return
     }
@@ -262,20 +319,19 @@ export function installWebVitals({
         })
       }
     }
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => requestAnimationFrame(finish))
-    } else {
-      finish()
-    }
+    frame(() => frame(finish))
   })
-  return true
+  return () => {
+    active = false
+    navigationStart = null
+    unsubscribeBefore()
+    unsubscribeRendered()
+  }
 }
 
 /** Field measurement for the root component; safe under React DOM and Redact. */
 export function useWebVitals(): void {
   const router = useRouter()
   const metrics = useBackend().metrics
-  useEffect(() => {
-    installWebVitals({ sink: metrics, router })
-  }, [metrics, router])
+  useEffect(() => installWebVitals({ sink: metrics, router }), [metrics, router])
 }

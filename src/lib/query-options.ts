@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
 import type { Backend } from '@/lib/backend'
 import {
   queryKeys,
@@ -6,7 +7,6 @@ import {
   SUPABASE_GC_TIME_MS,
   SUPABASE_STALE_TIME_MS,
 } from '@/lib/queries'
-import { countedVisitorId } from '@/lib/site-metrics'
 
 // One definition per read, so route loaders, hooks and intent preloading share
 // the same query key, fetch and cache policy. Queries still run through the
@@ -38,14 +38,34 @@ export function siteSettingsQueryOptions(backend: Backend) {
   })
 }
 
+/** Warms every read a Catalog route renders, so the first view never waits on the cache. */
+export function ensureCatalog(queryClient: QueryClient, backend: Backend) {
+  return Promise.all([
+    queryClient.ensureQueryData(productsQueryOptions(backend)),
+    queryClient.ensureQueryData(categoriesQueryOptions(backend)),
+    queryClient.ensureQueryData(siteSettingsQueryOptions(backend)),
+  ])
+}
+
+/** Drops cached catalog failures so a route error's retry reads again from the Backend. */
+export function resetCatalog(queryClient: QueryClient): Promise<void> {
+  return Promise.all([
+    queryClient.resetQueries({ queryKey: queryKeys.products }),
+    queryClient.resetQueries({ queryKey: queryKeys.categories }),
+    queryClient.resetQueries({ queryKey: queryKeys.siteSettings }),
+  ]).then(() => undefined)
+}
+
 /** The client-facing read behind a private link; `data` is null for an unknown or revoked link. */
 export function priceListByTokenQueryOptions(backend: Backend, token: string) {
   return queryOptions({
     queryKey: queryKeys.priceList(token),
-    queryFn: () => backend.priceList.loadByToken(token, countedVisitorId()),
+    queryFn: () => backend.priceList.loadByToken(token),
     staleTime: 0,
-    gcTime: 0,
-    refetchOnMount: 'always',
+    // The route loader's fetch is the visit. Keep its result just long enough for
+    // the page to mount, and never fetch again there, or one open counts twice.
+    gcTime: 60_000,
+    refetchOnMount: false,
     retry: 1,
   })
 }
@@ -91,5 +111,13 @@ export function sellerAccountsQueryOptions(backend: Backend) {
   return queryOptions({
     queryKey: queryKeys.sellers,
     queryFn: () => backend.sellers.list(),
+  })
+}
+
+export function webVitalsQueryOptions(backend: Backend, days: number) {
+  return queryOptions({
+    queryKey: queryKeys.webVitals(days),
+    queryFn: () => backend.metrics.loadWebVitals(days),
+    staleTime: 60_000,
   })
 }

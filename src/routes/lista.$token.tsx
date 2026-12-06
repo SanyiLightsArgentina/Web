@@ -50,12 +50,7 @@ export const Route = createFileRoute('/lista/$token')({
     if (search.sector || search.familia) {
       void queryClient.ensureQueryData(productsQueryOptions(backend)).catch(() => undefined)
     }
-    await queryClient.ensureQueryData({
-      ...priceListByTokenQueryOptions(backend, params.token),
-      // gcTime 0 drops the list as soon as the loader leaves it without an
-      // observer. Keep it until the page mounts, or the page fetches it again.
-      gcTime: 60_000,
-    })
+    await queryClient.ensureQueryData(priceListByTokenQueryOptions(backend, params.token))
   },
   component: PriceListRoute,
   errorComponent: PriceListRouteError,

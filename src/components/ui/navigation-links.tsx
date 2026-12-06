@@ -4,8 +4,7 @@ import { Link } from '@/components/ui/app-link'
 import { ChevronDown } from 'lucide-react'
 import { Button } from './button'
 import { useCategories } from '@/hooks/use-catalog'
-import { catalogHref } from '@/lib/catalog-location'
-import { prefetchRoute } from '@/lib/route-prefetch'
+import { catalogHref } from '@/lib/catalog'
 
 const entries = [
   { path: '/', label: 'Inicio' },
@@ -57,14 +56,7 @@ export function NavigationLinks({
         }
         if (entry.path !== '/productos') {
           return (
-            <Link
-              key={entry.path}
-              to={entry.path}
-              className={linkClass}
-              onMouseEnter={() => prefetchRoute(entry.path)}
-              onFocus={() => prefetchRoute(entry.path)}
-              onClick={onNavigate}
-            >
+            <Link key={entry.path} to={entry.path} className={linkClass} onClick={onNavigate}>
               {entry.label}
             </Link>
           )
@@ -95,8 +87,6 @@ export function NavigationLinks({
                   key={category.key}
                   to={category.to}
                   onClick={onNavigate}
-                  onMouseEnter={() => prefetchRoute(category.to)}
-                  onFocus={() => prefetchRoute(category.to)}
                   className={
                     mobile
                       ? 'flex items-center px-6 py-2 text-base hover:bg-muted rounded-md transition-colors w-full text-left'

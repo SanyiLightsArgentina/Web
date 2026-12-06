@@ -2,9 +2,11 @@ import { Navigation } from '@/components/ui/navigation'
 import { Button } from '@/components/ui/button'
 import { lazy, Suspense, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from '@tanstack/react-router'
-import { catalogReturnHref } from '@/lib/catalog-location'
-import { relatedProducts as selectRelatedProducts } from '@/lib/catalog-query'
-import { findProductByModel } from '@/lib/catalog'
+import {
+  catalogReturnHref,
+  findProductByModel,
+  relatedProducts as selectRelatedProducts,
+} from '@/lib/catalog'
 import { useCatalogSuspense } from '@/hooks/use-catalog'
 import { useSEO } from '@/hooks/useSEO'
 import { useTrack } from '@/hooks/use-track'
@@ -56,7 +58,7 @@ const ProductDetail = () => {
   const { model } = useParams({ from: '/producto/$model' })
   const navigate = useNavigate()
   const location = useLocation()
-  const { products, isLoaded, error, refetch } = useCatalogSuspense()
+  const { products } = useCatalogSuspense()
 
   const product = findProductByModel(products, model || '')
 
@@ -87,26 +89,6 @@ const ProductDetail = () => {
       track({ kind: 'product_view', productId })
     }
   }, [productId, track])
-
-  if (error) {
-    return <ProductLoadError onRetry={refetch} />
-  }
-
-  if (!isLoaded) {
-    return (
-      <div className="min-h-screen bg-background">
-        <Navigation />
-        <div className="pt-20">
-          <div className="container mx-auto px-4 py-8">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-muted-foreground text-lg">Cargando producto...</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
 
   if (!product) {
     return (

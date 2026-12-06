@@ -9,8 +9,6 @@
     "dev:mock": "node scripts/dev-mock/server.mjs --vite",
     "test:sql": "sh scripts/sql-test/run.sh",
     "build": "VITE_RELEASE=\"${VITE_RELEASE:-${VERCEL_GIT_COMMIT_SHA:-dev}}\" vite build",
-    "build:react-dom": "RENDERER=react-dom VITE_RENDERER=react-dom vite build",
-    "build:redact": "RENDERER=redact VITE_RENDERER=redact vite build",
     "build:dev": "vite build --mode development",
     "check": "tsc -p tsconfig.app.json --noEmit",
     "lint": "oxlint .",
@@ -22,7 +20,6 @@
     "perf:budgets": "node scripts/perf/budgets.mjs",
     "react-doctor": "react-doctor",
     "test:record-timings": "bun scripts/ci/record-timings.mjs",
-    "test:redact": "bun test --tsconfig-override ./tsconfig.redact-test.json src/components/admin/ClientsTab.test.tsx src/hooks/use-admin-session.test.tsx src/components/ui/product-card.test.tsx src/components/sections/ClientsSection.test.tsx src/pages/NotFound.test.tsx src/pages/ProductDetail.test.tsx src/hooks/use-carousel.test.tsx src/hooks/use-catalog.test.tsx src/lib/catalog-location.test.ts src/lib/product-presentation.test.ts",
     "verify": "bun check && bun lint && bun fmt:check && bun test && bun run build"
   },
   "dependencies": {
@@ -39,7 +36,6 @@
     "@supabase/supabase-js": "^2.55.0",
     "@tanstack/react-query": "^5.83.0",
     "@tanstack/react-router": "1.170.46",
-    "@tanstack/redact": "0.3.1",
     "@vercel/analytics": "^1.6.1",
     "@vercel/speed-insights": "^1.3.1",
     "class-variance-authority": "^0.7.1",

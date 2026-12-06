@@ -21,6 +21,7 @@ import {
   validatePriceListDraft,
 } from './price-list'
 import type { PriceListDraft, PriceListItem } from './price-list'
+import { createMemoryTrackingSession } from './site-metrics'
 
 const item = (id: number, fields: Partial<PriceListItem>): PriceListItem => ({
   id,
@@ -239,7 +240,10 @@ describe('link expiry', () => {
   })
 })
 
-const storeAnswering = (response: { data: unknown; error: { code: string } | null }) => {
+const storeAnswering = (
+  response: { data: unknown; error: { code: string } | null },
+  session = createMemoryTrackingSession(),
+) => {
   const calls: Array<[string, unknown]> = []
   const client: any = {
     rpc: async (name: string, args: unknown) => {
@@ -247,8 +251,48 @@ const storeAnswering = (response: { data: unknown; error: { code: string } | nul
       return response
     },
   }
-  return { store: createSupabasePriceListStore(client), calls }
+  return { store: createSupabasePriceListStore(client, session), calls, session }
 }
+
+describe('loadByToken', () => {
+  const list = { updated_on: '2026-12-01', sectors: ['Luces'], items: [] }
+
+  it('counts the visit with the session visitor and remembers the link', async () => {
+    const session = createMemoryTrackingSession({ visitorId: 'visitor-1' })
+    const { store, calls } = storeAnswering({ data: list, error: null }, session)
+
+    await expect(store.loadByToken('tok')).resolves.toEqual(list)
+
+    expect(calls).toEqual([['get_price_list', { p_token: 'tok', p_session: 'visitor-1' }]])
+    expect(session.rememberedPriceLink()).toBe('tok')
+  })
+
+  it('sends no session and remembers nothing from an automated browser', async () => {
+    const session = createMemoryTrackingSession({ visitorId: null })
+    const { store, calls } = storeAnswering({ data: list, error: null }, session)
+
+    await store.loadByToken('tok')
+
+    expect(calls).toEqual([['get_price_list', { p_token: 'tok', p_session: null }]])
+    expect(session.rememberedPriceLink()).toBeNull()
+  })
+
+  it('does not remember a token for an unknown or revoked link', async () => {
+    const { store, session } = storeAnswering({ data: null, error: null })
+
+    await expect(store.loadByToken('nope')).resolves.toBeNull()
+
+    expect(session.rememberedPriceLink()).toBeNull()
+  })
+
+  it('fails loudly and remembers nothing when the read fails', async () => {
+    const { store, session } = storeAnswering({ data: null, error: { code: 'offline' } })
+
+    await expect(store.loadByToken('tok')).rejects.toThrow('No se pudo cargar la lista de precios')
+
+    expect(session.rememberedPriceLink()).toBeNull()
+  })
+})
 
 describe('createLink', () => {
   it('creates the link through the database function, with its duration', async () => {

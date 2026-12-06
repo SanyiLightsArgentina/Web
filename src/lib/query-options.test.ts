@@ -8,17 +8,21 @@ import {
   SUPABASE_STALE_TIME_MS,
 } from '@/lib/queries'
 import { testBackend } from '@/test/backend'
+import { defaultSettings } from '@/lib/site-settings'
 import {
   categoriesQueryOptions,
+  ensureCatalog,
   linkMetricsQueryOptions,
   priceListByTokenQueryOptions,
   priceListItemsQueryOptions,
   priceListLinksQueryOptions,
   priceListSettingsQueryOptions,
   productsQueryOptions,
+  resetCatalog,
   sellerAccountsQueryOptions,
   siteMetricsQueryOptions,
   siteSettingsQueryOptions,
+  webVitalsQueryOptions,
 } from './query-options'
 
 function readBackend(overrides: Parameters<typeof testBackend>[0] = {}): Backend {
@@ -47,8 +51,9 @@ describe('shared query options', () => {
     const priceList = priceListByTokenQueryOptions(backend, 'token-1')
     expect([...priceList.queryKey]).toEqual([...queryKeys.priceList('token-1')])
     expect(priceList.staleTime).toBe(0)
-    expect(priceList.gcTime).toBe(0)
-    expect(priceList.refetchOnMount).toBe('always')
+    // The loader's fetch is the visit: kept until mount, never fetched again there.
+    expect(priceList.gcTime).toBe(60_000)
+    expect(priceList.refetchOnMount).toBe(false)
     expect(priceList.retry).toBe(1)
 
     expect([...priceListItemsQueryOptions(backend).queryKey]).toEqual([...queryKeys.priceListItems])
@@ -60,6 +65,7 @@ describe('shared query options', () => {
     expect([...linkMetricsQueryOptions(backend, 30).queryKey]).toEqual([
       ...queryKeys.linkMetrics(30),
     ])
+    expect([...webVitalsQueryOptions(backend, 7).queryKey]).toEqual([...queryKeys.webVitals(7)])
     expect([...sellerAccountsQueryOptions(backend).queryKey]).toEqual([...queryKeys.sellers])
   })
 
@@ -72,5 +78,28 @@ describe('shared query options', () => {
     await client.ensureQueryData(productsQueryOptions(backend))
 
     expect(loadProducts).toHaveBeenCalledOnce()
+  })
+
+  it('warms every catalog read once and resets them together', async () => {
+    const loadProducts = vi.fn(async () => [])
+    const loadCategories = vi.fn(async () => [])
+    const loadSiteSettings = vi.fn(async () => defaultSettings)
+    const backend = readBackend({
+      catalog: { loadProducts, loadCategories, loadSiteSettings },
+    })
+    const client = new QueryClient()
+
+    await ensureCatalog(client, backend)
+    await ensureCatalog(client, backend)
+
+    expect(loadProducts).toHaveBeenCalledOnce()
+    expect(loadCategories).toHaveBeenCalledOnce()
+    expect(loadSiteSettings).toHaveBeenCalledOnce()
+
+    await resetCatalog(client)
+
+    expect(client.getQueryData(queryKeys.products)).toBeUndefined()
+    expect(client.getQueryData(queryKeys.categories)).toBeUndefined()
+    expect(client.getQueryData(queryKeys.siteSettings)).toBeUndefined()
   })
 })
