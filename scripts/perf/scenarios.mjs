@@ -14,6 +14,7 @@ import { writeFileSync } from 'node:fs'
 import os from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
+import { attachPlaywrightStorageGuard } from '../dev-mock/storage-proxy.mjs'
 import { startLocalServer } from './local-server.mjs'
 
 const VIEWPORT = { width: 1366, height: 900 }
@@ -79,6 +80,7 @@ async function waitForCatalog(page) {
 
 async function newPage(browser, { cache = true } = {}) {
   const context = await browser.newContext({ viewport: VIEWPORT })
+  await attachPlaywrightStorageGuard(context)
   // Timestamp the real click event, after Playwright's actionability checks and
   // scrolling, so a hop measures the app, not the automation.
   await context.addInitScript(() => {

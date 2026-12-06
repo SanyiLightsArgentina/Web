@@ -10,11 +10,13 @@
 //   that starts with "vendedor", or one created in Vendedores, signs in as a seller (at
 //   /vendedores), who only sees the "vendedor" links. Seller accounts (Vendedores) also live in memory.
 // - Price list, links, metrics, tracking and price-list photo uploads live in memory.
-// - Everything else (catalog, site settings, existing photos) is read from the real
-//   project with the anon key, so a write there is rejected by RLS and production
-//   cannot change. The real URL and anon key come from .env.local (this checkout's, or
-//   the main checkout's when this is a git worktree), or from SUPABASE_UPSTREAM_URL and
-//   SUPABASE_UPSTREAM_ANON_KEY.
+// - Everything else (catalog, site settings) is read from the real project with the
+//   anon key, so a write there is rejected by RLS and production cannot change. Public
+//   Storage URLs in those responses are rewritten to this local mock and served from a
+//   shared disk cache (or local stubs when DEV_MOCK_STORAGE=stub) so repeated or
+//   cache-disabled runs do not burn production Supabase Cached Egress. The real URL and
+//   anon key come from .env.local (this checkout's, or the main checkout's when this is
+//   a git worktree), or from SUPABASE_UPSTREAM_URL and SUPABASE_UPSTREAM_ANON_KEY.
 import http from 'node:http'
 import net from 'node:net'
 import fs from 'node:fs'
@@ -22,6 +24,12 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { execFileSync, spawn } from 'node:child_process'
 import { SAMPLE_ITEMS, SAMPLE_LINKS } from './fixtures.mjs'
+import {
+  PUBLIC_STORAGE_PREFIX,
+  createStorageProxy,
+  formatStorageResponse,
+  rewriteUpstreamStorageUrls,
+} from './storage-proxy.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const STATE_FILE = path.join(ROOT, '.dev-mock.json')
@@ -151,6 +159,7 @@ if (UPSTREAM.includes('127.0.0.1') || UPSTREAM.includes('localhost')) {
     '.env.local points at a local server. Set the real project URL there, or SUPABASE_UPSTREAM_URL.',
   )
 }
+const storageProxy = createStorageProxy({ upstreamOrigin: UPSTREAM })
 
 // Price list -----------------------------------------------------------------
 
@@ -729,6 +738,15 @@ async function handle(req, res, url) {
     res.writeHead(200, { 'Content-Type': download.type })
     return res.end(download.data)
   }
+  if (path.startsWith(PUBLIC_STORAGE_PREFIX) && (method === 'GET' || method === 'HEAD')) {
+    const entry = await storageProxy.load(path.slice(PUBLIC_STORAGE_PREFIX.length))
+    const formatted = formatStorageResponse(entry, {
+      method,
+      rangeHeader: req.headers.range,
+    })
+    res.writeHead(formatted.status, formatted.headers)
+    return res.end(formatted.body)
+  }
 
   return forward(req, res, url)
 }
@@ -768,8 +786,14 @@ async function forward(req, res, url) {
       responseHeaders[name] = value
     }
   })
+  const raw = Buffer.from(await upstream.arrayBuffer())
+  const contentType = responseHeaders['content-type'] ?? ''
+  const payload =
+    req.method !== 'HEAD' && contentType.includes('json')
+      ? Buffer.from(rewriteUpstreamStorageUrls(raw.toString('utf8'), UPSTREAM, ORIGIN), 'utf8')
+      : raw
   res.writeHead(upstream.status, responseHeaders)
-  res.end(Buffer.from(await upstream.arrayBuffer()))
+  res.end(payload)
 }
 
 const server = http.createServer((req, res) => {
@@ -793,7 +817,7 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(
-    `Supabase mock on ${ORIGIN} · ${items.length} sample items · reads ${UPSTREAM || '(no upstream)'}`,
+    `Supabase mock on ${ORIGIN} · ${items.length} sample items · reads ${UPSTREAM || '(no upstream)'} · storage ${storageProxy.mode}`,
   )
   console.log(`Admin: http://localhost:${VITE_PORT}/admin (any username and password)`)
   console.log(

@@ -19,6 +19,7 @@ import { spawn } from 'node:child_process'
 import net from 'node:net'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
+import { attachPlaywrightStorageGuard } from '../dev-mock/storage-proxy.mjs'
 import { JS, buildByteReport } from './manifest-report.mjs'
 
 const ROOT = process.cwd()
@@ -128,6 +129,7 @@ async function startPreview() {
 async function startMock() {
   const proc = background([join(ROOT, 'scripts', 'dev-mock', 'server.mjs')], {
     DEV_MOCK_PORT: String(MOCK_PORT),
+    DEV_MOCK_STORAGE: process.env.DEV_MOCK_STORAGE ?? 'stub',
   })
   const ready = new RegExp(`Supabase mock on http://127\\.0\\.0\\.1:${MOCK_PORT}`)
   const deadline = Date.now() + 120_000
@@ -168,6 +170,9 @@ function routesFor(model, token) {
 
 async function discoverModel(browser, baseUrl) {
   const context = await browser.newContext({ viewport: VIEWPORT })
+  await attachPlaywrightStorageGuard(context, {
+    mode: process.env.DEV_MOCK_STORAGE ?? 'stub',
+  })
   try {
     const page = await context.newPage()
     await page.goto(new URL('/productos', baseUrl).href, {
@@ -207,6 +212,9 @@ async function waitForRequestsToSettle(tracked, { quietMs = 500, timeoutMs = 500
 
 async function traceRoute(browser, baseUrl, { path, content }, expected) {
   const context = await browser.newContext({ viewport: VIEWPORT })
+  await attachPlaywrightStorageGuard(context, {
+    mode: process.env.DEV_MOCK_STORAGE ?? 'stub',
+  })
   try {
     const page = await context.newPage()
     const tracked = new Map()
