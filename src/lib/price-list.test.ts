@@ -89,6 +89,52 @@ describe('CSV', () => {
     expect(parsed).toEqual(items.map(({ id: _id, ...rest }) => rest))
   })
 
+  it('preserves multiline cells and embedded quotes while skipping blank rows', () => {
+    const csv =
+      'sector;familia;nombre;precio\r\n' +
+      ' ;\u00a0;""; \r\n' +
+      ' Luces ; Beam ;Panel "Pro; ""Ñ""\r\nRGB" exterior;10\r' +
+      'Luces;Beam;"Sin cierre; 100'
+    expect(parsePriceListCsv(csv)).toEqual({
+      items: [
+        draft({ sector: 'Luces', name: 'Panel Pro; "Ñ"\r\nRGB exterior', model: '', price: 10 }),
+        draft({ sector: 'Luces', name: 'Sin cierre; 100', model: '', price: null }),
+      ],
+      errors: [],
+    })
+  })
+
+  it('counts Unicode code points and preserves error order for invalid rows', () => {
+    const name = '💡'.repeat(PRICE_LIST_LIMITS.name - 1) + 'é'
+    const csv =
+      'sector;familia;nombre;precio;precio_por;embalaje;cantidad;m2;imagen\n' +
+      `Luces;Beam; ${name} ;10;por Flíght case;Flight case;8;2,5;\n` +
+      ' ; ; ; ; ; ; ; ; \n' +
+      `;Beam;${name}💡;mil;otro;Caja;1,5;ocho;http://example.test/a.png`
+    const { items, errors } = parsePriceListCsv(csv)
+    expect(items[0]).toEqual(
+      draft({
+        sector: 'Luces',
+        name,
+        model: '',
+        price: 10,
+        price_per: 'pack',
+        pack_type: 'Flight case',
+        pack_qty: 8,
+        pack_area: 2.5,
+      }),
+    )
+    expect(errors).toEqual([
+      'Fila 3: el precio "mil" no es un número.',
+      'Fila 3: precio_por "otro" debe ser unidad, embalaje, kit o vacío.',
+      'Fila 3: la cantidad "1,5" debe ser un número entero mayor a 0.',
+      'Fila 3: los m2 "ocho" deben ser un número mayor a 0.',
+      'Fila 3: sector, familia y nombre son obligatorios.',
+      'Fila 3: nombre supera los 160 caracteres.',
+      'Fila 3: la imagen debe ser una URL https o una ruta del sitio.',
+    ])
+  })
+
   it('reports every bad row and never half-imports', () => {
     const csv =
       'sector;familia;nombre;precio;imagen\nLuces;Beam;A;mil;\n;Beam;B;10;\nLuces;Beam;C;10;http://x.test/a.jpg\n'
