@@ -114,10 +114,16 @@ it('groups by saved sector order, keeping families in list order', () => {
       item(3, { family: 'Beam' }),
       item(4, { family: 'Wash' }),
       item(5, { sector: 'Sonido', family: 'Sonido' }),
+      item(6, { sector: 'Accesorios' }),
     ],
-    ['Iluminación', 'Truss'],
+    ['Iluminación', 'Truss', 'Iluminación'],
   )
-  expect(sectors.map((sector) => sector.name)).toEqual(['Iluminación', 'Truss', 'Sonido'])
+  expect(sectors.map((sector) => sector.name)).toEqual([
+    'Iluminación',
+    'Truss',
+    'Sonido',
+    'Accesorios',
+  ])
   expect(
     sectors[0].families.map((family) => [family.name, family.items.map((entry) => entry.id)]),
   ).toEqual([
@@ -137,10 +143,30 @@ it('searches name, model and family without accents or case', () => {
   expect(searchPriceList(items, 'laser').map((entry) => entry.id)).toEqual([3])
 })
 
-it('links a price-list item to the site product with the same model, ignoring spacing and punctuation', () => {
-  const index = siteProductIndex([{ model: 'SPL-LED-1940 IP' }])
-  expect(siteModelFor({ model: 'spl-led-1940ip' }, index)).toBe('SPL-LED-1940 IP')
-  expect(siteModelFor({ model: '' }, index)).toBeUndefined()
+it('refreshes cached search text when the same item changes', () => {
+  const entry = item(1, { name: 'Láser', model: 'RGB', family: 'Wash' })
+  expect(searchPriceList([entry], '  LASER rgb  ')).toEqual([entry])
+
+  entry.name = 'Cabezal'
+  expect(searchPriceList([entry], 'laser')).toEqual([])
+  entry.model = 'LED'
+  expect(searchPriceList([entry], 'rgb')).toEqual([])
+  entry.family = 'Móvil'
+  expect(searchPriceList([entry], 'wash')).toEqual([])
+  expect(searchPriceList([entry], 'led movil')).toEqual([entry])
+})
+
+it('links normalized models and refreshes the key when the model changes', () => {
+  const index = siteProductIndex([{ model: 'SPL-LED-1940 IP' }, { model: 'Móvil 2' }])
+  const entry = { model: 'spl-led-1940ip' }
+  expect(siteModelFor(entry, new Map())).toBeUndefined()
+  expect(siteModelFor(entry, index)).toBe('SPL-LED-1940 IP')
+  entry.model = 'MOVIL-2'
+  expect(siteModelFor(entry, index)).toBe('Móvil 2')
+  entry.model = '---'
+  expect(siteModelFor(entry, index)).toBeUndefined()
+  entry.model = ''
+  expect(siteModelFor(entry, index)).toBeUndefined()
 })
 
 it('formats prices and dates for Argentina', () => {
