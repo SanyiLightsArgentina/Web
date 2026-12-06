@@ -91,7 +91,8 @@ function priceListItemProblems(item: PriceListDraft): Array<string> {
     errors.push('sector, familia y nombre son obligatorios.')
   }
   for (const [field, label, max] of LENGTH_RULES) {
-    if (Array.from(item[field]).length > max) {
+    const value = item[field]
+    if (value.length > max && Array.from(value).length > max) {
       errors.push(`${label} supera los ${max} caracteres.`)
     }
   }
@@ -276,6 +277,8 @@ export function parsePack(raw: string): Pack | undefined {
   return pack
 }
 
+const FOLDED_PACK_TYPES = new Set(PACK_TYPES.map(fold))
+
 /** Reads "unidad", "embalaje", "kit", and the old "por flight case de 2 u." text. */
 export function parsePricePer(raw: string): PricePer | undefined {
   const text = fold(raw.trim()).replace(/^por\s+/, '')
@@ -291,7 +294,7 @@ export function parsePricePer(raw: string): PricePer | undefined {
   if (/^(embalaje|pack|bulto)$/.test(text) || /\bde \d+ u\.?$/.test(text)) {
     return 'pack'
   }
-  if (PACK_TYPES.some((type) => text === fold(type))) {
+  if (FOLDED_PACK_TYPES.has(text)) {
     return 'pack'
   }
   return undefined
@@ -424,45 +427,67 @@ export function priceListToCsv(items: ReadonlyArray<PriceListDraft>): string {
 
 function parseCsvRows(text: string): Array<Array<string>> {
   const rows: Array<Array<string>> = []
-  let row: Array<string> = []
-  let cell = ''
-  let quoted = false
   // Pasted from Excel or Sheets: tabs. Spanish-locale CSV: semicolons. Otherwise commas.
   const firstLine = text.split(/\r?\n/, 1)[0]
   const delimiter = firstLine.includes('\t') ? '\t' : firstLine.includes(';') ? ';' : ','
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i]
-    if (quoted) {
-      if (char === '"' && text[i + 1] === '"') {
-        cell += '"'
-        i++
-      } else if (char === '"') {
-        quoted = false
-      } else {
-        cell += char
-      }
-    } else if (char === '"') {
-      quoted = true
-    } else if (char === delimiter) {
-      row.push(cell)
-      cell = ''
-    } else if (char === '\n' || char === '\r') {
-      if (char === '\r' && text[i + 1] === '\n') {
-        i++
-      }
-      row.push(cell)
-      rows.push(row)
-      row = []
-      cell = ''
+  const rowBoundary = /["\r\n]/g
+  const cellBoundary =
+    delimiter === '\t' ? /["\t\r\n]/g : delimiter === ';' ? /[";\r\n]/g : /[",\r\n]/g
+  const quote = /"/g
+  let start = 0
+  while (start < text.length) {
+    rowBoundary.lastIndex = start
+    const boundary = rowBoundary.exec(text)
+    let row: Array<string>
+    if (boundary?.[0] !== '"') {
+      const end = boundary?.index ?? text.length
+      row = text.slice(start, end).split(delimiter)
+      start = end
     } else {
-      cell += char
+      row = []
+      let cell = ''
+      // Scan between structural characters, preserving quotes even in the middle of a cell.
+      while (true) {
+        cellBoundary.lastIndex = start
+        const boundary = cellBoundary.exec(text)
+        if (!boundary) {
+          cell += text.slice(start)
+          start = text.length
+          row.push(cell)
+          break
+        }
+        cell += text.slice(start, boundary.index)
+        start = boundary.index
+        if (boundary[0] === delimiter) {
+          row.push(cell)
+          cell = ''
+          start++
+        } else if (boundary[0] === '"') {
+          quote.lastIndex = start + 1
+          let closing = quote.exec(text)
+          while (closing && text[quote.lastIndex] === '"') {
+            quote.lastIndex++
+            closing = quote.exec(text)
+          }
+          const end = closing?.index ?? text.length
+          cell += text.slice(start + 1, end).replaceAll('""', '"')
+          start = closing ? end + 1 : end
+        } else {
+          row.push(cell)
+          break
+        }
+      }
+    }
+    if (row.some((value) => value.trim())) {
+      rows.push(row)
+    }
+    if (text[start] === '\r' && text[start + 1] === '\n') {
+      start += 2
+    } else {
+      start++
     }
   }
-  if (cell || row.length) {
-    row.push(cell)
-    rows.push(row)
-  }
-  return rows.filter((cells) => cells.some((value) => value.trim()))
+  return rows
 }
 
 /** "5000", "5.000", "5.000,50", "US$ 1,250.5" → number; blank or "consultar" → null. */
@@ -497,62 +522,93 @@ export function parsePriceListCsv(text: string): CsvImport {
     return { items: [], errors: ['El archivo está vacío.'] }
   }
   const header = rows[0].map((cell) => fold(cell.trim()))
-  const column = new Map(CSV_COLUMNS.map((name) => [name, header.indexOf(name)] as const))
+  const sectorCol = header.indexOf('sector')
+  const familyCol = header.indexOf('familia')
+  const nameCol = header.indexOf('nombre')
+  const modelCol = header.indexOf('modelo')
+  const priceCol = header.indexOf('precio')
+  const pricePerCol = header.indexOf('precio_por')
+  const packCol = header.indexOf('embalaje')
+  const qtyCol = header.indexOf('cantidad')
+  const areaCol = header.indexOf('m2')
+  const newCol = header.indexOf('nuevo')
+  const imageCol = header.indexOf('imagen')
   // Sheets saved before price_per: "unidad" held "por flight case de 2 u.".
-  if (column.get('precio_por') === -1) {
-    column.set('precio_por', header.indexOf('unidad'))
-  }
-  const legacyPack = column.get('cantidad') === -1
-  const missing = (['sector', 'familia', 'nombre', 'precio'] as const).filter(
-    (name) => (column.get(name) ?? -1) < 0,
-  )
+  const pricePerIndex = pricePerCol < 0 ? header.indexOf('unidad') : pricePerCol
+  const legacyPack = qtyCol < 0
+  const missing = [
+    ['sector', sectorCol],
+    ['familia', familyCol],
+    ['nombre', nameCol],
+    ['precio', priceCol],
+  ].flatMap(([name, index]) => (index === -1 ? [name] : []))
   if (missing.length) {
     return { items: [], errors: [`Faltan columnas: ${missing.join(', ')}.`] }
   }
   const items: Array<PriceListDraft> = []
-  const dataRows = rows.slice(1)
-  if (dataRows.length > PRICE_LIST_LIMITS.maxItems) {
+  if (rows.length - 1 > PRICE_LIST_LIMITS.maxItems) {
     errors.push(`La lista no puede tener más de ${PRICE_LIST_LIMITS.maxItems} equipos.`)
   }
-  dataRows.forEach((cells, index) => {
-    const line = index + 2
-    const get = (name: (typeof CSV_COLUMNS)[number]) => {
-      const col = column.get(name) ?? -1
-      return (col >= 0 ? (cells[col] ?? '') : '').trim()
+  // Repeated price text and pack labels are common in a price list. Bound the
+  // caches so an oversized CSV with unique values cannot grow them indefinitely.
+  const priceValues = new Map<string, ReturnType<typeof parsePrice>>()
+  const pricePerValues = new Map<string, ReturnType<typeof parsePricePer>>()
+  const readPrice = (raw: string) => {
+    const cached = priceValues.get(raw)
+    if (cached !== undefined || priceValues.has(raw)) {
+      return cached
     }
-    const price = parsePrice(get('precio'))
-    const image = get('imagen')
-    const pricePer = parsePricePer(get('precio_por'))
-    const qtyText = get('cantidad')
+    const value = parsePrice(raw)
+    if (priceValues.size < 256) {
+      priceValues.set(raw, value)
+    }
+    return value
+  }
+  for (let index = 1; index < rows.length; index++) {
+    const cells = rows[index]
+    const line = index + 1
+    const get = (col: number) => (cells[col] ?? '').trim()
+    const priceText = get(priceCol)
+    const price = readPrice(priceText)
+    const image = get(imageCol)
+    const pricePerText = get(pricePerIndex)
+    let pricePer = pricePerValues.get(pricePerText)
+    if (pricePer === undefined) {
+      pricePer = parsePricePer(pricePerText)
+      if (pricePer !== undefined && pricePerValues.size < 256) {
+        pricePerValues.set(pricePerText, pricePer)
+      }
+    }
+    const qtyText = get(qtyCol)
     const qty = /^\d+$/.test(qtyText) ? Number(qtyText) : undefined
-    const areaText = get('m2')
-    const packArea = areaText ? parsePrice(areaText) : null
+    const areaText = get(areaCol)
+    const packArea = areaText ? readPrice(areaText) : null
     const pack = legacyPack
-      ? parsePack(get('embalaje'))
-      : { pack_type: get('embalaje'), pack_qty: qty ?? null, pack_area: packArea ?? null }
+      ? parsePack(get(packCol))
+      : { pack_type: get(packCol), pack_qty: qty ?? null, pack_area: packArea ?? null }
     const draft: PriceListDraft = {
-      sector: get('sector'),
-      family: get('familia'),
-      name: get('nombre'),
-      model: get('modelo'),
+      sector: get(sectorCol),
+      family: get(familyCol),
+      name: get(nameCol),
+      model: get(modelCol),
       price: price ?? null,
       price_per: pricePer ?? '',
       pack_type: pack?.pack_type ?? '',
       pack_qty: pack?.pack_qty ?? null,
       pack_area: pack?.pack_area ?? null,
-      is_new: /^(si|sí|s|1|x|true|nuevo)$/i.test(get('nuevo')),
+      is_new: /^(si|sí|s|1|x|true|nuevo)$/i.test(get(newCol)),
       image,
     }
     if (price === undefined) {
-      errors.push(`Fila ${line}: el precio "${get('precio')}" no es un número.`)
+      errors.push(`Fila ${line}: el precio "${priceText}" no es un número.`)
     }
     if (pricePer === undefined) {
       errors.push(
-        `Fila ${line}: precio_por "${get('precio_por')}" debe ser unidad, embalaje, kit o vacío.`,
+        `Fila ${line}: precio_por "${pricePerText}" debe ser unidad, embalaje, kit o vacío.`,
       )
     }
     if (!pack) {
-      errors.push(`Fila ${line}: no se entiende el embalaje "${get('embalaje')}".`)
+      errors.push(`Fila ${line}: no se entiende el embalaje "${get(packCol)}".`)
     }
     if (!legacyPack && qtyText && qty === undefined) {
       errors.push(`Fila ${line}: la cantidad "${qtyText}" debe ser un número entero mayor a 0.`)
@@ -560,11 +616,11 @@ export function parsePriceListCsv(text: string): CsvImport {
     if (packArea === undefined) {
       errors.push(`Fila ${line}: los m2 "${areaText}" deben ser un número mayor a 0.`)
     }
-    for (const problem of validatePriceListDraft(draft)) {
+    for (const problem of priceListItemProblems(draft)) {
       errors.push(`Fila ${line}: ${problem}`)
     }
     items.push(draft)
-  })
+  }
   if (!items.length) {
     errors.push('El archivo no tiene filas de precios.')
   }
