@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useBackend } from '@/hooks/use-backend'
 import { useAdminWrite } from '@/hooks/use-admin-write'
 import {
@@ -15,16 +15,7 @@ import { siteProductIndex } from '@/lib/price-list'
 /** The client-facing read behind a private link. `data` is null for an unknown or revoked link. */
 export function usePriceListByToken(token: string) {
   const backend = useBackend()
-  const queryClient = useQueryClient()
-  const options = priceListByTokenQueryOptions(backend, token)
-  // Route loaders await this read before rendering. If the cache already has
-  // the list, skipping the mount refetch keeps the link from loading (and
-  // counting a view) twice; without cached data the mount fetch is unchanged.
-  const alreadyLoaded = queryClient.getQueryData(options.queryKey) !== undefined
-  return useSuspenseQuery({
-    ...options,
-    refetchOnMount: alreadyLoaded ? false : options.refetchOnMount,
-  })
+  return useSuspenseQuery(priceListByTokenQueryOptions(backend, token))
 }
 
 /** Site products matched by model, but only once the first view needs the link. */

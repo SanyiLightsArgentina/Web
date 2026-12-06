@@ -11,8 +11,8 @@ import type { MediaPublication } from './media-publication'
 import { createSiteSectionStore } from './site-section-store'
 import { createSupabasePriceListStore } from './price-list'
 import type { PriceListStore } from './price-list'
-import { createSupabaseSiteMetrics } from './site-metrics'
-import type { SiteMetricsStore } from './site-metrics'
+import { browserTrackingSession, createSupabaseSiteMetrics } from './site-metrics'
+import type { SiteMetricsStore, TrackingSession } from './site-metrics'
 import { createSupabaseSellerAccounts } from './sellers'
 import type { SellerAccountsStore } from './sellers'
 import { supabase } from './supabase'
@@ -34,9 +34,15 @@ export interface Backend {
   sellers: SellerAccountsStore
 }
 
-export function createSupabaseBackend(client: SupabaseClient, storageOrigin: string): Backend {
+export function createSupabaseBackend(
+  client: SupabaseClient,
+  storageOrigin: string,
+  session: TrackingSession = browserTrackingSession,
+): Backend {
   const catalog = createSupabaseCatalogStore(client)
-  const priceList = createSupabasePriceListStore(client)
+  // The price list remembers the link and the metrics credit later events to it,
+  // so both read and write the same tracking session.
+  const priceList = createSupabasePriceListStore(client, session)
   const readReferencedMediaUrls = async () => {
     const [catalogUrls, priceListUrls] = await Promise.all([
       catalog.loadReferencedMediaUrls(),
@@ -55,7 +61,7 @@ export function createSupabaseBackend(client: SupabaseClient, storageOrigin: str
       readReferencedMediaUrls,
     ),
     priceList,
-    metrics: createSupabaseSiteMetrics(client),
+    metrics: createSupabaseSiteMetrics(client, session),
     sellers: createSupabaseSellerAccounts(client),
   }
 }

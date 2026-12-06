@@ -8,6 +8,7 @@ import { QuoteListProvider } from '@/hooks/use-quote-list'
 import { testBackend } from '@/test/backend'
 import { createTestRouter, loadTestRouter } from '@/test/router'
 import { parseSiteSettings } from '@/lib/site-settings'
+import { priceListByTokenQueryOptions } from '@/lib/query-options'
 import type { PriceList } from '@/lib/price-list'
 import PriceListRoute from './PriceList'
 
@@ -49,17 +50,13 @@ const list: PriceList = {
 async function renderAt(
   token: string,
   loadByToken = vi.fn(async (value: string) => (value === 'ok' ? list : null)),
-  { seed = false }: { seed?: boolean } = {},
+  { prefetch = false }: { prefetch?: boolean } = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  if (seed) {
-    queryClient.setQueryData(['price-list', token], list)
-  }
   const track = vi.fn(async () => {})
-  const rememberPriceLink = vi.fn()
   const backend = testBackend({
     priceList: { loadByToken },
-    metrics: { track, load: vi.fn(), rememberPriceLink },
+    metrics: { track, load: vi.fn() },
     catalog: {
       loadProducts: async () => [
         { id: 9, model: 'SPL-380', description: '', category_id: 1, new: false },
@@ -68,6 +65,10 @@ async function renderAt(
       loadSiteSettings: async () => parseSiteSettings(null),
     },
   })
+  // What the route loader does before the page renders.
+  if (prefetch) {
+    await queryClient.ensureQueryData(priceListByTokenQueryOptions(backend, token))
+  }
   const router = createTestRouter(`/lista/${token}`, [
     {
       path: '/lista/$token',
@@ -86,7 +87,7 @@ async function renderAt(
       </QueryClientProvider>
     </BackendProvider>,
   )
-  return { track, rememberPriceLink, loadByToken, queryClient }
+  return { track, loadByToken, queryClient }
 }
 
 it('refuses unknown or revoked links without showing prices or a retry', async () => {
@@ -98,15 +99,15 @@ it('refuses unknown or revoked links without showing prices or a retry', async (
   expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument()
 })
 
-it('does not reload a list the route loader already cached', async () => {
-  const { loadByToken } = await renderAt('ok', undefined, { seed: true })
+it('counts one visit when the route loader fetched the list before the page mounted', async () => {
+  const { loadByToken } = await renderAt('ok', undefined, { prefetch: true })
   expect(await screen.findByText(/actualizado al 01\/12\/2026/)).toBeInTheDocument()
-  expect(loadByToken).not.toHaveBeenCalled()
+  expect(loadByToken).toHaveBeenCalledTimes(1)
 })
 
 it('walks sectors in saved order, shows prices, and records item opens against the link', async () => {
   const user = userEvent.setup()
-  const { track, rememberPriceLink } = await renderAt('ok')
+  const { track } = await renderAt('ok')
   expect(await screen.findByText(/actualizado al 01\/12\/2026/)).toBeInTheDocument()
   const tiles = screen.getAllByRole('button', { name: /modelo/ })
   expect(tiles.map((tile) => within(tile).getByText(/Láser|Iluminación/).textContent)).toEqual([
@@ -130,7 +131,6 @@ it('walks sectors in saved order, shows prices, and records item opens against t
     '/producto/SPL-380',
   )
   expect(track).toHaveBeenCalledWith({ kind: 'price_item_view', itemId: 1, source: 'price_list' })
-  expect(rememberPriceLink).toHaveBeenCalledWith('ok')
 })
 
 it('searches across sectors and shows "Consultar" for items without price', async () => {

@@ -47,8 +47,9 @@ describe('shared query options', () => {
     const priceList = priceListByTokenQueryOptions(backend, 'token-1')
     expect([...priceList.queryKey]).toEqual([...queryKeys.priceList('token-1')])
     expect(priceList.staleTime).toBe(0)
-    expect(priceList.gcTime).toBe(0)
-    expect(priceList.refetchOnMount).toBe('always')
+    // The loader's fetch is the visit: kept until mount, never fetched again there.
+    expect(priceList.gcTime).toBe(60_000)
+    expect(priceList.refetchOnMount).toBe(false)
     expect(priceList.retry).toBe(1)
 
     expect([...priceListItemsQueryOptions(backend).queryKey]).toEqual([...queryKeys.priceListItems])

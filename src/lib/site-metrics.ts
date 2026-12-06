@@ -363,25 +363,6 @@ export const browserTrackingSession: TrackingSession = {
     }, false),
 }
 
-/** The visitor id to send with a price-list open: '' when it has none, null when this browser is not counted. */
-export function countedVisitorId(): string | null {
-  return browserTrackingSession.countedVisitorId()
-}
-
-/** Remembers which price-list link brought this visit, so later activity is credited to it. */
-export function rememberPriceLink(token: string): void {
-  browserTrackingSession.rememberPriceLink(token)
-}
-
-export function rememberedPriceLink(): string | null {
-  return browserTrackingSession.rememberedPriceLink()
-}
-
-/** True once per browser tab session: the first page of a visit, which carries its channel. */
-export function startsVisit(): boolean {
-  return browserTrackingSession.startsVisit()
-}
-
 /**
  * A TrackingSession with no browser globals, for tests. `visitorId: null` models an
  * automated browser.

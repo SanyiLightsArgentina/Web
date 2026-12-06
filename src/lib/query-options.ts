@@ -6,7 +6,6 @@ import {
   SUPABASE_GC_TIME_MS,
   SUPABASE_STALE_TIME_MS,
 } from '@/lib/queries'
-import { countedVisitorId } from '@/lib/site-metrics'
 
 // One definition per read, so route loaders, hooks and intent preloading share
 // the same query key, fetch and cache policy. Queries still run through the
@@ -42,10 +41,12 @@ export function siteSettingsQueryOptions(backend: Backend) {
 export function priceListByTokenQueryOptions(backend: Backend, token: string) {
   return queryOptions({
     queryKey: queryKeys.priceList(token),
-    queryFn: () => backend.priceList.loadByToken(token, countedVisitorId()),
+    queryFn: () => backend.priceList.loadByToken(token),
     staleTime: 0,
-    gcTime: 0,
-    refetchOnMount: 'always',
+    // The route loader's fetch is the visit. Keep its result just long enough for
+    // the page to mount, and never fetch again there, or one open counts twice.
+    gcTime: 60_000,
+    refetchOnMount: false,
     retry: 1,
   })
 }
