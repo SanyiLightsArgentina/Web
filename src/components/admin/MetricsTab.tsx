@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { memo, useId, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Compass,
@@ -34,13 +34,16 @@ const LONGEST_RANGE = 90
 const number = new Intl.NumberFormat('es-AR')
 
 const DAY_FORMATS = {
-  short: { day: 'numeric', month: 'short' },
-  date: { day: 'numeric', month: 'long' },
-  long: { weekday: 'long', day: 'numeric', month: 'long' },
-} as const
+  short: new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short' }),
+  date: new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long' }),
+  long: new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }),
+}
 
 function formatDay(day: string, style: keyof typeof DAY_FORMATS = 'short') {
-  return new Date(`${day}T12:00:00`).toLocaleDateString('es-AR', DAY_FORMATS[style])
+  const date = new Date(`${day}T12:00:00`)
+  return Number.isNaN(date.getTime())
+    ? date.toLocaleDateString('es-AR')
+    : DAY_FORMATS[style].format(date)
 }
 
 function addDays(day: string, count: number) {
@@ -615,31 +618,69 @@ function Kpi({
 
 // Activity chart ---------------------------------------------------------------
 
+const ActivityTable = memo(function ActivityTable({
+  daily,
+  first,
+  shortDays,
+}: {
+  daily: Array<MetricsDay>
+  first: number
+  shortDays: Array<string>
+}) {
+  return (
+    <details className="mt-3 text-sm">
+      <summary className="cursor-pointer text-xs text-muted-foreground">Ver tabla</summary>
+      <table className="mt-2 w-full max-w-md text-xs">
+        <thead>
+          <tr className="text-left text-muted-foreground">
+            <th className="font-medium">Día</th>
+            <th className="text-right font-medium">Páginas vistas</th>
+            <th className="text-right font-medium">Visitantes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {daily.slice(first).map((day, index) => (
+            <tr key={day.day}>
+              <td>{shortDays[first + index]}</td>
+              <td className="text-right tabular-nums">{day.views}</td>
+              <td className="text-right tabular-nums">{day.visitors}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  )
+})
+
 function ActivityChart({ daily }: { daily: Array<MetricsDay> }) {
   const [metric, setMetric] = useState<Field>('views')
   const [hover, setHover] = useState<number | null>(null)
   const gradient = useId()
-  const values = daily.map((day) => day[metric])
-  const max = Math.max(4, ...values)
-  const top = Math.ceil(max / 4) * 4
   const W = 1000
   const H = 220
-  const x = (index: number) => (daily.length < 2 ? W / 2 : (index / (daily.length - 1)) * W)
-  const y = (value: number) => H - (value / top) * H
-  // The line starts the day tracking began: before it there is no data, not zero visits.
-  const first = Math.max(
-    0,
-    daily.findIndex((day) => day.measured),
-  )
-  const line = values
-    .slice(first)
-    .map(
-      (value, index) => `${index ? 'L' : 'M'}${x(first + index).toFixed(1)},${y(value).toFixed(1)}`,
+  const { values, top, x, y, first, line, total } = useMemo(() => {
+    const values = daily.map((day) => day[metric])
+    const max = Math.max(4, ...values)
+    const top = Math.ceil(max / 4) * 4
+    const x = (index: number) => (daily.length < 2 ? W / 2 : (index / (daily.length - 1)) * W)
+    const y = (value: number) => H - (value / top) * H
+    // The line starts the day tracking began: before it there is no data, not zero visits.
+    const first = Math.max(
+      0,
+      daily.findIndex((day) => day.measured),
     )
-    .join(' ')
-  const measured = daily.slice(first)
+    const line = values
+      .slice(first)
+      .map(
+        (value, index) =>
+          `${index ? 'L' : 'M'}${x(first + index).toFixed(1)},${y(value).toFixed(1)}`,
+      )
+      .join(' ')
+    const total = values.reduce((sum, value) => sum + value, 0)
+    return { values, top, x, y, first, line, total }
+  }, [daily, metric])
+  const shortDays = useMemo(() => daily.map(({ day }) => formatDay(day)), [daily])
   const active = hover === null ? null : daily[hover]
-  const total = values.reduce((sum, value) => sum + value, 0)
   const label = metric === 'views' ? 'páginas vistas' : 'visitantes'
 
   return (
@@ -789,10 +830,10 @@ function ActivityChart({ daily }: { daily: Array<MetricsDay> }) {
                     className="pointer-events-none absolute top-2 hidden -translate-x-1/2 whitespace-nowrap rounded-full border bg-card px-2 py-0.5 text-[11px] text-muted-foreground sm:block"
                     style={{ left: `${(x(first) / W) * 50}%` }}
                   >
-                    Sin datos · medimos desde el {formatDay(daily[first].day)}
+                    Sin datos · medimos desde el {shortDays[first]}
                   </span>
                 )}
-                {measured.length === 1 && (
+                {daily.length - first === 1 && (
                   <span
                     className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary"
                     style={{
@@ -850,30 +891,10 @@ function ActivityChart({ daily }: { daily: Array<MetricsDay> }) {
               aria-hidden="true"
             >
               {[0, Math.floor((daily.length - 1) / 2), daily.length - 1].map((index) => (
-                <span key={index}>{formatDay(daily[index].day)}</span>
+                <span key={index}>{shortDays[index]}</span>
               ))}
             </figcaption>
-            <details className="mt-3 text-sm">
-              <summary className="cursor-pointer text-xs text-muted-foreground">Ver tabla</summary>
-              <table className="mt-2 w-full max-w-md text-xs">
-                <thead>
-                  <tr className="text-left text-muted-foreground">
-                    <th className="font-medium">Día</th>
-                    <th className="text-right font-medium">Páginas vistas</th>
-                    <th className="text-right font-medium">Visitantes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {measured.map((day) => (
-                    <tr key={day.day}>
-                      <td>{formatDay(day.day)}</td>
-                      <td className="text-right tabular-nums">{day.views}</td>
-                      <td className="text-right tabular-nums">{day.visitors}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </details>
+            <ActivityTable daily={daily} first={first} shortDays={shortDays} />
           </figure>
         )}
       </CardContent>
