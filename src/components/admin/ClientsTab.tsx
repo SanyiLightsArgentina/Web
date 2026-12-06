@@ -1,9 +1,10 @@
 import type { SetStateAction } from 'react'
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Building2, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { Reveal } from '@/components/ui/reveal'
 import { ClientLogo } from '@/components/ui/client-logo'
 import { Switch } from '@/components/ui/switch'
 import { useSaveSiteSection, useSiteSettings } from '@/hooks/use-site-settings'
@@ -112,95 +113,105 @@ function ClientsEditor({ initial }: { initial: SiteSettings }) {
           </p>
           <fieldset disabled={busy} className="space-y-4">
             {clients.length === 0 && (
-              <div className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
-                Todavía no agregaste clientes.
+              <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-10 text-center">
+                <span className="grid h-12 w-12 place-items-center rounded-full bg-muted text-muted-foreground">
+                  <Building2 className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <div className="space-y-1">
+                  <p className="font-medium text-foreground">Todavía no agregaste clientes</p>
+                  <p className="text-sm text-muted-foreground">
+                    Agregá la primera empresa para que aparezca en el inicio.
+                  </p>
+                </div>
               </div>
             )}
             {clients.map((client, index) => (
-              <div key={client.id} className="rounded-lg border p-4 sm:p-5 space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="font-semibold">Empresa {index + 1}</h3>
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label={`Subir empresa ${index + 1}`}
-                      disabled={index === 0 || busy}
-                      onClick={() => move(index, -1)}
-                    >
-                      <ArrowUp className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label={`Bajar empresa ${index + 1}`}
-                      disabled={index === clients.length - 1 || busy}
-                      onClick={() => move(index, 1)}
-                    >
-                      <ArrowDown className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label={`Eliminar empresa ${index + 1}`}
-                      onClick={() =>
-                        setClients((items) => items.filter((item) => item.id !== client.id))
-                      }
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+              <Reveal key={client.id} delay={index * 40}>
+                <div className="rounded-lg border p-4 sm:p-5 space-y-4 transition-colors hover:border-primary/30">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="font-semibold">Empresa {index + 1}</h3>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={`Subir empresa ${index + 1}`}
+                        disabled={index === 0 || busy}
+                        onClick={() => move(index, -1)}
+                      >
+                        <ArrowUp className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={`Bajar empresa ${index + 1}`}
+                        disabled={index === clients.length - 1 || busy}
+                        onClick={() => move(index, 1)}
+                      >
+                        <ArrowDown className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={`Eliminar empresa ${index + 1}`}
+                        onClick={() =>
+                          setClients((items) => items.filter((item) => item.id !== client.id))
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
+                  <Label className="grid gap-2">
+                    Nombre de la empresa
+                    <Input
+                      value={client.company}
+                      maxLength={SITE_SECTION_LIMITS.maxCompanyLength}
+                      required
+                      placeholder="Nombre de la empresa"
+                      onChange={(event) => update(client.id, { company: event.target.value })}
+                    />
+                  </Label>
+                  <div className="grid gap-4 sm:grid-cols-[120px_1fr] sm:items-center">
+                    <div className="h-28 rounded-lg border bg-white flex items-center justify-center p-3">
+                      <ClientLogo company={client.company || 'la empresa'} src={client.logo} />
+                    </div>
+                    <div className="space-y-4">
+                      <Label className="grid gap-2">
+                        URL del logo
+                        <Input
+                          type="url"
+                          value={client.logo}
+                          placeholder="https://empresa.com/logo.png"
+                          onChange={(event) => update(client.id, { logo: event.target.value })}
+                        />
+                      </Label>
+                      <Label className="grid gap-2">
+                        O subir logo (PNG, JPG, WebP)
+                        <Input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={(event) => {
+                            void uploadLogo(client.id, event.target.files?.[0])
+                            event.target.value = ''
+                          }}
+                        />
+                      </Label>
+                    </div>
+                  </div>
+                  <Label className="grid gap-2">
+                    Link de la empresa (opcional)
+                    <Input
+                      type="url"
+                      value={client.link}
+                      placeholder="https://empresa.com"
+                      onChange={(event) => update(client.id, { link: event.target.value })}
+                    />
+                  </Label>
                 </div>
-                <Label className="grid gap-2">
-                  Nombre de la empresa
-                  <Input
-                    value={client.company}
-                    maxLength={SITE_SECTION_LIMITS.maxCompanyLength}
-                    required
-                    placeholder="Nombre de la empresa"
-                    onChange={(event) => update(client.id, { company: event.target.value })}
-                  />
-                </Label>
-                <div className="grid gap-4 sm:grid-cols-[120px_1fr] sm:items-center">
-                  <div className="h-28 rounded-lg border bg-white flex items-center justify-center p-3">
-                    <ClientLogo company={client.company || 'la empresa'} src={client.logo} />
-                  </div>
-                  <div className="space-y-4">
-                    <Label className="grid gap-2">
-                      URL del logo
-                      <Input
-                        type="url"
-                        value={client.logo}
-                        placeholder="https://empresa.com/logo.png"
-                        onChange={(event) => update(client.id, { logo: event.target.value })}
-                      />
-                    </Label>
-                    <Label className="grid gap-2">
-                      O subir logo (PNG, JPG, WebP)
-                      <Input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        onChange={(event) => {
-                          void uploadLogo(client.id, event.target.files?.[0])
-                          event.target.value = ''
-                        }}
-                      />
-                    </Label>
-                  </div>
-                </div>
-                <Label className="grid gap-2">
-                  Link de la empresa (opcional)
-                  <Input
-                    type="url"
-                    value={client.link}
-                    placeholder="https://empresa.com"
-                    onChange={(event) => update(client.id, { link: event.target.value })}
-                  />
-                </Label>
-              </div>
+              </Reveal>
             ))}
             <Button
               type="button"

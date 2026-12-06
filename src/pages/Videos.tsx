@@ -2,7 +2,9 @@ import { useSiteSettings } from '@/hooks/use-site-settings'
 import { parseVideoSource } from '@/lib/video-source'
 import { Navigation } from '@/components/ui/navigation'
 import { Button } from '@/components/ui/button'
-import { ExternalLink, Play } from 'lucide-react'
+import { Link } from '@/components/ui/app-link'
+import { Reveal } from '@/components/ui/reveal'
+import { ExternalLink, Play, Video as VideoIcon } from 'lucide-react'
 import { Footer } from '@/components/sections/Footer'
 import { useSEO } from '@/hooks/useSEO'
 
@@ -27,55 +29,69 @@ const Videos = () => {
           </div>
 
           {videos.length === 0 && (
-            <p className="text-muted-foreground">Todavía no hay videos publicados.</p>
+            <div className="rounded-xl border border-dashed bg-muted/10 py-16 px-6 text-center animate-fade-in-scale motion-reduce:animate-none">
+              <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-muted ring-1 ring-border">
+                <VideoIcon className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
+              </div>
+              <h2 className="text-xl font-semibold mb-2">Todavía no hay videos publicados</h2>
+              <p className="text-muted-foreground mb-6 text-pretty">
+                Mientras tanto, podés descargar manuales y fichas técnicas en Soporte.
+              </p>
+              <Button asChild variant="outline" className="pressable">
+                <Link to="/soporte">Ir a Soporte</Link>
+              </Button>
+            </div>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {videos.map((video) => {
-              const source = parseVideoSource(video.url)
-              return (
-                <div
-                  key={video.id}
-                  className="bg-card rounded-lg overflow-hidden shadow-lg hover:shadow-xl transition-shadow"
-                >
-                  <div className="relative aspect-video bg-muted">
-                    {source.kind === 'youtube' ? (
-                      <>
-                        <img
-                          src={source.thumbnailUrl}
-                          alt={video.title}
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                        />
-                        <div className="absolute inset-0 bg-black/20 flex items-center justify-center opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                          <Button
-                            size="icon"
-                            className="bg-red-600 hover:bg-red-700"
-                            aria-label={`Reproducir ${video.title}`}
-                            onClick={() => window.open(video.url, '_blank', 'noopener,noreferrer')}
-                          >
-                            <Play className="h-6 w-6" />
-                          </Button>
-                        </div>
-                      </>
-                    ) : (
-                      <video
-                        key={video.url}
-                        src={video.url}
-                        aria-label={video.title}
-                        controls
-                        playsInline
-                        preload="metadata"
-                        className="w-full h-full object-contain"
-                      />
-                    )}
-                  </div>
-                  <div className="p-4">
-                    <h3 className="font-semibold text-lg mb-2 line-clamp-2">{video.title}</h3>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+          {videos.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {videos.map((video, index) => {
+                const source = parseVideoSource(video.url)
+                return (
+                  <Reveal key={video.id} delay={(index % 3) * 50} className="h-full">
+                    <div className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card hover-lift hover:shadow-lg">
+                      <div className="relative aspect-video overflow-hidden bg-muted">
+                        {source.kind === 'youtube' ? (
+                          <>
+                            <img
+                              src={source.thumbnailUrl}
+                              alt={video.title}
+                              className="w-full h-full object-cover transition-transform duration-500 ease-out-expo group-hover:scale-105 motion-reduce:transform-none"
+                              loading="lazy"
+                            />
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/25 opacity-100 transition-opacity duration-300 group-focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
+                              <Button
+                                size="icon"
+                                className="pressable bg-red-600 hover:bg-red-700"
+                                aria-label={`Reproducir ${video.title}`}
+                                onClick={() =>
+                                  window.open(video.url, '_blank', 'noopener,noreferrer')
+                                }
+                              >
+                                <Play className="h-6 w-6" />
+                              </Button>
+                            </div>
+                          </>
+                        ) : (
+                          <video
+                            key={video.url}
+                            src={video.url}
+                            aria-label={video.title}
+                            controls
+                            playsInline
+                            preload="metadata"
+                            className="w-full h-full object-contain"
+                          />
+                        )}
+                      </div>
+                      <div className="p-4">
+                        <h3 className="font-semibold text-lg mb-2 line-clamp-2">{video.title}</h3>
+                      </div>
+                    </div>
+                  </Reveal>
+                )
+              })}
+            </div>
+          )}
 
           <div className="text-center mt-12">
             <Button

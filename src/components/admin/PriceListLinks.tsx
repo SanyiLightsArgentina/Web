@@ -160,7 +160,7 @@ export function PriceListLinks({ role }: { role: PanelRole }) {
               return (
                 <li
                   key={link.id}
-                  className="group flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-muted/50"
+                  className={`group flex items-center gap-2 rounded-lg px-2 py-2 transition-colors duration-200 hover:bg-muted/50 ${active ? '' : 'bg-muted/20'}`}
                 >
                   <span
                     className={`grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary ${active ? '' : 'opacity-50'}`}
@@ -169,7 +169,14 @@ export function PriceListLinks({ role }: { role: PanelRole }) {
                     {link.label.trim().charAt(0).toUpperCase()}
                   </span>
                   <div className={`min-w-0 flex-1 ${active ? '' : 'opacity-60'}`}>
-                    <p className="truncate text-sm font-medium">{link.label}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-medium">{link.label}</p>
+                      {active && (
+                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                          Activo
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs leading-snug text-muted-foreground">
                       {statusLine(link, usage.get(link.id), role)}
                     </p>

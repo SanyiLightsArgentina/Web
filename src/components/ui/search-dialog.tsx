@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Search, X, Star } from 'lucide-react'
+import { Search, X, Star, SearchX } from 'lucide-react'
 import { useState } from 'react'
 import { applyCatalogQuery, newProducts } from '@/lib/catalog-query'
 import { presentProduct } from '@/lib/product-presentation'
@@ -60,7 +60,7 @@ export const SearchDialog = ({
                 onClick={() => setSearchQuery('')}
                 aria-label="Limpiar búsqueda"
               >
-                <X className="h-4 w-4 sm:h-5 sm:w-5" />
+                <X className="h-4 w-4 sm:h-5 sm:w-5 animate-scale-in" />
               </Button>
             )}
           </div>
@@ -73,8 +73,12 @@ export const SearchDialog = ({
                 <h3 className="text-lg font-semibold">Productos Destacados</h3>
               </div>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-                {featuredProducts.map((product) => (
-                  <div key={product.model} className="w-full">
+                {featuredProducts.map((product, index) => (
+                  <div
+                    key={product.model}
+                    className="animate-fade-up w-full"
+                    style={{ animationDelay: `${Math.min(index * 30, 240)}ms` }}
+                  >
                     <ProductCard
                       product={presentProduct(product)}
                       onNavigate={() => onOpenChange(false)}
@@ -96,8 +100,12 @@ export const SearchDialog = ({
 
               {searchResults.length > 0 ? (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-                  {searchResults.map((product) => (
-                    <div key={product.model} className="w-full">
+                  {searchResults.map((product, index) => (
+                    <div
+                      key={product.model}
+                      className="animate-fade-up w-full"
+                      style={{ animationDelay: `${Math.min(index * 30, 240)}ms` }}
+                    >
                       <ProductCard
                         product={presentProduct(product)}
                         onNavigate={() => onOpenChange(false)}
@@ -106,10 +114,19 @@ export const SearchDialog = ({
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-6 sm:py-8">
-                  <p className="text-muted-foreground text-sm sm:text-base">
-                    No se encontraron productos que coincidan con &ldquo;{searchQuery}&rdquo;
-                  </p>
+                <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <SearchX className="h-7 w-7" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-medium text-sm sm:text-base">
+                      No se encontraron productos que coincidan con &ldquo;{searchQuery}&rdquo;
+                    </p>
+                    <p className="text-muted-foreground text-sm">Probá con otro término.</p>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setSearchQuery('')}>
+                    Limpiar búsqueda
+                  </Button>
                 </div>
               )}
             </div>

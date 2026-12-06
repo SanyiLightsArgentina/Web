@@ -73,34 +73,44 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     <main className="relative min-h-svh flex flex-col items-center justify-center bg-muted/40 px-4 py-10 sm:py-16 overflow-hidden">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-primary/5 blur-3xl"
+        className="pointer-events-none absolute -top-48 left-1/2 h-[32rem] w-[38rem] -translate-x-1/2 rounded-full bg-primary/[0.035] blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-40 right-[-10rem] h-80 w-80 rounded-full bg-primary/[0.02] blur-3xl"
       />
       <div className="relative w-full max-w-[440px]">
         <Link
           to="/"
-          className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded"
+          className="pressable mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded"
         >
           <ArrowLeft className="h-4 w-4" />
           Volver al sitio
         </Link>
         <section
           aria-labelledby="login-title"
-          className="rounded-3xl border border-border/80 bg-card p-6 sm:p-10 shadow-[0_16px_60px_-24px_hsl(0_0%_15%/0.18)]"
+          className="animate-fade-up rounded-3xl border border-border/80 bg-card p-6 sm:p-10 shadow-[0_16px_60px_-24px_hsl(0_0%_15%/0.18)]"
         >
-          <div className="flex items-center gap-3 mb-9">
+          <div className="flex items-center gap-3 mb-8">
             <img src={logo} alt="Sanyi Lights" className="h-12 w-16 object-contain" />
             <div className="border-l border-border pl-3">
               <p className="text-sm font-semibold tracking-tight">Sanyi Lights</p>
               <p className="text-xs text-muted-foreground mt-0.5">Argentina</p>
             </div>
           </div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary mb-3">
+          <p className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+            <span aria-hidden="true" className="h-px w-5 bg-primary/60" />
             {copy.eyebrow}
           </p>
-          <h1 id="login-title" className="text-3xl font-bold tracking-tight text-foreground mb-3">
+          <h1
+            id="login-title"
+            className="mb-2.5 text-balance text-3xl font-bold tracking-tight text-foreground"
+          >
             {copy.title}
           </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground mb-8">{copy.lead}</p>
+          <p className="text-pretty text-sm leading-relaxed text-muted-foreground mb-8">
+            {copy.lead}
+          </p>
           <form onSubmit={handleSubmit} aria-busy={loading} className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="username" className="text-sm font-medium">
@@ -123,7 +133,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                   spellCheck={false}
                   disabled={loading}
                   required
-                  className="h-12 pl-10 bg-background border border-border rounded-xl focus-visible:ring-primary/20 focus-visible:border-primary"
+                  className="h-12 pl-10 rounded-xl border border-border bg-background transition-[border-color,box-shadow] duration-150 focus-visible:border-primary focus-visible:ring-primary/25"
                 />
               </div>
             </div>
@@ -146,7 +156,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                   autoComplete="current-password"
                   disabled={loading}
                   required
-                  className="h-12 pl-10 pr-12 bg-background border border-border rounded-xl focus-visible:ring-primary/20 focus-visible:border-primary"
+                  className="h-12 pl-10 pr-12 rounded-xl border border-border bg-background transition-[border-color,box-shadow] duration-150 focus-visible:border-primary focus-visible:ring-primary/25"
                 />
                 <button
                   type="button"
@@ -154,7 +164,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                   aria-pressed={showPassword}
                   disabled={loading}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center h-9 w-9 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
+                  className="pressable absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center h-9 w-9 rounded-lg text-muted-foreground transition-colors hover:text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -163,7 +173,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             <Button
               type="submit"
               disabled={loading}
-              className="w-full h-12 rounded-xl font-semibold shadow-sm !mt-7"
+              className="pressable w-full h-12 rounded-xl font-semibold shadow-sm !mt-7"
             >
               {loading ? (
                 <>

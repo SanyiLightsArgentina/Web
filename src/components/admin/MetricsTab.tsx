@@ -643,7 +643,7 @@ function Kpi({
   footer?: ReactNode
 }) {
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden transition-colors hover:border-primary/40">
       <CardContent className="flex h-full flex-col p-5 pb-0">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <span
@@ -971,7 +971,9 @@ function Ranking({
             {rows.map((row, index) => (
               <li key={`${row.label}-${index}`} className="relative overflow-hidden rounded-md">
                 <div
-                  className={`absolute inset-y-0 left-0 rounded-md ${row.alert ? 'bg-destructive/10' : 'bg-primary/[0.08]'}`}
+                  className={`absolute inset-y-0 left-0 origin-left rounded-md animate-progress [animation-duration:500ms] [animation-timing-function:cubic-bezier(0.16,1,0.3,1)] ${
+                    row.alert ? 'bg-destructive/10' : 'bg-primary/[0.08]'
+                  }`}
                   style={{ width: `${(row.value / max) * 100}%` }}
                   aria-hidden="true"
                 />

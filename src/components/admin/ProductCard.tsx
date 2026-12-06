@@ -12,9 +12,9 @@ interface ProductCardProps {
 export function ProductCard({ presentation, onEdit, onDelete }: ProductCardProps) {
   const { counts } = presentation
   return (
-    <article className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_140px_100px] xl:grid-cols-[minmax(0,1fr)_140px_160px_100px] items-center gap-3 sm:gap-5 px-4 sm:px-5 py-4 transition-colors hover:bg-muted/20">
+    <article className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_140px_100px] xl:grid-cols-[minmax(0,1fr)_140px_160px_100px] items-center gap-3 sm:gap-5 px-4 sm:px-5 py-4 transition-colors hover:bg-muted/40">
       <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-        <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-xl bg-muted/30 border border-border/50 p-1.5 flex items-center justify-center shrink-0">
+        <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-xl bg-muted/40 border border-border/60 p-1.5 flex items-center justify-center shrink-0">
           {counts.images ? (
             <img
               src={presentation.thumbImage}
@@ -77,7 +77,7 @@ export function ProductCard({ presentation, onEdit, onDelete }: ProductCardProps
           size="sm"
           aria-label={`Editar ${presentation.model}`}
           title="Editar producto"
-          className="h-10 w-10 sm:w-auto px-2 rounded-lg text-muted-foreground hover:text-foreground"
+          className="h-10 w-10 sm:w-auto px-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
         >
           <Edit className="h-4 w-4" />
           <span className="hidden sm:inline ml-1.5 text-xs">Editar</span>
@@ -88,7 +88,7 @@ export function ProductCard({ presentation, onEdit, onDelete }: ProductCardProps
           size="sm"
           aria-label={`Eliminar ${presentation.model}`}
           title="Eliminar producto"
-          className="h-10 w-9 p-0 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50"
+          className="h-10 w-9 p-0 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-300 focus-visible:outline-none"
         >
           <Trash2 className="h-4 w-4" />
         </Button>

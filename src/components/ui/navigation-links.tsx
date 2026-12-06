@@ -35,23 +35,32 @@ export function NavigationLinks({
   ]
   return (
     <div className={mobile ? 'flex flex-col gap-4' : 'hidden xl:flex items-center gap-8'}>
-      {entries.map((entry) => {
+      {entries.map((entry, index) => {
         const selected = active(entry.path)
-        const linkClass = mobile
-          ? `flex items-center px-3 py-2 text-lg font-medium rounded-md transition-colors ${selected ? 'bg-primary text-white' : 'hover:bg-muted'}`
-          : `transition-all duration-300 px-4 py-2 rounded-md ${selected ? 'bg-primary text-white' : 'text-white hover:bg-white/20'}`
+        const staggerStyle = mobile ? { animationDelay: `${index * 40}ms` } : undefined
+        const mobileLinkClass = `animate-fade-up flex items-center px-3 py-2 text-lg font-medium rounded-md transition-colors ${selected ? 'bg-primary text-white' : 'hover:bg-muted'}`
+        const desktopLinkClass = `group relative px-4 py-2 rounded-md transition-colors duration-200 ${selected ? 'bg-primary text-white' : 'text-white hover:bg-white/20'}`
+        const underline =
+          !mobile && !selected ? (
+            <span
+              aria-hidden="true"
+              className="absolute left-4 right-4 bottom-0.5 h-0.5 origin-left scale-x-0 bg-primary transition-transform duration-200 ease-out group-hover:scale-x-100 group-focus-visible:scale-x-100"
+            />
+          ) : null
         if (entry.path === '#contacto') {
           return (
             <a
               key={entry.path}
               href={entry.path}
-              className={linkClass}
+              className={mobile ? mobileLinkClass : desktopLinkClass}
+              style={staggerStyle}
               onClick={(event) => {
                 onContact(event)
                 onNavigate?.()
               }}
             >
               {entry.label}
+              {underline}
             </a>
           )
         }
@@ -60,17 +69,23 @@ export function NavigationLinks({
             <Link
               key={entry.path}
               to={entry.path}
-              className={linkClass}
+              className={mobile ? mobileLinkClass : desktopLinkClass}
+              style={staggerStyle}
               onMouseEnter={() => prefetchRoute(entry.path)}
               onFocus={() => prefetchRoute(entry.path)}
               onClick={onNavigate}
             >
               {entry.label}
+              {underline}
             </Link>
           )
         }
         return (
-          <div key={entry.path} className={mobile ? 'flex flex-col gap-2' : 'group relative'}>
+          <div
+            key={entry.path}
+            className={mobile ? 'animate-fade-up flex flex-col gap-2' : 'group relative'}
+            style={staggerStyle}
+          >
             {mobile ? (
               <div
                 className={`px-3 py-2 text-lg font-medium ${selected ? 'text-primary' : 'text-muted-foreground'}`}
@@ -78,7 +93,10 @@ export function NavigationLinks({
                 {entry.label}
               </div>
             ) : (
-              <Button variant="ghost" className={`${linkClass} flex items-center gap-1`}>
+              <Button
+                variant="ghost"
+                className={`flex items-center gap-1 px-4 py-2 rounded-md transition-colors duration-200 ${selected ? 'bg-primary text-white' : 'text-white hover:bg-white/20'}`}
+              >
                 {entry.label}
                 <ChevronDown data-icon="inline-end" />
               </Button>

@@ -22,7 +22,7 @@ export function SellerWorkspace({
 }) {
   return (
     <div className="min-h-screen bg-muted/30">
-      <header className="flex h-16 items-center justify-between gap-3 border-b border-border/70 bg-white/90 px-4 sm:px-6">
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border/70 bg-white/90 px-4 sm:px-6 backdrop-blur-md">
         <p className="min-w-0 truncate text-sm">
           <span className="text-muted-foreground">Sanyi Lights · </span>
           <span className="font-medium">{username}</span>
@@ -38,7 +38,7 @@ export function SellerWorkspace({
           <span className="hidden sm:inline">Cerrar Sesión</span>
         </Button>
       </header>
-      <main className="mx-auto max-w-3xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto max-w-3xl animate-fade-up space-y-8 px-4 py-6 sm:px-6 sm:py-8">
         <div>
           <h1 className="mb-2 text-2xl font-bold tracking-tight sm:text-3xl">Mis links</h1>
           <p className="text-sm text-muted-foreground">
@@ -97,7 +97,7 @@ function SellerMetrics() {
       )}
       {metrics.data && !metrics.data.length && (
         <Card>
-          <CardContent className="p-6 text-sm text-muted-foreground">
+          <CardContent className="p-6 text-sm text-balance text-muted-foreground">
             Ningún cliente abrió tus links en los últimos {days} días.
           </CardContent>
         </Card>

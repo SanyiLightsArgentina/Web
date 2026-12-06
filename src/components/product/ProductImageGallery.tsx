@@ -1,7 +1,9 @@
+import type { KeyboardEvent } from 'react'
 import { productImageUrl } from '@/lib/product-images'
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCarousel } from '@/hooks/use-carousel'
+import { cn } from '@/lib/utils'
 
 interface ProductImageGalleryProps {
   images: Array<string>
@@ -14,47 +16,72 @@ export const ProductImageGallery = ({ images, productDescription }: ProductImage
     next: nextImage,
     previous: prevImage,
     goTo: goToImage,
+    touchHandlers,
   } = useCarousel(images.length)
 
   if (images.length === 0) {
     return null
   }
 
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+      return
+    }
+    event.preventDefault()
+    if (event.key === 'ArrowLeft') {
+      prevImage()
+    } else {
+      nextImage()
+    }
+  }
+
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
       <div className="p-6">
-        {/* Imagen principal */}
-        <div className="relative mb-3">
-          <div className="bg-gray-50 rounded-lg p-3">
+        {/* Imagen principal: imágenes apiladas que se funden entre sí. */}
+        <div
+          className="relative aspect-square overflow-hidden rounded-lg bg-gray-50 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          role="group"
+          aria-label="Galería de imágenes del producto"
+          tabIndex={0}
+          onKeyDown={onKeyDown}
+          {...touchHandlers}
+        >
+          {images.map((image, index) => (
             <img
-              src={productImageUrl(images[currentImageIndex], 'detail')}
-              alt={`${productDescription} - Imagen ${currentImageIndex + 1}`}
-              className="w-full h-[250px] sm:h-[280px] object-contain mx-auto"
-              loading="eager"
-              fetchPriority="high"
+              key={index}
+              src={productImageUrl(image, 'detail')}
+              alt={`${productDescription} - Imagen ${index + 1}`}
+              aria-hidden={index !== currentImageIndex}
+              className={cn(
+                'absolute inset-0 h-full w-full object-contain p-4 transition-opacity duration-300 ease-out',
+                index === currentImageIndex ? 'opacity-100' : 'opacity-0',
+              )}
+              loading={index === 0 ? 'eager' : 'lazy'}
+              fetchPriority={index === 0 ? 'high' : undefined}
             />
-          </div>
+          ))}
 
           {/* Botones de navegación */}
           {images.length > 1 && (
             <>
               <Button
                 variant="outline"
-                size="sm"
+                size="icon"
                 onClick={prevImage}
                 aria-label="Imagen anterior"
-                className="absolute left-2 top-1/2 transform -translate-y-1/2 bg-white/95 hover:bg-white shadow-lg border-gray-200 h-8 w-8 p-0"
+                className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/95 hover:bg-white shadow-lg border-gray-200 h-9 w-9 rounded-full"
               >
-                <ChevronLeft className="h-3 w-3" />
+                <ChevronLeft />
               </Button>
               <Button
                 variant="outline"
-                size="sm"
+                size="icon"
                 onClick={nextImage}
                 aria-label="Imagen siguiente"
-                className="absolute right-2 top-1/2 transform -translate-y-1/2 bg-white/95 hover:bg-white shadow-lg border-gray-200 h-8 w-8 p-0"
+                className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/95 hover:bg-white shadow-lg border-gray-200 h-9 w-9 rounded-full"
               >
-                <ChevronRight className="h-3 w-3" />
+                <ChevronRight />
               </Button>
             </>
           )}
@@ -62,31 +89,29 @@ export const ProductImageGallery = ({ images, productDescription }: ProductImage
 
         {/* Thumbnails de navegación */}
         {images.length > 1 && (
-          <div className="space-y-2">
-            <p className="text-xs text-gray-600 font-medium">Navegar por imágenes:</p>
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {images.map((image, index) => (
-                <button
-                  key={index}
-                  type="button"
-                  onClick={() => goToImage(index)}
-                  aria-label={`Ver imagen ${index + 1}`}
-                  aria-current={index === currentImageIndex}
-                  className={`flex-shrink-0 w-12 h-12 rounded-lg overflow-hidden border-2 transition-all hover:scale-105 ${
-                    index === currentImageIndex
-                      ? 'border-blue-500 ring-2 ring-blue-200 shadow-md'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                >
-                  <img
-                    src={productImageUrl(image, 'thumb')}
-                    alt={`Thumbnail ${index + 1}`}
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                </button>
-              ))}
-            </div>
+          <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+            {images.map((image, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => goToImage(index)}
+                aria-label={`Ver imagen ${index + 1}`}
+                aria-current={index === currentImageIndex}
+                className={cn(
+                  'flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition duration-200 hover:scale-105 active:scale-95',
+                  index === currentImageIndex
+                    ? 'border-primary ring-2 ring-primary/30 shadow-md'
+                    : 'border-gray-200 hover:border-gray-300 opacity-80 hover:opacity-100',
+                )}
+              >
+                <img
+                  src={productImageUrl(image, 'thumb')}
+                  alt={`Thumbnail ${index + 1}`}
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                />
+              </button>
+            ))}
           </div>
         )}
       </div>

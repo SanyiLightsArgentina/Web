@@ -33,7 +33,7 @@ export function ProductControls({
             placeholder="Buscar productos..."
             value={searchTerm}
             onChange={(event) => onSearchChange(event.target.value)}
-            className="pl-10 h-11 bg-white border border-border rounded-xl"
+            className="pl-10 h-11 bg-white border border-border rounded-xl transition-colors hover:border-primary/40"
           />
         </div>
         <div className="relative sm:w-56 shrink-0">
@@ -43,7 +43,7 @@ export function ProductControls({
             onChange={(event) =>
               onCategoryChange(event.target.value ? Number(event.target.value) : null)
             }
-            className="appearance-none w-full h-11 pl-3.5 pr-9 border border-border rounded-xl bg-white text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary"
+            className="appearance-none w-full h-11 pl-3.5 pr-9 border border-border rounded-xl bg-white text-sm outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary"
           >
             <option value="">Todas las categorías</option>
             {categories.map((category) => (

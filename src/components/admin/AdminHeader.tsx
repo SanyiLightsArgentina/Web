@@ -9,25 +9,30 @@ interface AdminHeaderProps {
 
 export function AdminHeader({ onLogout, section }: AdminHeaderProps) {
   return (
-    <header className="hidden h-20 border-b border-border/70 bg-white/90 px-4 sm:px-6 lg:px-8 lg:flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2 text-sm min-w-0">
-        <span className="hidden sm:inline text-muted-foreground">Administración</span>
-        <ChevronRight className="hidden sm:block h-3.5 w-3.5 text-muted-foreground/60" />
-        <span className="font-medium truncate">{section}</span>
+    <header className="sticky top-0 z-20 hidden h-20 items-center justify-between gap-3 border-b border-border/60 bg-white/80 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-white/70 sm:px-6 lg:flex lg:px-8">
+      <div className="flex min-w-0 items-center gap-2 text-sm">
+        <span className="hidden text-muted-foreground sm:inline">Administración</span>
+        <ChevronRight className="hidden h-3.5 w-3.5 text-muted-foreground/60 sm:block" />
+        <span className="truncate font-medium">{section}</span>
       </div>
-      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-        <Button asChild variant="outline" size="sm" className="rounded-lg bg-white border-border">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="pressable rounded-lg border-border bg-white"
+        >
           <Link to="/" target="_blank" rel="noopener noreferrer">
             Ver sitio
             <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
           </Link>
         </Button>
-        <span className="h-5 w-px bg-border mx-1 hidden sm:block" aria-hidden="true" />
+        <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
         <Button
           onClick={onLogout}
           variant="ghost"
           size="sm"
-          className="rounded-lg text-muted-foreground"
+          className="pressable rounded-lg text-muted-foreground"
           aria-label="Cerrar Sesión"
         >
           <LogOut className="h-4 w-4 sm:mr-2" />

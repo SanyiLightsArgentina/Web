@@ -99,7 +99,7 @@ export function SellersTab() {
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
-      <Card>
+      <Card className="transition-colors hover:border-primary/25">
         <CardHeader className="pb-3">
           <CardTitle className="text-lg">Cuentas de vendedor</CardTitle>
           <p className="text-xs text-muted-foreground">
@@ -126,9 +126,14 @@ export function SellersTab() {
             </div>
           )}
           {accounts.sellers.isSuccess && !rows.length && (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              Todavía no hay vendedores. Creá la primera cuenta a la derecha.
-            </p>
+            <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-muted text-muted-foreground">
+                <UserPlus className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <p className="text-sm text-muted-foreground">
+                Todavía no hay vendedores. Creá la primera cuenta a la derecha.
+              </p>
+            </div>
           )}
           {rows.length > 0 && (
             <ul className="-mx-2 space-y-1">
@@ -137,7 +142,7 @@ export function SellersTab() {
                 return (
                   <li
                     key={seller.id}
-                    className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted/50"
+                    className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-muted/50"
                   >
                     <span
                       className={`grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary ${seller.disabled ? 'opacity-50' : ''}`}

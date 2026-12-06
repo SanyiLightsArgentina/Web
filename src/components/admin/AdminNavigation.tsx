@@ -104,7 +104,8 @@ export function AdminNavigation({ activeValue, onSelect, onLogout }: AdminNaviga
                           onSelect(section.value)
                           setMenuOpen(false)
                         }}
-                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                        style={{ animationDelay: `${Math.min(index * 20, 160)}ms` }}
+                        className={`animate-slide-in-right flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
                           section.value === activeSection.value
                             ? 'bg-primary/[0.07] text-primary'
                             : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
@@ -177,7 +178,7 @@ export function AdminNavigation({ activeValue, onSelect, onLogout }: AdminNaviga
                 onMouseEnter={() => warmAdminTab(section.value)}
                 onFocus={() => warmAdminTab(section.value)}
                 onPointerDown={() => warmAdminTab(section.value)}
-                className="justify-start gap-2.5 shrink-0 rounded-xl px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary/[0.07] data-[state=active]:text-primary data-[state=active]:shadow-none"
+                className="relative justify-start gap-2.5 shrink-0 rounded-xl px-3 py-3 text-sm font-medium text-muted-foreground transition-[color,background-color,transform] duration-200 before:absolute before:left-0 before:top-1/2 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-primary before:opacity-0 before:transition-opacity before:duration-200 before:content-[''] hover:translate-x-0.5 hover:bg-muted/60 hover:text-foreground data-[state=active]:bg-primary/[0.07] data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:before:opacity-100"
               >
                 <section.icon className="h-[18px] w-[18px]" aria-hidden="true" />
                 {section.label}

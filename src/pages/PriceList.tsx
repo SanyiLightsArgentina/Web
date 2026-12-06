@@ -5,6 +5,7 @@ import { WhatsAppIcon } from '@/components/ui/whatsapp-icon'
 import HERO_IMAGE from '@/assets/price-list-hero.webp'
 import { ArrowLeft, ArrowRight, PlayCircle, Search } from 'lucide-react'
 import { Navigation } from '@/components/ui/navigation'
+import { Reveal } from '@/components/ui/reveal'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useBackend } from '@/hooks/use-backend'
 import { usePriceListByToken, usePriceListSiteIndex } from '@/hooks/use-price-list'
@@ -191,14 +192,18 @@ function PriceListView({
         <h2 className="text-3xl sm:text-4xl font-black italic tracking-tight mb-4">
           {family.name}
         </h2>
-        <div className="flex gap-2 overflow-x-auto pb-2 mb-5" role="group" aria-label="Otros tipos">
+        <div
+          className="sticky top-20 z-20 -mx-4 -mt-2 mb-4 flex gap-2 overflow-x-auto bg-background/85 px-4 py-2 backdrop-blur-md sm:-mx-[4vw] sm:px-[4vw]"
+          role="group"
+          aria-label="Otros tipos"
+        >
           {sector.families.map((entry) => (
             <button
               key={entry.name}
               type="button"
               aria-current={entry === family ? 'page' : undefined}
               onClick={() => go({ sector: slug(sector.name), familia: slug(entry.name) })}
-              className="shrink-0 min-h-10 rounded-full border-[1.5px] px-4 text-sm font-semibold whitespace-nowrap aria-[current=page]:bg-primary aria-[current=page]:border-primary aria-[current=page]:text-white"
+              className="shrink-0 min-h-10 rounded-full border-[1.5px] px-4 text-sm font-semibold whitespace-nowrap transition-all duration-200 ease-out-soft hover:border-primary/50 active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none aria-[current=page]:bg-primary aria-[current=page]:border-primary aria-[current=page]:text-white"
             >
               {entry.name}
             </button>
@@ -226,18 +231,20 @@ function PriceListView({
         <p className="text-sm text-muted-foreground mb-5">
           Elegí un sector para ver todos sus equipos.
         </p>
-        <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3 sm:gap-4">
-          {sectors.map((entry) => (
-            <Tile
-              key={entry.name}
-              label={entry.name}
-              count={entry.items.length}
-              image={coverOf(entry.items)}
-              big
-              onClick={() => go({ sector: slug(entry.name) })}
-            />
-          ))}
-        </div>
+        <Reveal>
+          <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3 sm:gap-4">
+            {sectors.map((entry) => (
+              <Tile
+                key={entry.name}
+                label={entry.name}
+                count={entry.items.length}
+                image={coverOf(entry.items)}
+                big
+                onClick={() => go({ sector: slug(entry.name) })}
+              />
+            ))}
+          </div>
+        </Reveal>
       </>
     )
   }
@@ -255,47 +262,55 @@ function PriceListView({
         />
         <div className="absolute inset-0 bg-gradient-to-r from-neutral-950/95 via-neutral-950/75 to-neutral-950/10" />
         <div className="relative mx-auto max-w-[1240px] px-4 sm:px-[4vw] pt-28 pb-8">
-          <h1 className="mt-2 max-w-2xl text-[clamp(38px,6vw,64px)] font-black italic leading-none tracking-tight">
-            Catálogo y lista de precios
-          </h1>
-          <p className="mt-3 max-w-lg text-lg text-neutral-200">
-            Elegí el sector de equipos que buscás y mirá modelos, embalaje y precio.
-            {updated && ` Precio público, actualizado al ${updated}.`}
-          </p>
-          <label className="relative mt-6 block max-w-xl">
-            <span className="sr-only">Buscar equipo o modelo</span>
-            <Search
-              className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-500"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              autoComplete="off"
-              placeholder="Buscá por equipo o modelo: beam, wash, P3.91, truss…"
-              className="min-h-[52px] w-full rounded-xl bg-white pl-12 pr-4 text-base text-neutral-900 outline-none focus-visible:ring-[3px] focus-visible:ring-primary"
-            />
-          </label>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <a
-              href={whatsappUrl(phone, PRICE_LIST_INQUIRY_MESSAGE)}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={contact}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 font-bold text-white hover:bg-primary-dark"
-            >
-              <WhatsAppIcon className="h-[18px] w-[18px]" />
-              {settings.contact.phoneLabel || 'WhatsApp'}
-            </a>
-            <Link
-              to="/productos"
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-white/70 px-4 font-semibold text-white hover:bg-white/10"
-            >
-              Fichas técnicas y videos
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
+          <Reveal>
+            <h1 className="mt-2 max-w-2xl text-[clamp(38px,6vw,64px)] font-black italic leading-none tracking-tight">
+              Catálogo y lista de precios
+            </h1>
+          </Reveal>
+          <Reveal delay={50}>
+            <p className="mt-3 max-w-lg text-lg text-neutral-200">
+              Elegí el sector de equipos que buscás y mirá modelos, embalaje y precio.
+              {updated && ` Precio público, actualizado al ${updated}.`}
+            </p>
+          </Reveal>
+          <Reveal delay={100}>
+            <label className="relative mt-6 block max-w-xl">
+              <span className="sr-only">Buscar equipo o modelo</span>
+              <Search
+                className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-500"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                autoComplete="off"
+                placeholder="Buscá por equipo o modelo: beam, wash, P3.91, truss…"
+                className="min-h-[52px] w-full rounded-xl bg-white pl-12 pr-4 text-base text-neutral-900 outline-none focus-visible:ring-[3px] focus-visible:ring-primary"
+              />
+            </label>
+          </Reveal>
+          <Reveal delay={150}>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <a
+                href={whatsappUrl(phone, PRICE_LIST_INQUIRY_MESSAGE)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={contact}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 font-bold text-white transition-colors duration-200 hover:bg-primary-dark active:scale-[0.98]"
+              >
+                <WhatsAppIcon className="h-[18px] w-[18px]" />
+                {settings.contact.phoneLabel || 'WhatsApp'}
+              </a>
+              <Link
+                to="/productos"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-white/70 px-4 font-semibold text-white transition-colors duration-200 hover:bg-white/10"
+              >
+                Fichas técnicas y videos
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </Reveal>
         </div>
       </header>
 
@@ -304,7 +319,7 @@ function PriceListView({
       </main>
 
       <footer className="border-t-[5px] border-primary bg-neutral-950 text-white">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-x-6 gap-y-2 px-4 sm:px-[4vw] py-6 text-sm">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-x-6 gap-y-2 px-4 sm:px-[4vw] pt-6 pb-[calc(6rem_+_env(safe-area-inset-bottom))] text-sm sm:pb-6">
           <b className="font-extrabold italic">SANYI LIGHTS ARGENTINA</b>
           <nav aria-label="Sitio" className="flex flex-wrap gap-x-5 gap-y-1">
             {[
@@ -324,6 +339,21 @@ function PriceListView({
           </span>
         </div>
       </footer>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 sm:hidden">
+        <div className="border-t border-border bg-background/95 px-4 pt-3 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] backdrop-blur-md">
+          <a
+            href={whatsappUrl(phone, PRICE_LIST_INQUIRY_MESSAGE)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={contact}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 font-bold text-white transition-colors duration-200 hover:bg-primary-dark active:scale-[0.98]"
+          >
+            <WhatsAppIcon className="h-[18px] w-[18px]" />
+            Consultar por WhatsApp
+          </a>
+        </div>
+      </div>
 
       <ItemDialog
         item={selected}
@@ -413,15 +443,17 @@ function SectorView({
             ))}
           </div>
           {sector.families.map((family) => (
-            <section key={family.name} aria-labelledby={`g-${slug(family.name)}`}>
-              <h3
-                id={`g-${slug(family.name)}`}
-                className="mt-7 mb-3 scroll-mt-3 border-b-2 border-foreground pb-1.5 text-xl font-extrabold"
-              >
-                {family.name}
-              </h3>
-              <Cards items={family.items} onOpen={onOpen} siteIndex={siteIndex} />
-            </section>
+            <Reveal key={family.name}>
+              <section aria-labelledby={`g-${slug(family.name)}`}>
+                <h3
+                  id={`g-${slug(family.name)}`}
+                  className="mt-7 mb-3 scroll-mt-3 border-b-2 border-foreground pb-1.5 text-xl font-extrabold"
+                >
+                  {family.name}
+                </h3>
+                <Cards items={family.items} onOpen={onOpen} siteIndex={siteIndex} />
+              </section>
+            </Reveal>
           ))}
         </>
       ) : (
@@ -462,7 +494,7 @@ function Tile({
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col overflow-hidden rounded-[14px] border bg-card text-left transition hover:-translate-y-0.5 hover:border-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      className="flex flex-col overflow-hidden rounded-[14px] border bg-card text-left transition duration-200 ease-out-soft hover:-translate-y-0.5 hover:border-primary hover:bg-accent/5 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
     >
       <Photo src={image} className="border-b" />
       <b
@@ -494,44 +526,46 @@ function Cards({
     )
   }
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2.5 sm:gap-3.5">
-      {items.map((item) => {
-        const price = formatPrice(item.price)
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onOpen(item)}
-            className="flex flex-col overflow-hidden rounded-[14px] border bg-card text-left transition hover:-translate-y-0.5 hover:border-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-          >
-            <div className="relative w-full">
-              <Photo src={item.image} />
-              {item.is_new && (
-                <span className="absolute left-2.5 top-2.5 rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-white">
-                  Nuevo
+    <Reveal>
+      <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2.5 sm:gap-3.5">
+        {items.map((item) => {
+          const price = formatPrice(item.price)
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onOpen(item)}
+              className="flex flex-col overflow-hidden rounded-[14px] border bg-card text-left transition duration-200 ease-out-soft hover:-translate-y-0.5 hover:border-primary hover:bg-accent/5 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
+            >
+              <div className="relative w-full">
+                <Photo src={item.image} />
+                {item.is_new && (
+                  <span className="absolute left-2.5 top-2.5 rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-white">
+                    Nuevo
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-1 flex-col gap-0.5 px-3 pt-2.5 pb-3">
+                <span className="text-[15px] font-bold leading-snug">{item.name}</span>
+                <span className="text-[13px] text-muted-foreground break-words">{item.model}</span>
+                <span className="mt-auto pt-2 text-lg sm:text-[19px] font-extrabold whitespace-nowrap">
+                  {price ?? 'Consultar'}
                 </span>
-              )}
-            </div>
-            <div className="flex flex-1 flex-col gap-0.5 px-3 pt-2.5 pb-3">
-              <span className="text-[15px] font-bold leading-snug">{item.name}</span>
-              <span className="text-[13px] text-muted-foreground break-words">{item.model}</span>
-              <span className="mt-auto pt-2 text-lg sm:text-[19px] font-extrabold whitespace-nowrap">
-                {price ?? 'Consultar'}
-              </span>
-              {price && item.price_per && (
-                <span className="text-xs text-muted-foreground">{formatPricePer(item)}</span>
-              )}
-              {siteModelFor(item, siteIndex) && (
-                <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
-                  <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                  Ficha y videos
-                </span>
-              )}
-            </div>
-          </button>
-        )
-      })}
-    </div>
+                {price && item.price_per && (
+                  <span className="text-xs text-muted-foreground">{formatPricePer(item)}</span>
+                )}
+                {siteModelFor(item, siteIndex) && (
+                  <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                    <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Ficha y videos
+                  </span>
+                )}
+              </div>
+            </button>
+          )
+        })}
+      </div>
+    </Reveal>
   )
 }
 

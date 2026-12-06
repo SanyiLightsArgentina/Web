@@ -7,6 +7,7 @@ import { ProductForm } from '@/components/ui/product-form'
 import { presentProduct } from '@/lib/product-presentation'
 import { useProductAdmin } from '@/hooks/use-product-admin'
 import { ResponsiveDeleteModal } from '@/components/ui/responsive-delete-modal'
+import { Skeleton } from '@/components/ui/skeleton'
 
 export const ProductsTab = () => {
   const {
@@ -41,11 +42,32 @@ export const ProductsTab = () => {
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <div className="text-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <h3 className="text-lg font-medium text-gray-900 mb-2">Cargando productos...</h3>
-          <p className="text-gray-500">Obteniendo productos y categorías</p>
+      <div className="space-y-6" aria-busy="true">
+        <div className="grid grid-cols-3 gap-3 sm:gap-4">
+          {[0, 1, 2].map((index) => (
+            <div
+              key={index}
+              className="rounded-2xl border border-border/80 bg-white px-4 py-4 sm:px-5"
+            >
+              <Skeleton className="mb-3 h-3 w-16" />
+              <Skeleton className="h-8 w-14" />
+            </div>
+          ))}
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-border/80 bg-white">
+          <div className="divide-y divide-border/60">
+            {Array.from({ length: 5 }, (_, index) => (
+              <div key={index} className="flex items-center gap-4 px-4 py-4 sm:px-5">
+                <Skeleton className="h-14 w-14 shrink-0 rounded-xl sm:h-16 sm:w-16" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-1/3" />
+                  <Skeleton className="h-3 w-2/3" />
+                </div>
+                <Skeleton className="hidden h-5 w-24 md:block" />
+                <Skeleton className="h-9 w-20" />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     )
@@ -61,13 +83,15 @@ export const ProductsTab = () => {
         ].map((stat) => (
           <div
             key={stat.label}
-            className="rounded-2xl border border-border/80 bg-white px-4 py-4 sm:px-5"
+            className="hover-lift rounded-2xl border border-border/80 bg-white px-4 py-4 sm:px-5"
           >
             <div className="flex items-center justify-between gap-2 mb-3">
               <span className="text-xs sm:text-sm text-muted-foreground">{stat.label}</span>
               <stat.icon className="hidden sm:block h-4 w-4 text-muted-foreground/60" />
             </div>
-            <p className="text-2xl sm:text-3xl font-semibold tracking-tight">{stat.value}</p>
+            <p className="text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums">
+              {stat.value}
+            </p>
           </div>
         ))}
       </div>

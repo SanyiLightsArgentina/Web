@@ -7,6 +7,7 @@ import { useSEO } from '@/hooks/useSEO'
 import { ProductAdminProvider } from '@/hooks/use-product-admin'
 import { AdminWriteProvider } from '@/hooks/use-admin-write'
 import { useAdminSession } from '@/hooks/use-admin-session'
+import { Skeleton } from '@/components/ui/skeleton'
 import { LoginForm } from '@/components/admin/LoginForm'
 import { AdminHeader } from '@/components/admin/AdminHeader'
 import { SELLER_PATH } from '@/lib/auth'
@@ -39,16 +40,32 @@ const AdminStats = lazy(() =>
 
 function AdminTabLoading() {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex items-center gap-3 rounded-xl border bg-white p-5 text-sm text-muted-foreground"
-    >
-      <span
-        className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"
-        aria-hidden="true"
-      />
-      Cargando sección...
+    <div role="status" aria-live="polite" className="space-y-4">
+      <span className="sr-only">Cargando sección...</span>
+      <div aria-hidden="true" className="grid gap-3 sm:grid-cols-3">
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="rounded-xl border bg-white p-5">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="mt-3 h-7 w-14" />
+          </div>
+        ))}
+      </div>
+      <div aria-hidden="true" className="overflow-hidden rounded-xl border bg-white">
+        <div className="flex items-center justify-between border-b px-5 py-4">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-7 w-24" />
+        </div>
+        <div className="divide-y">
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index} className="flex items-center gap-4 px-5 py-4">
+              <Skeleton className="h-10 w-10 shrink-0 rounded-lg" />
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="ml-auto h-4 w-16" />
+              <Skeleton className="h-4 w-10" />
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
@@ -116,39 +133,49 @@ function AdminWorkspace({ onLogout }: { onLogout: () => Promise<void> }) {
         <div className="min-w-0">
           <AdminHeader onLogout={onLogout} section={activeSection.label} />
           <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
-            <div className="mb-5 sm:mb-7">
+            <div
+              key={activeTab}
+              className="mb-5 animate-fade-in sm:mb-7"
+              style={{ animationDuration: '200ms' }}
+            >
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-1.5 sm:mb-2">
                 {activeSection.label}
               </h1>
               <p className="text-sm text-muted-foreground">{activeSection.description}</p>
             </div>
             <Suspense fallback={<AdminTabLoading />}>
-              <TabsContent value="products">
-                <ProductsTab />
-              </TabsContent>
-              <TabsContent value="categories" className="space-y-6">
-                <CategoryManager />
-              </TabsContent>
-              <TabsContent value="prices">
-                <PriceListTab />
-              </TabsContent>
-              <TabsContent value="sellers">
-                <SellersTab />
-              </TabsContent>
-              <TabsContent value="metrics">
-                <MetricsTab />
-              </TabsContent>
-              {(['hero', 'videos', 'contact'] as const).map((section) => (
-                <TabsContent key={section} value={section}>
-                  <SiteContentTab section={section} />
+              <div
+                key={activeTab}
+                className="animate-fade-in"
+                style={{ animationDuration: '220ms' }}
+              >
+                <TabsContent value="products">
+                  <ProductsTab />
                 </TabsContent>
-              ))}
-              <TabsContent value="clients">
-                <ClientsTab />
-              </TabsContent>
-              <TabsContent value="overview" className="space-y-6">
-                <AdminStats />
-              </TabsContent>
+                <TabsContent value="categories" className="space-y-6">
+                  <CategoryManager />
+                </TabsContent>
+                <TabsContent value="prices">
+                  <PriceListTab />
+                </TabsContent>
+                <TabsContent value="sellers">
+                  <SellersTab />
+                </TabsContent>
+                <TabsContent value="metrics">
+                  <MetricsTab />
+                </TabsContent>
+                {(['hero', 'videos', 'contact'] as const).map((section) => (
+                  <TabsContent key={section} value={section}>
+                    <SiteContentTab section={section} />
+                  </TabsContent>
+                ))}
+                <TabsContent value="clients">
+                  <ClientsTab />
+                </TabsContent>
+                <TabsContent value="overview" className="space-y-6">
+                  <AdminStats />
+                </TabsContent>
+              </div>
             </Suspense>
           </main>
         </div>

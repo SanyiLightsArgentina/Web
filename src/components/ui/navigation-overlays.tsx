@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { X } from 'lucide-react'
+import { ClipboardList, MessageCircle, Trash2, X } from 'lucide-react'
 import type { MouseEvent } from 'react'
 import { SearchDialog } from './search-dialog'
 import { NavigationLinks } from './navigation-links'
@@ -56,7 +56,7 @@ export function NavigationOverlays({
               return (
                 <div
                   key={model}
-                  className="flex items-center gap-3 p-3 rounded-md border bg-background"
+                  className="animate-fade-up flex items-center gap-3 p-3 rounded-md border bg-background"
                 >
                   <img
                     src={primaryProductImage(product, 'thumb')}
@@ -84,25 +84,35 @@ export function NavigationOverlays({
               )
             })}
             {items.length === 0 && (
-              <div className="text-sm text-muted-foreground">No hay productos en la lista.</div>
+              <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <ClipboardList className="h-7 w-7" />
+                </div>
+                <div className="space-y-1">
+                  <p className="font-medium">Tu lista está vacía</p>
+                  <p className="text-sm text-muted-foreground">
+                    Agregá productos para pedir una cotización.
+                  </p>
+                </div>
+              </div>
             )}
           </div>
-          <div className="flex-shrink-0 space-y-2 pt-2">
-            <div className="flex gap-2">
-              <Button
-                className="flex-1"
-                onClick={() => {
-                  openWhatsAppForModels(items)
-                  onQuoteOpenChange(false)
-                }}
-                disabled={!items.length}
-              >
-                Enviar por WhatsApp
-              </Button>
-              <Button variant="secondary" onClick={clear} disabled={!items.length}>
-                Vaciar
-              </Button>
-            </div>
+          <div className="flex-shrink-0 space-y-2 border-t pt-3">
+            <Button
+              className="w-full"
+              onClick={() => {
+                openWhatsAppForModels(items)
+                onQuoteOpenChange(false)
+              }}
+              disabled={!items.length}
+            >
+              <MessageCircle data-icon="inline-start" />
+              Enviar por WhatsApp
+            </Button>
+            <Button variant="secondary" className="w-full" onClick={clear} disabled={!items.length}>
+              <Trash2 data-icon="inline-start" />
+              Vaciar lista
+            </Button>
           </div>
         </SheetContent>
       </Sheet>

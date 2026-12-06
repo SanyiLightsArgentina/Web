@@ -57,6 +57,7 @@ function ListActions({
         aria-label="Subir"
         disabled={index === 0}
         onClick={() => move(index - 1)}
+        className="transition-colors hover:border-primary/40 hover:text-primary"
       >
         <ArrowUp className="h-4 w-4" />
       </Button>
@@ -67,6 +68,7 @@ function ListActions({
         aria-label="Bajar"
         disabled={index === length - 1}
         onClick={() => move(index + 1)}
+        className="transition-colors hover:border-primary/40 hover:text-primary"
       >
         <ArrowDown className="h-4 w-4" />
       </Button>
@@ -77,6 +79,7 @@ function ListActions({
         aria-label="Eliminar"
         disabled={!canRemove}
         onClick={remove}
+        className="transition-colors hover:border-destructive/50 hover:text-destructive"
       >
         <Trash2 className="h-4 w-4" />
       </Button>
@@ -163,7 +166,10 @@ function ContentEditor({ section, initial }: { section: Section; initial: SiteSe
                   diapositivas rotan en el orden indicado.
                 </p>
                 {draft.hero.map((slide, index) => (
-                  <div key={index} className="border rounded-lg p-4 space-y-4">
+                  <div
+                    key={index}
+                    className="border rounded-lg p-4 space-y-4 transition-colors hover:border-primary/25"
+                  >
                     <div className="flex items-center justify-between">
                       <h3 className="font-medium">Diapositiva {index + 1}</h3>
                       <ListActions
@@ -248,6 +254,7 @@ function ContentEditor({ section, initial }: { section: Section; initial: SiteSe
                 <Button
                   type="button"
                   variant="outline"
+                  className="w-full border-dashed"
                   onClick={() =>
                     setDraft((d) => ({
                       ...d,
@@ -273,7 +280,10 @@ function ContentEditor({ section, initial }: { section: Section; initial: SiteSe
             {section === 'videos' && (
               <>
                 {draft.videos.items.map((video, index) => (
-                  <div key={video.id} className="border rounded-lg p-4 space-y-4">
+                  <div
+                    key={video.id}
+                    className="border rounded-lg p-4 space-y-4 transition-colors hover:border-primary/25"
+                  >
                     <div className="flex items-center justify-between">
                       <h3 className="font-medium">Video {index + 1}</h3>
                       <ListActions
@@ -325,6 +335,7 @@ function ContentEditor({ section, initial }: { section: Section; initial: SiteSe
                 <Button
                   type="button"
                   variant="outline"
+                  className="w-full border-dashed"
                   onClick={() =>
                     setDraft((d) => ({
                       ...d,

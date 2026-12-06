@@ -31,7 +31,7 @@ export function ClientLinkCard({ link, label }: { link: LinkMetrics; label: stri
     { label: 'WhatsApp', value: link.whatsapp_clicks },
   ]
   return (
-    <Card className="flex flex-col">
+    <Card className="hover-lift flex flex-col hover:border-primary/40 hover:shadow-elegant">
       <CardContent className="flex flex-1 flex-col gap-4 p-5">
         <div className="flex items-center gap-3">
           <span

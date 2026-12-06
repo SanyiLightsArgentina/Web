@@ -3,6 +3,7 @@ import { useSiteSettings } from '@/hooks/use-site-settings'
 import type { SiteClient } from '@/lib/site-settings'
 import { isWebUrl } from '@/lib/site-settings'
 import { ClientLogo } from '@/components/ui/client-logo'
+import { Reveal } from '@/components/ui/reveal'
 
 // Up to 4 logos fit across on desktop; with more, the row scrolls on its own.
 const VISIBLE = 4
@@ -26,7 +27,7 @@ function ClientItem({
   const linked = isWebUrl(client.link)
   const tile = (
     <>
-      <div className="mx-auto w-[min(100%,156px)] aspect-square flex items-center justify-center overflow-hidden rounded-xl shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_24px_-12px_rgb(0_0_0/0.25)] transition-transform duration-200 ease-out group-hover:-translate-y-1">
+      <div className="mx-auto w-[min(100%,156px)] aspect-square flex items-center justify-center overflow-hidden rounded-xl bg-card shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_24px_-12px_rgb(0_0_0/0.25)] transition-[transform,box-shadow] duration-200 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_2px_4px_rgb(0_0_0/0.08),0_16px_32px_-14px_rgb(0_0_0/0.32)] motion-reduce:transform-none">
         <ClientLogo company={client.company} src={client.logo} />
       </div>
       <span className="flex items-center justify-center gap-1 mt-3 text-sm font-medium text-muted-foreground transition-colors duration-150 group-hover:text-foreground">
@@ -70,17 +71,17 @@ export function ClientsSection() {
   return (
     <section id="clientes" aria-labelledby="clients-title" className="py-16 sm:py-20 bg-background">
       <div className="container mx-auto px-4">
-        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
+        <Reveal className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
           <p className="text-sm font-semibold uppercase tracking-widest text-primary mb-3">
             Nuestros clientes
           </p>
-          <h2 id="clients-title" className="text-3xl md:text-4xl font-bold mb-4">
+          <h2 id="clients-title" className="text-3xl md:text-4xl font-bold mb-4 text-balance">
             Empresas que trabajan con nosotros
           </h2>
-          <p className="text-muted-foreground text-lg">
+          <p className="text-muted-foreground text-lg text-pretty">
             Acompañamos a quienes hacen posible cada evento, espectáculo y producción.
           </p>
-        </div>
+        </Reveal>
         <div
           className={
             moving

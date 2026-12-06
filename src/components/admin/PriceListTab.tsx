@@ -141,7 +141,7 @@ export function PriceListTab() {
       onDrop={drop}
     >
       {dragging && (
-        <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-primary bg-primary/5 backdrop-blur-[1px]">
+        <div className="pointer-events-none absolute inset-0 z-20 grid animate-fade-in place-items-center rounded-2xl border-2 border-dashed border-primary bg-primary/5 backdrop-blur-[1px]">
           <p className="flex items-center gap-2 rounded-full bg-background px-5 py-3 font-semibold shadow">
             <Upload className="h-5 w-5 text-primary" aria-hidden="true" />
             Soltá la planilla para subirla
@@ -149,7 +149,7 @@ export function PriceListTab() {
         </div>
       )}
 
-      <Card>
+      <Card className="transition-colors hover:border-primary/25">
         <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-3 sm:px-6">
           <div className="flex items-baseline gap-3 sm:mr-auto">
             <span className="text-3xl font-bold tabular-nums">{items.length}</span>
@@ -380,7 +380,7 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
   const reset = () => setLimit(PAGE)
 
   return (
-    <Card className="min-w-0">
+    <Card className="min-w-0 transition-colors hover:border-primary/25">
       <CardHeader className="space-y-3 pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle className="mr-auto text-lg">Equipos</CardTitle>
@@ -475,7 +475,7 @@ function ItemsCard({ admin, items }: { admin: Admin; items: Array<PriceListItem>
                         setEditing(item)
                       }
                     }}
-                    className="cursor-pointer hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                    className="cursor-pointer transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
                     aria-label={`Editar ${item.name}`}
                   >
                     <td className="py-2 pl-4 pr-3 sm:pl-6">
