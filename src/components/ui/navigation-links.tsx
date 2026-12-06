@@ -4,7 +4,7 @@ import { Link } from '@/components/ui/app-link'
 import { ChevronDown } from 'lucide-react'
 import { Button } from './button'
 import { useCategories } from '@/hooks/use-catalog'
-import { catalogHref } from '@/lib/catalog-location'
+import { catalogHref } from '@/lib/catalog'
 
 const entries = [
   { path: '/', label: 'Inicio' },

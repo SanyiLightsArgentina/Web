@@ -4,8 +4,7 @@ import { Badge } from './badge'
 import { Package, Eye, Star, BarChart3 } from 'lucide-react'
 import { useCatalog } from '@/hooks/use-catalog'
 import { useAdminWrite } from '@/hooks/use-admin-write'
-import { summarizeCatalog } from '@/lib/catalog-stats'
-import { presentProduct } from '@/lib/product-presentation'
+import { presentProduct, summarizeCatalog } from '@/lib/product-presentation'
 
 export const AdminStats: React.FC = () => {
   const { products, categories } = useCatalog()

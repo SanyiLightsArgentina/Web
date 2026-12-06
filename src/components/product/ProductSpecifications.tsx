@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button'
-import { productDownloads } from '@/lib/product-downloads'
+import { productDownloads } from '@/lib/product-presentation'
 
 export function ProductSpecifications({ contents }: { contents: Array<string> }) {
   const downloads = productDownloads(contents)

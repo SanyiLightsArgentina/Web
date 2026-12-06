@@ -6,8 +6,7 @@ import { ArrowRight } from 'lucide-react'
 import { useCarousel } from '@/hooks/use-carousel'
 import { useNavigate } from '@tanstack/react-router'
 import { useCatalog } from '@/hooks/use-catalog'
-import { findProductByModel } from '@/lib/catalog'
-import { modelFromRoute, productRoute as routeForModel } from '@/lib/catalog-query'
+import { findProductByModel, modelFromRoute, productRoute as routeForModel } from '@/lib/catalog'
 
 const renderVideoContent = (video: HeroSlide) => {
   if (video.type === 'image') {

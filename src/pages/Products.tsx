@@ -8,13 +8,8 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { useCatalogPosition } from '@/hooks/use-catalog-position'
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router'
-import {
-  applyCatalogQuery,
-  paginate,
-  parseCatalogQuery,
-  updateCatalogQuery,
-} from '@/lib/catalog-query'
-import type { CatalogQueryPatch } from '@/lib/catalog-query'
+import { applyCatalogQuery, paginate, parseCatalogQuery, updateCatalogQuery } from '@/lib/catalog'
+import type { CatalogQueryPatch } from '@/lib/catalog'
 import { toSearchParams } from '@/lib/router-search'
 import { presentProduct } from '@/lib/product-presentation'
 import { useCatalogSuspense } from '@/hooks/use-catalog'

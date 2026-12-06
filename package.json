@@ -22,7 +22,7 @@
     "perf:budgets": "node scripts/perf/budgets.mjs",
     "react-doctor": "react-doctor",
     "test:record-timings": "bun scripts/ci/record-timings.mjs",
-    "test:redact": "bun test --tsconfig-override ./tsconfig.redact-test.json src/components/admin/ClientsTab.test.tsx src/hooks/use-admin-session.test.tsx src/components/ui/product-card.test.tsx src/components/sections/ClientsSection.test.tsx src/pages/NotFound.test.tsx src/pages/ProductDetail.test.tsx src/hooks/use-carousel.test.tsx src/hooks/use-catalog.test.tsx src/lib/catalog-location.test.ts src/lib/product-presentation.test.ts",
+    "test:redact": "bun test --tsconfig-override ./tsconfig.redact-test.json src/components/admin/ClientsTab.test.tsx src/hooks/use-admin-session.test.tsx src/components/ui/product-card.test.tsx src/components/sections/ClientsSection.test.tsx src/pages/NotFound.test.tsx src/pages/ProductDetail.test.tsx src/hooks/use-carousel.test.tsx src/hooks/use-catalog.test.tsx src/lib/catalog.test.ts src/lib/product-presentation.test.ts",
     "verify": "bun check && bun lint && bun fmt:check && bun test && bun run build"
   },
   "dependencies": {

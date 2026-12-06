@@ -8,7 +8,7 @@ import { Navigation } from '@/components/ui/navigation'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { usePriceListByToken, usePriceListSiteIndex } from '@/hooks/use-price-list'
 import { useSiteSettings } from '@/hooks/use-site-settings'
-import { productRoute } from '@/lib/catalog-query'
+import { productRoute } from '@/lib/catalog'
 import { useTrack, useTrackSearch } from '@/hooks/use-track'
 import { useSEO } from '@/hooks/useSEO'
 import {

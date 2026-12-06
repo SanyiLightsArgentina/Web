@@ -6,7 +6,7 @@ import { useLocation } from '@tanstack/react-router'
 import { Link } from '@/components/ui/app-link'
 import { useQuoteToggle } from '@/hooks/use-track'
 import type { ProductPresentation } from '@/lib/product-presentation'
-import { productNavigation } from '@/lib/catalog-location'
+import { productNavigation } from '@/lib/catalog'
 
 export const ProductCard = ({
   product,

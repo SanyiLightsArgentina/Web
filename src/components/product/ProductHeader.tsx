@@ -3,10 +3,10 @@ import { Badge } from '@/components/ui/badge'
 import { ArrowLeft } from 'lucide-react'
 import { useLocation } from '@tanstack/react-router'
 import { Link } from '@/components/ui/app-link'
-import type { CatalogProduct } from '@/lib/catalog'
 import { useQuoteToggle } from '@/hooks/use-track'
 import { useWhatsAppContact } from '@/hooks/use-contact'
-import { catalogReturnHref } from '@/lib/catalog-location'
+import { catalogReturnHref } from '@/lib/catalog'
+import type { CatalogProduct } from '@/lib/catalog'
 
 interface ProductHeaderProps {
   product: CatalogProduct

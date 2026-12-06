@@ -2,9 +2,11 @@ import { Navigation } from '@/components/ui/navigation'
 import { Button } from '@/components/ui/button'
 import { lazy, Suspense, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from '@tanstack/react-router'
-import { catalogReturnHref } from '@/lib/catalog-location'
-import { relatedProducts as selectRelatedProducts } from '@/lib/catalog-query'
-import { findProductByModel } from '@/lib/catalog'
+import {
+  catalogReturnHref,
+  findProductByModel,
+  relatedProducts as selectRelatedProducts,
+} from '@/lib/catalog'
 import { useCatalogSuspense } from '@/hooks/use-catalog'
 import { useSEO } from '@/hooks/useSEO'
 import { useTrack } from '@/hooks/use-track'
