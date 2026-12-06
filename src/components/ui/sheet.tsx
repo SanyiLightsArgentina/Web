@@ -1,7 +1,6 @@
 import {
   Close as SheetPrimitive_Close,
   Content as SheetPrimitive_Content,
-  Description as SheetPrimitive_Description,
   Overlay as SheetPrimitive_Overlay,
   Portal as SheetPrimitive_Portal,
   Root as SheetPrimitive_Root,
@@ -18,8 +17,6 @@ import { cn } from '@/lib/utils'
 const Sheet = SheetPrimitive_Root
 
 const SheetTrigger = SheetPrimitive_Trigger
-
-const SheetClose = SheetPrimitive_Close
 
 const SheetPortal = SheetPrimitive_Portal
 
@@ -81,15 +78,6 @@ function SheetHeader({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-function SheetFooter({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      className={cn('flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2', className)}
-      {...props}
-    />
-  )
-}
-
 function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPrimitive_Title>) {
   return (
     <SheetPrimitive_Title
@@ -99,27 +87,4 @@ function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPr
   )
 }
 
-function SheetDescription({
-  className,
-  ...props
-}: React.ComponentProps<typeof SheetPrimitive_Description>) {
-  return (
-    <SheetPrimitive_Description
-      className={cn('text-sm text-muted-foreground', className)}
-      {...props}
-    />
-  )
-}
-
-export {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetOverlay,
-  SheetPortal,
-  SheetTitle,
-  SheetTrigger,
-}
+export { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger }

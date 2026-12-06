@@ -11,7 +11,7 @@ import { joinCatalog, orderCategories } from '@/lib/catalog'
 import type { CatalogProduct, Category } from '@/lib/catalog'
 import type { Product } from '@/data/products'
 
-export interface Catalog {
+interface Catalog {
   products: Array<CatalogProduct>
   categories: Array<Category>
   isLoaded: boolean
@@ -20,7 +20,7 @@ export interface Catalog {
   refetch: () => void
 }
 
-export interface Categories {
+interface Categories {
   categories: Array<Category>
   isLoaded: boolean
   error: Error | null

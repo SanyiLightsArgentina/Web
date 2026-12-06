@@ -1,9 +1,7 @@
 import { useBackend } from '@/hooks/use-backend'
 import type { Product } from '@/data/products'
 import { useAdminWrite } from '@/hooks/use-admin-write'
-import type { CatalogWriteStore, ProductDraft } from '@/lib/catalog-writes'
-
-export type { CatalogWriteStore }
+import type { ProductDraft } from '@/lib/catalog-writes'
 
 /**
  * Catalog writes read as domain operations. Busy, feedback and invalidation

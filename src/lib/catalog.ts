@@ -98,14 +98,14 @@ export function findProductByModel(
 }
 
 /** The catalog query as the page understands it, independent of URL spelling. */
-export interface CatalogQuery {
+interface CatalogQuery {
   text: string
   categoryName: string
   onlyNew: boolean
   page: number
 }
 
-export interface CatalogFilter {
+interface CatalogFilter {
   text?: string
   categoryName?: string
   categoryId?: number | null
@@ -269,7 +269,7 @@ export function relatedProducts<T extends Product>(
   )
 }
 
-export interface Page<T> {
+interface Page<T> {
   items: Array<T>
   page: number
   totalPages: number
@@ -342,7 +342,7 @@ export function catalogReturnHref(location: CatalogLocation): string {
     : catalogHref()
 }
 
-export interface ProductNavigation {
+interface ProductNavigation {
   to: string
   state: HistoryState & { catalogUrl: string }
 }

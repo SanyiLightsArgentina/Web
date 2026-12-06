@@ -2,6 +2,7 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import Products, { ProductsLoadError } from '@/pages/Products'
 import { ensureCatalog, resetCatalog } from '@/lib/query-options'
+import { searchText } from '@/lib/router-search'
 
 /** The catalog as the URL spells it; the page decides what bad values mean. */
 export interface CatalogSearch {
@@ -11,8 +12,6 @@ export interface CatalogSearch {
   pagina?: string
   [key: string]: string | undefined
 }
-
-const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
 
 function ProductsRouteError() {
   const router = useRouter()
@@ -30,10 +29,10 @@ function ProductsRouteError() {
 export const Route = createFileRoute('/productos')({
   // Old links with unknown or bad params still open the catalog.
   validateSearch: (search: Record<string, string>): CatalogSearch => ({
-    q: text(search.q),
-    categoria: text(search.categoria),
-    nuevos: text(search.nuevos),
-    pagina: text(search.pagina),
+    q: searchText(search.q),
+    categoria: searchText(search.categoria),
+    nuevos: searchText(search.nuevos),
+    pagina: searchText(search.pagina),
   }),
   loader: ({ context }) => ensureCatalog(context.queryClient, context.backend),
   component: Products,

@@ -44,8 +44,8 @@ export function rendererFrom(value: unknown): WebVitalRenderer {
   return value === 'redact' ? 'redact' : 'react-dom'
 }
 
-export const WEB_VITALS_RELEASE = releaseFrom(import.meta.env?.VITE_RELEASE)
-export const WEB_VITALS_RENDERER: WebVitalRenderer = 'react-dom'
+const WEB_VITALS_RELEASE = releaseFrom(import.meta.env?.VITE_RELEASE)
+const WEB_VITALS_RENDERER: WebVitalRenderer = 'react-dom'
 
 /** True for the sampled page loads, so tests can pin the random draw. */
 export function shouldSample(random: number = Math.random()): boolean {
@@ -77,11 +77,6 @@ export function elementLabel(element: Node | null): string {
   return className ? `${tag}.${className}`.slice(0, 60) : tag
 }
 
-/** The element label web-vitals should use instead of its own selector. */
-export function generateTarget(node: Node | null): string {
-  return elementLabel(node)
-}
-
 function safeAttribution(value: string | undefined): string {
   return (value ?? '')
     .toLowerCase()
@@ -107,7 +102,7 @@ export interface ReportableVital {
   }
 }
 
-export interface WebVitalsReporterOptions {
+interface WebVitalsReporterOptions {
   sink: Pick<SiteMetricsStore, 'recordWebVital'>
   /** Template of the page load, used by page-level metrics when there is no soft navigation. */
   initialRoute: string | null
@@ -194,7 +189,7 @@ export interface WebVitalsRouter {
   ): () => void
 }
 
-export interface InstallWebVitalsOptions {
+interface InstallWebVitalsOptions {
   sink: Pick<SiteMetricsStore, 'recordWebVital'>
   router: WebVitalsRouter
   release?: string
@@ -270,7 +265,7 @@ export function installWebVitals({
       reporter(metric)
     }
   }
-  const options: WebVitalsObserverOptions = { reportSoftNavs: true, generateTarget }
+  const options: WebVitalsObserverOptions = { reportSoftNavs: true, generateTarget: elementLabel }
   observers.onLCP(report, options)
   observers.onINP(report, options)
   observers.onCLS(report, options)

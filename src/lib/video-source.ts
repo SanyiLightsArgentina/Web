@@ -1,7 +1,7 @@
 /** File extensions a browser can play directly; anything else needs an embed. */
 export const DIRECT_VIDEO_FILE = /\.(mp4|webm|m4v|mov|avi|mkv)$/i
 
-export type VideoSource =
+type VideoSource =
   | {
       kind: 'youtube'
       url: string

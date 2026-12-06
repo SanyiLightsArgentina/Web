@@ -6,12 +6,10 @@ import {
   Item as SelectPrimitive_Item,
   ItemIndicator as SelectPrimitive_ItemIndicator,
   ItemText as SelectPrimitive_ItemText,
-  Label as SelectPrimitive_Label,
   Portal as SelectPrimitive_Portal,
   Root as SelectPrimitive_Root,
   ScrollDownButton as SelectPrimitive_ScrollDownButton,
   ScrollUpButton as SelectPrimitive_ScrollUpButton,
-  Separator as SelectPrimitive_Separator,
   Trigger as SelectPrimitive_Trigger,
   Value as SelectPrimitive_Value,
   Viewport as SelectPrimitive_Viewport,
@@ -109,15 +107,6 @@ function SelectContent({
   )
 }
 
-function SelectLabel({ className, ...props }: React.ComponentProps<typeof SelectPrimitive_Label>) {
-  return (
-    <SelectPrimitive_Label
-      className={cn('py-1.5 pl-8 pr-2 text-sm font-semibold', className)}
-      {...props}
-    />
-  )
-}
-
 function SelectItem({
   className,
   children,
@@ -142,24 +131,4 @@ function SelectItem({
   )
 }
 
-function SelectSeparator({
-  className,
-  ...props
-}: React.ComponentProps<typeof SelectPrimitive_Separator>) {
-  return (
-    <SelectPrimitive_Separator className={cn('-mx-1 my-1 h-px bg-muted', className)} {...props} />
-  )
-}
-
-export {
-  Select,
-  SelectGroup,
-  SelectValue,
-  SelectTrigger,
-  SelectContent,
-  SelectLabel,
-  SelectItem,
-  SelectSeparator,
-  SelectScrollUpButton,
-  SelectScrollDownButton,
-}
+export { Select, SelectGroup, SelectValue, SelectTrigger, SelectContent, SelectItem }

@@ -11,6 +11,10 @@ export function stringifySearch(search: Record<string, string | undefined>): str
   return query ? `?${query}` : ''
 }
 
+export function searchText(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined
+}
+
 export function toSearchParams(search: Record<string, string | undefined>): URLSearchParams {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(search)) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MediaTarget } from '@/lib/media'
+import { errorMessage } from '@/lib/utils'
 import { useBackend } from './use-backend'
 import { useToast } from './use-toast'
 
@@ -35,7 +36,7 @@ export function useMediaDraft() {
     } catch (error) {
       toast({
         title: errorTitle,
-        description: error instanceof Error ? error.message : 'Volvé a intentar.',
+        description: errorMessage(error),
         variant: 'destructive',
       })
     }
