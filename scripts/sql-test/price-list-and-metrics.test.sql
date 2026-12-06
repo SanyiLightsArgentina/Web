@@ -221,20 +221,35 @@ select public.test_check((select count(*) from public.site_events where session_
 -- A client opens the seller's link.
 select min(id) as item_now from public.price_list_items \gset
 select set_config('request.jwt.claims', '', false);
+select min(id) as demo_product from public.products \gset
 set role anon;
 select public.get_price_list(:'seller_token', 'c1') is not null;
 select public.track_site_event('price_item_view', 'price_list', null, :item_now, null, null, 'c1', :'seller_token');
+select public.track_site_event('search', 'site', null, null, 'beam', 0, 'c1', :'seller_token');
 reset role;
 
 select set_config('request.jwt.claims', :'seller', false);
 set role authenticated;
+select public.track_site_event('product_view', 'site', :demo_product, null, null, null, 'juan', :'seller_token');
+select public.track_site_event('product_view', 'site', :demo_product, null, null, null, 'juan', :'seller_token');
+select public.track_site_event('search', 'site', null, null, 'panel', 0, 'juan', :'seller_token');
+select public.track_site_event('search', 'site', null, null, 'panel', 0, 'juan', :'seller_token');
+
 do $$
 declare
   report jsonb := public.price_list_link_metrics(30);
 begin
   assert jsonb_array_length(report) = 1, 'a seller only gets numbers for their own links';
   assert (report -> 0 ->> 'opens')::int = 2 and (report -> 0 ->> 'item_views')::int = 1, 'the seller sees their client''s visit and their own';
+  assert report -> 0 ->> 'link_id' = current_setting('test.seller_link'), 'the report belongs to the seller';
+  assert report -> 0 -> 'top_items' = '[
+    {"label":"SPL-380","source":"web","views":2}, {"label":"Beam 260","source":"lista","views":1}
+  ]'::jsonb, 'the link ranks web and price-list items together and includes panel views';
+  assert report -> 0 -> 'searches' = '[
+    {"query":"panel","count":2}, {"query":"beam","count":1}
+  ]'::jsonb, 'the link ranks both panel and client searches';
 end $$;
+select public.price_list_link_metrics(30) -> 0 as seller_metrics \gset
 select public.set_price_list_link_revoked(:'seller_link', true);
 select public.test_check(public.get_price_list(:'seller_token', 'juan') is null, 'a seller can switch off their own link');
 reset role;
@@ -252,7 +267,25 @@ reset role;
 
 select set_config('request.jwt.claims', :'admin', false);
 set role authenticated;
-select public.test_check(jsonb_array_length(public.site_metrics(30) -> 'links') = 3, 'the admin report keeps every link, including the one only the admin opened');
+select public.site_metrics(30) as site_report \gset
+select public.test_check(
+  jsonb_array_length(:'site_report'::jsonb -> 'links') = 3,
+  'the admin report keeps every link, including the one only the admin opened'
+);
+select public.test_check(
+  (select link from jsonb_array_elements(:'site_report'::jsonb -> 'links') link where link ->> 'link_id' = :'seller_link')
+    = :'seller_metrics'::jsonb,
+  'admins and sellers see the same per-link report'
+);
+select public.test_check(
+  :'site_report'::jsonb -> 'totals' -> 'product_views' = '0'::jsonb
+    and :'site_report'::jsonb -> 'top_products' = '[]'::jsonb
+    and :'site_report'::jsonb -> 'top_categories' = '[]'::jsonb
+    and :'site_report'::jsonb -> 'totals' -> 'searches' = '1'::jsonb
+    and :'site_report'::jsonb -> 'top_searches' = '[{"query":"beam","count":1,"results":0}]'::jsonb
+    and :'site_report'::jsonb -> 'empty_searches' = '[{"query":"beam","count":1}]'::jsonb,
+  'the site report excludes panel product views and panel searches'
+);
 select public.set_price_list_link_revoked(:'seller_link', false);
 select public.test_check(public.get_price_list(:'seller_token', 'admin') is not null, 'an admin can switch a seller link back on');
 reset role;
