@@ -18,9 +18,9 @@ export function useCarousel(length: number, intervalMs: number | null = null) {
     if (length < 2 || intervalMs === null || intervalMs <= 0) {
       return
     }
-    const timer = setInterval(next, intervalMs)
-    return () => clearInterval(timer)
-  }, [length, intervalMs, next])
+    const timer = setTimeout(next, intervalMs)
+    return () => clearTimeout(timer)
+  }, [index, length, intervalMs, next])
 
   const onTouchStart = (event: TouchEvent) => {
     const point = event.targetTouches[0]

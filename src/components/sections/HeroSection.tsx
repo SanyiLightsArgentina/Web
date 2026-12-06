@@ -50,6 +50,8 @@ const renderVideoContent = (video: HeroSlide) => {
   )
 }
 
+const SLIDE_MS = 10_000
+
 export const HeroSection = () => {
   const { settings } = useSiteSettings()
   const professionalVideos = settings.hero
@@ -57,7 +59,7 @@ export const HeroSection = () => {
     index: activeIndex,
     goTo: goToImage,
     touchHandlers,
-  } = useCarousel(professionalVideos.length, 10_000)
+  } = useCarousel(professionalVideos.length, SLIDE_MS)
   const navigate = useNavigate()
   const { products, isLoaded } = useCatalog()
 
@@ -143,10 +145,11 @@ export const HeroSection = () => {
             )}
           >
             <span className="relative z-10">{index + 1}</span>
-            {index === activeIndex && (
+            {index === activeIndex && professionalVideos.length > 1 && (
               <span
                 aria-hidden="true"
                 className="absolute bottom-0 left-0 h-0.5 w-full origin-left animate-progress bg-white/90 motion-reduce:animate-none"
+                style={{ animationDuration: `${SLIDE_MS}ms` }}
               />
             )}
           </Button>

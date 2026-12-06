@@ -18,22 +18,27 @@ describe('useCarousel', () => {
     act(() => result.current.next())
     expect(result.current.index).toBe(0)
   })
-  it('autoplays at the configured interval and cleans up', () => {
+  it('restarts autoplay after a manual selection and cleans up on unmount', () => {
     vi.useFakeTimers()
-    const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval')
     const { result, unmount } = renderHook(() => useCarousel(3, 5000))
     act(() => {
       vi.advanceTimersByTime(5000)
     })
     expect(result.current.index).toBe(1)
+    act(() => {
+      vi.advanceTimersByTime(4000)
+    })
     act(() => result.current.goTo(2))
     act(() => {
-      vi.advanceTimersByTime(5000)
+      vi.advanceTimersByTime(4999)
+    })
+    expect(result.current.index).toBe(2)
+    act(() => {
+      vi.advanceTimersByTime(1)
     })
     expect(result.current.index).toBe(0)
     unmount()
-    expect(clearIntervalSpy).toHaveBeenCalledTimes(1)
-    clearIntervalSpy.mockRestore()
+    expect(vi.getTimerCount()).toBe(0)
   })
   it('handles swipes at coordinate zero and clears completed gestures', () => {
     const { result } = renderHook(() => useCarousel(3))
