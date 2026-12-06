@@ -34,7 +34,48 @@ export function isStaticImage(file: Pick<File, 'type'>): boolean {
 }
 
 const optimizedLegacyPaths = new Set(paths)
+// Match the canonical spelling of legacy paths without decoding on every lookup.
+const encodedLegacyPaths = new Set(
+  paths.flatMap((path) => {
+    const segments = path.split('/')
+    return originalOfVariant(path) || segments.includes('.') || segments.includes('..')
+      ? []
+      : [segments.map(encodeURIComponent).join('/')]
+  }),
+)
+const detailSuffix = variantPath('', 'detail')
+const thumbSuffix = variantPath('', 'thumb')
+const cardSuffix = variantPath('', 'card')
 const publicPath = `/storage/v1/object/public/${PRODUCT_IMAGE_BUCKET}/`
+// Only printable URL characters that serialize unchanged in paths, queries, and fragments.
+// oxlint-disable-next-line eslint/no-control-regex -- URL parsing strips ASCII controls.
+const needsUrlParsing = /[\u0000- "'<>^\u0060{}\\\u007f-\uffff]/
+
+let configuredUrl: string | undefined
+let supabaseOrigin: string | undefined
+let supabasePublicPrefix: string | undefined
+
+function refreshImageStorage(rawUrl: string | undefined): void {
+  if (rawUrl === configuredUrl) {
+    return
+  }
+  configuredUrl = rawUrl
+  imageUrlCache.clear()
+  supabaseOrigin = undefined
+  supabasePublicPrefix = undefined
+  if (!rawUrl) {
+    return
+  }
+  try {
+    const url = new URL(rawUrl)
+    supabaseOrigin = url.origin
+    if (url.protocol === 'https:' || url.protocol === 'http:') {
+      supabasePublicPrefix = url.origin + publicPath
+    }
+  } catch {
+    // An invalid configuration leaves image URLs untouched.
+  }
+}
 
 // Catalog cards reuse the same sources across renders and navigation. Bound the
 // cache so browsing or editing many products cannot retain every URL forever,
@@ -48,6 +89,7 @@ export function productImageUrl(source: string | undefined, size: ImageSize): st
   if (!source) {
     return ''
   }
+  refreshImageStorage(import.meta.env.VITE_PUBLIC_SUPABASE_URL)
   const key = `${size}:${source}`
   const cached = imageUrlCache.get(key)
   if (cached !== undefined) {
@@ -74,22 +116,34 @@ export function primaryProductImage(
 
 function resolveProductImageUrl(source: string, size: ImageSize): string {
   try {
+    if (supabasePublicPrefix && source.startsWith(supabasePublicPrefix)) {
+      const tail = source.slice(supabasePublicPrefix.length)
+      if (!needsUrlParsing.test(tail)) {
+        const query = tail.indexOf('?')
+        const hash = tail.indexOf('#')
+        const end = query === -1 ? hash : hash === -1 ? query : Math.min(query, hash)
+        const path = end === -1 ? tail : tail.slice(0, end)
+        if (encodedLegacyPaths.has(path)) {
+          return (
+            supabasePublicPrefix + variantPath(path, size) + (end === -1 ? '' : tail.slice(end))
+          )
+        }
+        const hasEscapes = path.includes('%')
+        if (!path.startsWith('.') && !path.includes('/.') && (!hasEscapes || !/%2e/i.test(path))) {
+          const original = encodedOriginalOf(path, hasEscapes)
+          return original
+            ? supabasePublicPrefix +
+                variantPath(original, size) +
+                (end === -1 ? '' : tail.slice(end))
+            : source
+        }
+      }
+    }
     const url = new URL(source)
-    if (
-      url.origin !== new URL(import.meta.env.VITE_PUBLIC_SUPABASE_URL).origin ||
-      !url.pathname.startsWith(publicPath)
-    ) {
+    if (url.origin !== supabaseOrigin || !url.pathname.startsWith(publicPath)) {
       return source
     }
-    const encodedPath = url.pathname.slice(publicPath.length)
-    const path = decodeURIComponent(encodedPath)
-    // Work on the encoded path so the URL keeps its original escaping.
-    const encodedOriginal =
-      originalOfVariant(path) !== null
-        ? originalOfVariant(encodedPath)
-        : optimizedLegacyPaths.has(path)
-          ? encodedPath
-          : null
+    const encodedOriginal = matchEncodedOriginal(url.pathname.slice(publicPath.length))
     if (!encodedOriginal) {
       return source
     }
@@ -98,6 +152,32 @@ function resolveProductImageUrl(source: string, size: ImageSize): string {
   } catch {
     return source
   }
+}
+
+function encodedOriginalOf(encodedPath: string, hasEscapes: boolean): string | null {
+  if (!hasEscapes) {
+    if (encodedPath.length > detailSuffix.length && encodedPath.endsWith(detailSuffix)) {
+      return encodedPath.slice(0, -detailSuffix.length)
+    }
+    if (encodedPath.length > thumbSuffix.length && encodedPath.endsWith(thumbSuffix)) {
+      return encodedPath.slice(0, -thumbSuffix.length)
+    }
+    if (encodedPath.length > cardSuffix.length && encodedPath.endsWith(cardSuffix)) {
+      return encodedPath.slice(0, -cardSuffix.length)
+    }
+    return optimizedLegacyPaths.has(encodedPath) ? encodedPath : null
+  }
+  return matchEncodedOriginal(encodedPath)
+}
+
+function matchEncodedOriginal(encodedPath: string): string | null {
+  const path = decodeURIComponent(encodedPath)
+  // Match the decoded layout, then keep the original escaping in the result.
+  return originalOfVariant(path) !== null
+    ? originalOfVariant(encodedPath)
+    : optimizedLegacyPaths.has(path)
+      ? encodedPath
+      : null
 }
 
 /** Decode, downscale and re-encode one variant. Runs in the browser (canvas). */
