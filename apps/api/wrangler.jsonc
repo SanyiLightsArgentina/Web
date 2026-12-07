@@ -1,0 +1,31 @@
+{
+  "name": "sanyi-api",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-07",
+  "workers_dev": true,
+  "preview_urls": false,
+  "env": {
+    "staging": {
+      "name": "sanyi-api-staging",
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "sanyi-media-staging" }],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "sanyi-db-staging",
+          "database_id": "b387285f-b19e-4313-8e54-613cf840f687",
+        },
+      ],
+    },
+    "production": {
+      "name": "sanyi-api",
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "sanyi-media" }],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "sanyi-db",
+          "database_id": "a0f69582-ceea-45d1-84cf-38ffef602aef",
+        },
+      ],
+    },
+  },
+}
