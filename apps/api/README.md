@@ -7,7 +7,7 @@
 
 Enable R2 and register the account's `workers.dev` subdomain in Cloudflare. R2 buckets stay private and the Worker serves public reads under `/media/<key>`. Keep object keys immutable. D1 is bound for future migrations under `apps/api/migrations/`. This setup starts with an empty database.
 
-Sign in to Wrangler and run these commands from `apps/api`. The D1 IDs pin each deployment to its existing database.
+Install dependencies with `bun install` from the repo root. Sign in to Wrangler and run these commands from `apps/api`. The D1 IDs pin each deployment to its existing database.
 
 ```sh
 npx --yes wrangler@4.171.1 deploy --env staging
