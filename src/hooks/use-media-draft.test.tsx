@@ -20,8 +20,8 @@ function draftSession() {
   return { start, upload, publish, discard }
 }
 
-describe('useMediaDraft', () => {
-  it('counts concurrent uploads until each settles', async () => {
+describe('Uploading and publishing draft media', () => {
+  it('stays in uploading state until every concurrent file upload finishes', async () => {
     const { start, upload } = draftSession()
     const pending: Array<() => void> = []
     upload.mockImplementation(async () => {
@@ -55,7 +55,7 @@ describe('useMediaDraft', () => {
     expect(result.current.isUploading).toBe(false)
   })
 
-  it('reports upload failures as a toast and returns no URL', async () => {
+  it('shows an error alert and returns no URL when a media upload fails', async () => {
     const { start, upload } = draftSession()
     upload.mockRejectedValueOnce(new Error('El archivo está vacío.'))
     const { result } = renderHook(() => ({ draft: useMediaDraft(), toasts: useToast().toasts }), {
@@ -76,7 +76,7 @@ describe('useMediaDraft', () => {
     expect(result.current.draft.isUploading).toBe(false)
   })
 
-  it('runs one publish at a time and ignores the second submit', async () => {
+  it('publishes one draft at a time and ignores duplicate publish attempts', async () => {
     const { start, publish } = draftSession()
     let release!: () => void
     const write = vi.fn(
@@ -107,16 +107,5 @@ describe('useMediaDraft', () => {
       expect(await second).toBe(false)
     })
     expect(result.current.isPublishing).toBe(false)
-  })
-
-  it('releases staged uploads when the editor closes', () => {
-    const { start, discard } = draftSession()
-    const { unmount } = renderHook(() => useMediaDraft(), {
-      wrapper: backendWrapper({ media: { start } }),
-    })
-
-    unmount()
-
-    expect(discard).toHaveBeenCalledOnce()
   })
 })

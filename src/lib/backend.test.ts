@@ -2,7 +2,7 @@ import { expect, it } from 'bun:test'
 import { createSupabaseBackend } from './backend'
 import { createMemoryTrackingSession } from './site-metrics'
 
-it('shares one tracking session between the price list and the metrics it credits', async () => {
+it('credits subsequent Site metrics to the Price-list link a client opened in the same session', async () => {
   const calls: Array<[string, unknown]> = []
   const client: any = {
     rpc: async (name: string, args: unknown) => {

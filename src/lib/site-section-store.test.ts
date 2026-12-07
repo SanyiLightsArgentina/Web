@@ -21,7 +21,7 @@ function fixture() {
   return { store: createSiteSectionStore(client), rpc }
 }
 
-it('reads back normalized Site sections, including a deliberately empty Videos list', async () => {
+it('preserves a deliberately empty Videos Site section across save and reload', async () => {
   const { store } = fixture()
   expect((await store.load()).videos).toEqual(defaultSettings.videos)
 
@@ -48,7 +48,7 @@ it('reads back normalized Site sections, including a deliberately empty Videos l
   })
 })
 
-it('rejects the home route before writing and leaves the last Hero edit readable', async () => {
+it('rejects a hero slide linking to the home page before saving and preserves the previous Hero', async () => {
   const { store, rpc } = fixture()
   const slide = { ...defaultSettings.hero[0], productRoute: '/productos' }
   await store.save({ key: 'hero', value: [slide] })

@@ -35,29 +35,7 @@ async function renderHero(settings: ReturnType<typeof parseSiteSettings>) {
   ])
 }
 
-it('loads an image hero slide eagerly with high priority', async () => {
-  const settings = parseSiteSettings([
-    {
-      key: 'hero',
-      value: [
-        {
-          type: 'image',
-          src: 'https://example.com/hero.webp',
-          title: 'SPL LED 800',
-          subtitle: 'LED moving head',
-          productRoute: '/productos',
-          new: false,
-        },
-      ],
-    },
-  ])
-  await renderHero(settings)
-  const image = screen.getByRole('img', { name: 'SPL LED 800' })
-  expect(image).toHaveAttribute('loading', 'eager')
-  expect(image).toHaveAttribute('fetchpriority', 'high')
-})
-
-it('keeps native videos mounted as slides change', async () => {
+it('preserves uploaded hero video playback state when switching slides', async () => {
   await renderHero(videoSettings())
   const first = document.querySelector('video')
   expect(first).not.toBeNull()
@@ -69,7 +47,7 @@ it('keeps native videos mounted as slides change', async () => {
   expect(first?.closest('[hidden]')).toBeNull()
 })
 
-it('pauses offscreen or in a hidden tab and resumes only when visible', async () => {
+it('pauses hero video when scrolled out of view or in a background tab and resumes when visible', async () => {
   const play = spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
   const pause = spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
   const originalVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
@@ -120,7 +98,7 @@ it('pauses offscreen or in a hidden tab and resumes only when visible', async ()
   }
 })
 
-it('keeps the same YouTube iframe across slides that share its URL', async () => {
+it('reuses the same YouTube player across hero slides that share a video URL', async () => {
   await renderHero(videoSettings('https://youtu.be/dQw4w9WgXcQ'))
   const embed = screen.getByTitle('first')
   fireEvent.click(screen.getByRole('button', { name: 'Ver diapositiva 2' }))

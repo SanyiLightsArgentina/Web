@@ -90,7 +90,7 @@ async function renderAt(
   return { track, loadByToken, queryClient }
 }
 
-it('refuses unknown or revoked links without showing prices or a retry', async () => {
+it('blocks unknown or revoked Price-list links without revealing prices or offering a retry', async () => {
   await renderAt('nope')
   expect(
     await screen.findByRole('heading', { name: 'Este enlace no está disponible' }),
@@ -99,13 +99,13 @@ it('refuses unknown or revoked links without showing prices or a retry', async (
   expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument()
 })
 
-it('counts one visit when the route loader fetched the list before the page mounted', async () => {
+it('counts only a single visit when opening a Price-list link', async () => {
   const { loadByToken } = await renderAt('ok', undefined, { prefetch: true })
   expect(await screen.findByText(/actualizado al 01\/12\/2026/)).toBeInTheDocument()
   expect(loadByToken).toHaveBeenCalledTimes(1)
 })
 
-it('walks sectors in saved order, shows prices, and records item opens against the link', async () => {
+it('displays Price list sectors in saved order, shows prices, and attributes opened items to the link', async () => {
   const user = userEvent.setup()
   const { track } = await renderAt('ok')
   expect(await screen.findByText(/actualizado al 01\/12\/2026/)).toBeInTheDocument()
@@ -133,7 +133,7 @@ it('walks sectors in saved order, shows prices, and records item opens against t
   expect(track).toHaveBeenCalledWith({ kind: 'price_item_view', itemId: 1, source: 'price_list' })
 })
 
-it('searches across sectors and shows "Consultar" for items without price', async () => {
+it('searches across all Price list sectors and displays "Consultar" for unpriced items', async () => {
   const user = userEvent.setup()
   await renderAt('ok')
   await user.type(await screen.findByRole('searchbox', { name: /Buscar equipo/ }), 'laser')

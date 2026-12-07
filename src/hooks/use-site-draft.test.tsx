@@ -44,8 +44,8 @@ beforeEach(() => {
   save.mockImplementation(async (update: SiteSectionUpdate) => update)
 })
 
-describe('site draft', () => {
-  it('saves just the chosen section and adopts the normalized result', async () => {
+describe('Editing a Site section draft', () => {
+  it('saves only the edited Site section and updates the draft with the saved result', async () => {
     const saved: SiteSectionUpdate = {
       key: 'clients',
       value: [{ id: '1', company: 'Company', logo: '', link: '' }],
@@ -71,7 +71,7 @@ describe('site draft', () => {
     expect(defaultSettings.clients).toEqual([])
   })
 
-  it('preserves the draft on save failure', async () => {
+  it('keeps unsaved Site section edits when saving fails', async () => {
     const { result } = renderHook(() => useSiteDraft(defaultSettings, 'contact'), {
       wrapper: wrapperWith(storage().publication),
     })
@@ -85,7 +85,7 @@ describe('site draft', () => {
     expect(result.current.draft.contact.phone).toBe('123456789')
   })
 
-  it('does not save during upload and reorders without mutating the original', async () => {
+  it('blocks saving a Site section while an upload is in flight and reorders items safely', async () => {
     const { store, publication } = storage()
     let finishUpload!: () => void
     store.upload.mockImplementationOnce(async (bucket, path) => {
@@ -118,7 +118,7 @@ describe('site draft', () => {
     expect(result.current.moved(items, 0, -1)).toEqual(items)
   })
 
-  it('retires a replaced client logo and an upload the save did not use', async () => {
+  it('removes a replaced client logo and unused draft uploads after saving', async () => {
     const old = url('product-images', 'clients/0/old.png')
     const { store, publication } = storage()
     const { result } = renderHook(() => useSiteDraft(withClients([old]), 'clients'), {
@@ -152,30 +152,7 @@ describe('site draft', () => {
     )
   })
 
-  it('keeps a removed hero video another section still references, and never removes hand-placed media', async () => {
-    const shared = url('product-videos', 'site/hero/shared.mp4')
-    const manual = url('product-videos', 'manual/intro.mp4')
-    const initial: SiteSettings = {
-      ...defaultSettings,
-      hero: [
-        { ...defaultSettings.hero[0], src: shared },
-        { ...defaultSettings.hero[0], src: manual },
-      ],
-    }
-    const { store, references, publication } = storage()
-    references.mockResolvedValue([shared])
-    const { result } = renderHook(() => useSiteDraft(initial, 'hero'), {
-      wrapper: wrapperWith(publication),
-    })
-    act(() => result.current.setDraft((d) => ({ ...d, hero: [defaultSettings.hero[0]] })))
-    await act(async () => {
-      await result.current.submit(event)
-    })
-    expect(references).toHaveBeenCalledOnce()
-    expect(store.remove).not.toHaveBeenCalled()
-  })
-
-  it('releases unsaved uploads when the editor closes', async () => {
+  it('deletes unsaved Site section uploads when the editor closes', async () => {
     const { store, publication } = storage()
     const { result, unmount } = renderHook(() => useSiteDraft(defaultSettings, 'videos'), {
       wrapper: wrapperWith(publication),

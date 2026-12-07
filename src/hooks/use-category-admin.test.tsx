@@ -41,7 +41,7 @@ function harness() {
   return { writes, saveSection, wrapper }
 }
 
-it('guards duplicate deletion, cancellation and competing ordering synchronously', async () => {
+it('prevents duplicate deletions, premature cancellation, and overlapping reorders while saving a Category', async () => {
   const { writes, saveSection, wrapper } = harness()
   let finish!: () => void
   writes.deleteCategory.mockImplementation(
@@ -81,7 +81,7 @@ it('guards duplicate deletion, cancellation and competing ordering synchronously
   expect(saveSection).toHaveBeenCalledWith({ key: 'category_order', value: [2, 1] })
 })
 
-it('preserves failed creation, guards duplicate submits and clears only on success', async () => {
+it('keeps a new Category draft on save failure, blocks duplicate submits, and clears only on success', async () => {
   const { writes, wrapper } = harness()
   writes.insertCategory.mockRejectedValueOnce(new Error('offline'))
   const { result } = renderHook(useCategoryAdmin, { wrapper })

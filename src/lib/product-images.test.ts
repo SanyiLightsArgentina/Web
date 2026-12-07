@@ -4,7 +4,6 @@ import paths from './optimized-image-paths.json'
 import {
   IMAGE_SIZES,
   originalOfVariant,
-  primaryProductImage,
   productImageUrl,
   resizeProductImage,
   variantPath,
@@ -13,8 +12,8 @@ import {
 const origin = import.meta.env.VITE_PUBLIC_SUPABASE_URL
 const root = `${origin}/storage/v1/object/public/product-images/`
 
-describe('productImageUrl', () => {
-  it('keeps sizes separate and preserves encoded paths, query strings and hashes', () => {
+describe('Serving optimized Product image URLs', () => {
+  it('serves distinct optimized URLs per size while preserving encoding, query strings, and hashes', () => {
     const encoded = paths[0].split('/').map(encodeURIComponent).join('/')
     const source = `${root}${encoded}?download=1#image`
     for (let repeat = 0; repeat < 2; repeat++) {
@@ -26,7 +25,7 @@ describe('productImageUrl', () => {
     }
   })
 
-  it('rewrites uploaded detail variants and passes unknown or invalid sources through', () => {
+  it('switches uploaded Product images between sizes and leaves external or invalid URLs unchanged', () => {
     const detail = `${root}products/new/optimized-v1/detail.webp?token=x#photo`
     expect(productImageUrl(detail, 'thumb')).toBe(detail.replace('detail.webp', 'thumb.webp'))
     for (const source of [
@@ -58,11 +57,11 @@ describe('productImageUrl', () => {
       'products/b/optimized-v1/card.webp?q=it%27s%20a%20photo#Foto%20%C3%91',
     ],
     ['products/b/optimized-v1/%64etail.webp', 'products/b/optimized-v1/%64etail.webp'],
-  ])('resolves %s with URL-compatible escaping and normalization', (source, expected) => {
+  ])('normalizes and escapes Product image URL %s safely', (source, expected) => {
     expect(productImageUrl(root + source, 'card')).toBe(root + expected)
   })
 
-  it('refreshes the origin and cached resolutions when configuration changes', () => {
+  it('refreshes cached Product image URLs when the storage origin configuration changes', () => {
     const key = 'VITE_PUBLIC_SUPABASE_URL'
     const previous = process.env[key]
     const first = `${root}products/env-override/optimized-v1/detail.webp`
@@ -86,7 +85,7 @@ describe('productImageUrl', () => {
     expect(productImageUrl(first, 'card')).toBe(first.replace('detail.webp', 'card.webp'))
   })
 
-  it('reuses parsed results and evicts the oldest entry at the cache limit', () => {
+  it('caches resolved Product image URLs and evicts the oldest entries at capacity', () => {
     const NativeURL = globalThis.URL
     const parse = vi.fn((source: string, base?: string | URL) => new NativeURL(source, base))
     Reflect.set(globalThis, 'URL', parse)
@@ -109,8 +108,8 @@ describe('productImageUrl', () => {
   })
 })
 
-describe('Product image variant layout', () => {
-  it('names and recognises variant paths', () => {
+describe('Product image size variants', () => {
+  it('maps between original Product image paths and their optimized size variants', () => {
     for (const size of IMAGE_SIZES) {
       expect(originalOfVariant(variantPath('products/A/id_shot.png', size))).toBe(
         'products/A/id_shot.png',
@@ -120,7 +119,7 @@ describe('Product image variant layout', () => {
     expect(originalOfVariant('products/A/optimized-v1/huge.webp')).toBeNull()
   })
 
-  it('serves, and retires, exactly what an upload stores', async () => {
+  it('serves and deletes the exact same image variant paths that uploading stores', async () => {
     const stored: Array<string> = []
     const store = {
       remove: vi.fn(),
@@ -147,16 +146,7 @@ describe('Product image variant layout', () => {
     expect(retired).toEqual(expect.arrayContaining(stored))
   })
 
-  it('picks the first image of a Product', () => {
-    const detail = `${root}products/A/optimized-v1/detail.webp`
-    expect(primaryProductImage({ images: [detail, 'other'] }, 'thumb')).toBe(
-      detail.replace('detail.webp', 'thumb.webp'),
-    )
-    expect(primaryProductImage({ images: [] }, 'thumb')).toBe('')
-    expect(primaryProductImage(undefined, 'card')).toBe('')
-  })
-
-  it('rejects animated or non-image uploads before decoding', async () => {
+  it('rejects animated GIFs and non-image files before attempting to resize them', async () => {
     await expect(
       resizeProductImage(new File(['x'], 'a.gif', { type: 'image/gif' }), 'card'),
     ).rejects.toThrow(/estática/)

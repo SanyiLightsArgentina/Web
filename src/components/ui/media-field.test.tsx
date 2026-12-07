@@ -13,8 +13,8 @@ function Editor() {
 
 afterEach(() => vi.restoreAllMocks())
 
-describe('MediaField', () => {
-  it('adds a URL and removes it through confirmation', () => {
+describe('Editing Product media entries', () => {
+  it('adds a media URL and removes it only after confirmation', () => {
     render(<Editor />)
     fireEvent.change(screen.getByRole('textbox', { name: 'Agregar URL de imagen' }), {
       target: { value: ' https://example.com/lamp.png ' },
@@ -30,7 +30,7 @@ describe('MediaField', () => {
     expect(screen.queryByAltText('Vista previa')).not.toBeInTheDocument()
   })
 
-  it('revokes a local file preview on unmount', () => {
+  it('releases local file preview memory when the media editor closes', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview')
     const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     const { unmount } = render(<Editor />)

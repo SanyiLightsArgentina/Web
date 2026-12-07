@@ -22,8 +22,8 @@ function memoryMediaStore() {
 const jpeg = () => new File([new Uint8Array([1, 2, 3])], 'beam.jpg', { type: 'image/jpeg' })
 const fakeResize = vi.fn(async () => new Blob(['webp'], { type: 'image/webp' }))
 
-describe('MediaPublication for price-list images', () => {
-  it('uploads a resized WebP and discards it when the editor is cancelled', async () => {
+describe('Publishing and cleaning up Price list photos', () => {
+  it('uploads an optimized WebP photo and deletes it if the edit is cancelled', async () => {
     const { store, uploaded, removed } = memoryMediaStore()
     const pub = createMediaPublication(store, ORIGIN, async () => [], fakeResize)
     const session = pub.start()
@@ -39,7 +39,7 @@ describe('MediaPublication for price-list images', () => {
     expect(removed).toEqual(uploaded)
   })
 
-  it('retires replaced price-list photos once nothing else references them', async () => {
+  it('removes replaced Price list photos once no item references them', async () => {
     const { store, removed } = memoryMediaStore()
     const oldUrl = `${ORIGIN}/storage/v1/object/public/product-images/price-list/old.webp`
     const pub = createMediaPublication(store, ORIGIN, async () => [], fakeResize)
@@ -51,7 +51,7 @@ describe('MediaPublication for price-list images', () => {
     expect(removed).toEqual(['product-images/price-list/old.webp'])
   })
 
-  it('keeps a replaced price-list photo when another item still references it', async () => {
+  it('keeps a replaced Price list photo while another item still uses it', async () => {
     const { store, removed } = memoryMediaStore()
     const sharedUrl = `${ORIGIN}/storage/v1/object/public/product-images/price-list/shared.webp`
     const pub = createMediaPublication(store, ORIGIN, async () => [sharedUrl], fakeResize)
@@ -63,7 +63,7 @@ describe('MediaPublication for price-list images', () => {
     expect(removed).toEqual([])
   })
 
-  it('defers discard until an in-flight publish finishes so committed photos are never deleted', async () => {
+  it('waits for an in-flight publish to finish before discarding so saved photos are never deleted', async () => {
     const { store, removed } = memoryMediaStore()
     const pub = createMediaPublication(store, ORIGIN, async () => [], fakeResize)
     const session = pub.start()
@@ -82,7 +82,7 @@ describe('MediaPublication for price-list images', () => {
     expect(removed).toEqual([])
   })
 
-  it('defers discard until an in-flight resize/upload finishes and then removes the orphan', async () => {
+  it('waits for an in-flight upload to finish on cancel before removing the orphaned file', async () => {
     const { store, uploaded, removed } = memoryMediaStore()
     let finishResize!: (blob: Blob) => void
     const slowResize = vi.fn(
@@ -105,11 +105,11 @@ describe('MediaPublication for price-list images', () => {
   })
 })
 
-describe('MediaPublication managed storage URLs', () => {
+describe('Protecting managed storage files during cleanup', () => {
   const publicObjects = `${ORIGIN}/storage/v1/object/public`
   const priceImages = `${publicObjects}/product-images/price-list`
 
-  it('decodes storage keys and ignores query strings and fragments', async () => {
+  it('identifies managed files regardless of URL encoding, query strings, or fragments', async () => {
     const { store, removed } = memoryMediaStore()
     const pub = createMediaPublication(store, ORIGIN, async () => [])
     await pub.remove(
@@ -127,7 +127,7 @@ describe('MediaPublication managed storage URLs', () => {
     ])
   })
 
-  it('normalizes unusual URLs before checking whether paths and origins are managed', async () => {
+  it('rejects path-traversal and spoofed-origin URLs during media cleanup', async () => {
     const { store, removed } = memoryMediaStore()
     const pub = createMediaPublication(store, ORIGIN, async () => [])
     await pub.remove(
@@ -152,7 +152,7 @@ describe('MediaPublication managed storage URLs', () => {
     ])
   })
 
-  it('keeps every variant of a referenced image and retires an unreferenced family in order', async () => {
+  it('keeps all size variants of a referenced image and deletes every variant of an unused image', async () => {
     const { store, removed } = memoryMediaStore()
     const shared = 'product-images/products/model/shared.jpg'
     const retired = 'product-images/products/model/retired.jpg'
@@ -176,7 +176,7 @@ describe('MediaPublication managed storage URLs', () => {
     ])
   })
 
-  it('protects a referenced upload staged while the catalog scan is in flight', async () => {
+  it('protects a newly uploaded file if it is staged while cleanup is scanning references', async () => {
     const { store, removed } = memoryMediaStore()
     const scanning = Promise.withResolvers<void>()
     const references = Promise.withResolvers<ReadonlyArray<string>>()

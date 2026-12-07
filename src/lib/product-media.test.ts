@@ -7,8 +7,8 @@ import {
 } from './product-media'
 import { createMediaPublication } from './media-publication'
 
-describe('product media', () => {
-  it('resolves mixed URLs and files in field order without changing the draft', async () => {
+describe('Resolving Product media drafts', () => {
+  it('resolves mixed media URLs and pending files in field order without mutating the draft', async () => {
     const file = new File(['image'], 'lamp.png', { type: 'image/png' })
     const draft = productMedia()
     draft.images = [
@@ -25,7 +25,7 @@ describe('product media', () => {
     expect(draft.images[1]).toEqual({ type: 'file', value: file })
   })
 
-  it('rejects a failed upload without losing files so retry is possible', async () => {
+  it('keeps pending files intact when an upload fails so the admin can retry', async () => {
     const draft = productMedia()
     const file = new File(['video'], 'lamp.mp4')
     draft.videos = [{ type: 'file', value: file }]
@@ -38,7 +38,7 @@ describe('product media', () => {
     )
   })
 
-  it('uploads a bounded number of files at once and keeps draft order', async () => {
+  it('limits concurrent file uploads while preserving the original draft order', async () => {
     const draft = productMedia()
     draft.images = [
       { type: 'url', value: 'existing' },
@@ -72,7 +72,7 @@ describe('product media', () => {
     expect(peak).toBe(2)
   })
 
-  it('stops starting uploads after a failure and reports the earliest failure in draft order', async () => {
+  it('stops queuing new uploads after an error and reports the earliest failure in draft order', async () => {
     const draft = productMedia()
     draft.images = ['a', 'b', 'c', 'd'].map((name) => ({
       type: 'file' as const,
@@ -92,7 +92,7 @@ describe('product media', () => {
     expect(settled).toEqual(['b.png', 'a.png'])
   })
 
-  it('rejects an empty published URL before uploading anything', async () => {
+  it('rejects blank media URLs before uploading any pending files', async () => {
     const draft = productMedia()
     draft.images = [
       { type: 'file', value: new File(['image'], 'lamp.png', { type: 'image/png' }) },
@@ -122,8 +122,8 @@ function publishing() {
   }
 }
 
-describe('Product media publishing', () => {
-  it('retries a partial image upload, publishes once, and retains the uploaded family', async () => {
+describe('Publishing and cleaning up Product media', () => {
+  it('resumes a partial image upload on retry, publishes once, and keeps all uploaded variants', async () => {
     const { store, media } = publishing()
     const draft = productMedia()
     draft.images = [{ type: 'file', value: new File(['image'], 'lamp.png', { type: 'image/png' }) }]
@@ -157,7 +157,7 @@ describe('Product media publishing', () => {
     expect(store.remove).not.toHaveBeenCalled()
   })
 
-  it('releases abandoned uploads after checking whether a rejected write reached the catalog', async () => {
+  it('keeps newly uploaded media on cancel if a rejected Product save actually committed', async () => {
     const { store, media, references } = publishing()
     const draft = productMedia()
     draft.contents = ['kept.pdf', 'unused.pdf'].map((name) => ({
@@ -184,7 +184,7 @@ describe('Product media publishing', () => {
     )
   })
 
-  it('releases the attempted paths after a partial upload is discarded', async () => {
+  it('removes partially uploaded files when the Product editor is cancelled', async () => {
     const { store, media, references } = publishing()
     const draft = productMedia()
     draft.contents = ['first.pdf', 'second.pdf'].map((name) => ({
@@ -207,7 +207,7 @@ describe('Product media publishing', () => {
     ])
   })
 
-  it('retains staged objects when the write outcome and published references are unavailable', async () => {
+  it('keeps staged uploads when neither the save outcome nor published references can be verified', async () => {
     const { store, media, references } = publishing()
     const draft = productMedia()
     draft.contents = [{ type: 'file', value: new File(['pdf'], 'manual.pdf') }]
@@ -223,7 +223,7 @@ describe('Product media publishing', () => {
     expect(store.remove).not.toHaveBeenCalled()
   })
 
-  it('preserves shared image variants and keeps a committed edit successful when cleanup fails', async () => {
+  it('keeps shared image variants intact and treats a committed Product edit as saved even if cleanup fails', async () => {
     const { store, media, references } = publishing()
     const original = url('product-images', 'products/Lamp/image.png')
     const previous = {
@@ -247,7 +247,7 @@ describe('Product media publishing', () => {
     expect(store.remove).toHaveBeenCalledWith('product-content', 'products/Lamp/manual.pdf')
   })
 
-  it('retires unreferenced Product media after a successful Product deletion', async () => {
+  it('deletes unreferenced Product media only after the Product is deleted', async () => {
     const { store, media } = publishing()
     const previous = {
       ...details,

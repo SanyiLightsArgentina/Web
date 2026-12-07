@@ -51,8 +51,8 @@ function renderManager(
   return { view, writes, saveSection, loadCategories, queryClient }
 }
 
-describe('Category administration', () => {
-  it('does not save on blur or cancellation, and saves a trimmed name once on click', async () => {
+describe('Managing Categories', () => {
+  it('saves a renamed Category only when confirmed, ignoring blur or cancel', async () => {
     const user = userEvent.setup()
     const { writes } = renderManager()
     await user.click(await screen.findByRole('button', { name: 'Editar Lights' }))
@@ -68,7 +68,7 @@ describe('Category administration', () => {
     expect(writes.updateCategory).toHaveBeenCalledWith(1, 'Wash')
   })
 
-  it('retains a failed rename for retry through Enter', async () => {
+  it('keeps an edited Category name open so the admin can retry with Enter after a save error', async () => {
     const { writes } = renderManager()
     writes.updateCategory.mockRejectedValueOnce(new Error('offline'))
     fireEvent.click(await screen.findByRole('button', { name: 'Editar Lights' }))
@@ -82,7 +82,7 @@ describe('Category administration', () => {
     expect(writes.updateCategory).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps pending and failed deletion open, then closes only on success', async () => {
+  it('keeps the Category deletion dialog open while saving or after an error, closing only on success', async () => {
     let reject!: (error: Error) => void
     const { writes } = renderManager()
     writes.deleteCategory.mockImplementationOnce(
@@ -112,7 +112,7 @@ describe('Category administration', () => {
     expect(writes.deleteCategory).toHaveBeenCalledTimes(2)
   })
 
-  it('distinguishes loading and read failure from an empty Category list', async () => {
+  it('avoids showing the empty Category state while loading or after a load error', async () => {
     let rejectFirst!: (error: Error) => void
     const loadCategories = vi
       .fn<() => Promise<Array<Category>>>()
@@ -137,7 +137,7 @@ describe('Category administration', () => {
   })
 })
 
-it('moves a Category only after the saved order is ready', async () => {
+it('blocks reordering Categories until the saved order has loaded', async () => {
   const user = userEvent.setup()
   const [lights, effects] = initialCategories
   const spots = { id: 3, name: 'Spots' }

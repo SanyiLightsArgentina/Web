@@ -12,8 +12,8 @@ function makeWrapper(client: QueryClient) {
   )
 }
 
-describe('useAdminWrite', () => {
-  it('tryRun returns { ok: true, value }, invalidates dependent queries, and records lastSaved', async () => {
+describe('Coordinating admin saves', () => {
+  it('refreshes affected data and records the save timestamp when an admin write succeeds', async () => {
     const client = new QueryClient()
     const invalidate = vi.spyOn(client, 'invalidateQueries').mockResolvedValue()
     const { result } = renderHook(() => useAdminWrite(), { wrapper: makeWrapper(client) })
@@ -29,7 +29,7 @@ describe('useAdminWrite', () => {
     expect(result.current.isSaving).toBe(false)
   })
 
-  it('tryRun catches failures without throwing and ignores concurrent double-submits', async () => {
+  it('handles failed saves gracefully and ignores duplicate submissions while saving', async () => {
     const client = new QueryClient()
     const { result } = renderHook(() => useAdminWrite(), { wrapper: makeWrapper(client) })
 
@@ -63,7 +63,7 @@ describe('useAdminWrite', () => {
     })
   })
 
-  it('serialize covers the whole action and keeps its failure for the caller', async () => {
+  it('marks the panel as saving during an exclusive action and forwards its error to the caller', async () => {
     const client = new QueryClient()
     const { result } = renderHook(() => useAdminWrite(), { wrapper: makeWrapper(client) })
     const failure = new Error('falló')

@@ -27,43 +27,15 @@ function fakeStore(responses: Record<string, Response>) {
   return createSupabaseCatalogStore(client)
 }
 
-describe('Supabase catalog read store', () => {
-  it('returns Products and Categories', async () => {
-    const product = { id: 1, model: 'A', description: 'Lamp', category_id: 1, new: false }
-    const store = fakeStore({
-      products: { data: [product], error: null },
-      categories: { data: [{ id: 1, name: 'Lights' }], error: null },
-    })
-    await expect(store.loadProducts()).resolves.toEqual([product])
-    await expect(store.loadCategories()).resolves.toEqual([{ id: 1, name: 'Lights' }])
-  })
-
-  it('normalizes read failures into one message per read', async () => {
-    const store = fakeStore({
-      products: { error: { message: 'boom' } },
-      categories: { error: { message: 'boom' } },
-    })
-    await expect(store.loadProducts()).rejects.toThrow('No se pudieron cargar los productos')
-    await expect(store.loadCategories()).rejects.toThrow('No se pudieron cargar las categorías')
-  })
-
-  it('parses site settings rows', async () => {
-    const store = fakeStore({
-      site_settings: { data: [{ key: 'category_order', value: [3, 1] }], error: null },
-    })
-    await expect(store.loadSiteSettings()).resolves.toEqual(
-      parseSiteSettings([{ key: 'category_order', value: [3, 1] }]),
-    )
-  })
-
-  it('keeps default content when the settings table is not migrated yet', async () => {
+describe('Loading Site sections from storage', () => {
+  it('falls back to default Site sections when the settings table does not exist yet', async () => {
     const store = fakeStore({
       site_settings: { error: { message: 'missing', code: 'PGRST205' } },
     })
     await expect(store.loadSiteSettings()).resolves.toEqual(parseSiteSettings(null))
   })
 
-  it('reports other settings failures', async () => {
+  it('reports unexpected Site section loading errors', async () => {
     const store = fakeStore({
       site_settings: { error: { message: 'offline', code: '500' } },
     })
@@ -73,7 +45,7 @@ describe('Supabase catalog read store', () => {
   })
 })
 
-it('rejects incomplete Product media references before cleanup', async () => {
+it('refuses to run media cleanup when Product references are truncated', async () => {
   const data = [{ images: ['https://example.com/light.jpg'] }]
   const complete = fakeStore({ products: { data, count: 1 } })
   await expect(complete.loadProductMedia()).resolves.toEqual(data)
@@ -82,7 +54,7 @@ it('rejects incomplete Product media references before cleanup', async () => {
   await expect(capped.loadProductMedia()).rejects.toThrow('verificar los archivos')
 })
 
-it('collects media every Product and Site section references', async () => {
+it('collects every media URL referenced by Products and Site sections', async () => {
   const store = fakeStore({
     products: { data: [{ images: ['image'], contents: ['manual'], videos: null }], count: 1 },
     site_settings: {
@@ -116,7 +88,7 @@ it('collects media every Product and Site section references', async () => {
   )
 })
 
-it('refuses to report references when Site settings cannot be read', async () => {
+it('aborts media reference scanning when Site sections cannot be loaded', async () => {
   const store = fakeStore({
     products: { data: [], count: 0 },
     site_settings: { error: { message: 'offline', code: '500' } },

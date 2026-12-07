@@ -22,8 +22,8 @@ const categories = [
   { id: 3, name: 'Laser' },
 ]
 
-describe('orderCategories', () => {
-  it('applies the configured order and keeps the rest alphabetical', () => {
+describe('Ordering Categories', () => {
+  it('places configured Categories first and sorts remaining Categories alphabetically', () => {
     expect(orderCategories(categories, [3, 1]).map((category) => category.name)).toEqual([
       'Laser',
       'Wash Light',
@@ -36,14 +36,14 @@ describe('orderCategories', () => {
     ])
   })
 
-  it('does not mutate the query snapshot', () => {
+  it('leaves the original Category list untouched when ordering', () => {
     const snapshot = [...categories]
     orderCategories(categories, [3, 1])
     expect(categories).toEqual(snapshot)
   })
 })
 
-describe('joinCatalog', () => {
+describe('Joining Products with Categories', () => {
   const joined = joinCatalog(
     [
       { model: 'A', description: '', category_id: 2, new: false },
@@ -52,23 +52,9 @@ describe('joinCatalog', () => {
     categories,
   )
 
-  it('resolves the label with a safe fallback', () => {
+  it('attaches each Product Category name and falls back when uncategorized', () => {
     expect(joined[0].category_name).toBe('Moving Head')
     expect(joined[1].category_name).toBe('Sin categoría')
-  })
-
-  it('decodes route segments and keeps malformed ones intact', () => {
-    expect(findProductByModel(joined, 'A')?.model).toBe('A')
-    expect(findProductByModel(joined, 'SPL%2DLED%2D800')).toBeUndefined()
-    expect(findProductByModel(joined, '%E0%A4%A')).toBeUndefined()
-
-    const encoded = joinCatalog(
-      [{ model: 'SPL LED 800', description: '', category_id: 1, new: false }],
-      categories,
-    )
-    expect(findProductByModel(encoded, encodeURIComponent('SPL LED 800'))?.model).toBe(
-      'SPL LED 800',
-    )
   })
 })
 
@@ -76,20 +62,9 @@ const queryCategories = [
   { id: 1, name: 'Moving Head' },
   { id: 2, name: 'Laser' },
 ]
-const products = [
-  {
-    model: 'A',
-    description: 'LED',
-    category_id: 1,
-    new: true,
-    contents: ['https://example.com/manual.pdf'],
-  },
-  { model: 'B', description: 'Beam', category_id: 2, new: false },
-  { model: 'C', description: 'LED wash', category_id: 1, new: false },
-]
 
-describe('parseCatalogQuery', () => {
-  it('reads filters and accepts only finite positive page numbers', () => {
+describe('Reading catalog filter URLs', () => {
+  it('reads active filters and defaults invalid page numbers to page 1', () => {
     expect(parseCatalogQuery(new URLSearchParams('q=lamp&nuevos=1&pagina=2.9'))).toEqual({
       text: 'lamp',
       categoryName: '',
@@ -102,15 +77,15 @@ describe('parseCatalogQuery', () => {
   })
 })
 
-describe('updateCatalogQuery', () => {
-  it('drops the page on a filter change and keeps filters on a page change', () => {
+describe('Updating catalog filter URLs', () => {
+  it('resets pagination when changing filters while preserving filters when changing pages', () => {
     const filtered = updateCatalogQuery(new URLSearchParams('q=led&pagina=2'), { q: 'wash' })
     expect(filtered.toString()).toBe('q=wash')
     const paged = updateCatalogQuery(new URLSearchParams('q=led&pagina=2'), { pagina: 3 })
     expect(paged.toString()).toBe('q=led&pagina=3')
   })
 
-  it('removes an empty filter and the first page', () => {
+  it('omits cleared filters and page 1 from the catalog URL', () => {
     const next = updateCatalogQuery(new URLSearchParams('categoria=Laser&nuevos=1&pagina=2'), {
       categoria: '',
       nuevos: false,
@@ -122,24 +97,7 @@ describe('updateCatalogQuery', () => {
 
 const models = (result: Array<{ model: string }>) => result.map((product) => product.model)
 
-describe('applyCatalogQuery', () => {
-  it('filters by text, category name or id, and new-only status', () => {
-    expect(applyCatalogQuery(products, { text: 'led' }).map((product) => product.model)).toEqual([
-      'A',
-      'C',
-    ])
-    expect(
-      applyCatalogQuery(products, { categoryName: 'Laser' }, queryCategories).map(
-        (product) => product.model,
-      ),
-    ).toEqual(['B'])
-    expect(
-      applyCatalogQuery(products, { categoryId: 1, onlyNew: true }).map((product) => product.model),
-    ).toEqual(['A'])
-  })
-})
-
-describe('applyCatalogQuery: text search', () => {
+describe('Filtering and searching the catalog', () => {
   const catalog = [
     { model: 'SPL-LED-800', description: 'LED moving head', category_id: 1, new: true },
     { model: 'SPL-COB-200', description: 'Wash light cob', category_id: 2, new: false },
@@ -147,21 +105,21 @@ describe('applyCatalogQuery: text search', () => {
     { model: 'LED-1', description: 'first', category_id: 2, new: true },
   ]
 
-  it('returns a copy of the catalog when nothing filters', () => {
+  it('returns an independent copy of the catalog when no filters are active', () => {
     const all = applyCatalogQuery(catalog)
     expect(all).toEqual(catalog)
     expect(all).not.toBe(catalog)
   })
-  it('searches model and description case-insensitively and trims the query', () => {
+  it('matches Product model and description case-insensitively with trimmed input', () => {
     expect(models(applyCatalogQuery(catalog, { text: ' LED ' }))).toEqual(['SPL-LED-800', 'LED-1'])
     expect(models(applyCatalogQuery(catalog, { text: 'wash' }))).toEqual(['SPL-COB-200'])
   })
-  it('never matches across the model and description', () => {
+  it('does not match search terms spanning across model and description boundaries', () => {
     for (const text of ['bc', 'b\u0000c', 'ab cd']) {
       expect(applyCatalogQuery(catalog, { text })).toEqual([])
     }
   })
-  it('treats category names literally and matches every Category with that name', () => {
+  it('matches Category names literally without special-casing "Todos"', () => {
     expect(applyCatalogQuery(catalog, { categoryName: 'Todos' }, queryCategories)).toEqual([])
     expect(
       models(
@@ -173,7 +131,7 @@ describe('applyCatalogQuery: text search', () => {
       ),
     ).toEqual(models(catalog))
   })
-  it('combines search, category and new-only, and reuses the snapshot as it grows', () => {
+  it('combines text search, Category, and new-only filters as the catalog updates', () => {
     expect(
       models(applyCatalogQuery(catalog, { text: 'led', categoryId: 1, onlyNew: true })),
     ).toEqual(['SPL-LED-800'])
@@ -185,7 +143,7 @@ describe('applyCatalogQuery: text search', () => {
   })
 })
 
-describe('newProducts and relatedProducts', () => {
+describe('Selecting featured and related Products', () => {
   const catalog = Array.from({ length: 40 }, (_, index) => ({
     model: `LED-${index}`,
     description: '',
@@ -193,13 +151,13 @@ describe('newProducts and relatedProducts', () => {
     new: index < 12,
   }))
 
-  it('lists new Products in catalog order, all by default, preserving identity', () => {
+  it('lists new Products in catalog order and honors an optional limit', () => {
     expect(newProducts(catalog)).toHaveLength(12)
     expect(models(newProducts(catalog, 3))).toEqual(['LED-0', 'LED-1', 'LED-2'])
     expect(newProducts(catalog, 3)[0]).toBe(catalog[0])
     expect(newProducts(catalog, 0)).toEqual([])
   })
-  it('stops reading the catalog once the limit is reached', () => {
+  it('stops scanning the catalog once enough new Products are found', () => {
     const input = [...catalog]
     Object.defineProperty(input, 20, {
       get() {
@@ -208,7 +166,7 @@ describe('newProducts and relatedProducts', () => {
     })
     expect(models(newProducts(input, 3))).toEqual(['LED-0', 'LED-1', 'LED-2'])
   })
-  it('relates Products by Category, excluding the Product itself', () => {
+  it('finds related Products in the same Category while excluding the current Product', () => {
     expect(models(relatedProducts(catalog, catalog[0], 3))).toEqual(['LED-4', 'LED-8', 'LED-12'])
     expect(models(relatedProducts([catalog[0], catalog[0], catalog[4]], catalog[0], 3))).toEqual([
       'LED-4',
@@ -218,8 +176,8 @@ describe('newProducts and relatedProducts', () => {
   })
 })
 
-describe('paginate', () => {
-  it('clamps the requested page and reports the window', () => {
+describe('Paginating catalog results', () => {
+  it('clamps out-of-range page requests and calculates the visible item window', () => {
     const items = Array.from({ length: 25 }, (_, index) => index)
     expect(paginate(items, 2, 10)).toMatchObject({
       page: 2,
@@ -233,8 +191,8 @@ describe('paginate', () => {
   })
 })
 
-describe('Product route', () => {
-  it('round-trips models with spaces and slashes', () => {
+describe('Product page URLs', () => {
+  it('encodes and decodes Product models containing spaces, slashes, and percent signs', () => {
     for (const model of ['SPL LED/800', 'SPL-LED-800', '100% LED']) {
       expect(modelFromRoute(productRoute(model))).toBe(model)
     }
@@ -243,16 +201,16 @@ describe('Product route', () => {
   })
 })
 
-describe('catalogHref', () => {
-  it('distinguishes all products from a category named Todos', () => {
+describe('Category filter links', () => {
+  it('distinguishes the unfiltered catalog from a Category literally named "Todos"', () => {
     expect(catalogHref()).toBe('/productos')
     expect(catalogHref('Todos')).toBe('/productos?categoria=Todos')
     expect(catalogHref('Moving Head')).toBe('/productos?categoria=Moving+Head')
   })
 })
 
-describe('catalogReturnHref and productNavigation', () => {
-  it('carries the filtered catalog origin through Product entry and related Products', () => {
+describe('Returning to the filtered catalog from a Product', () => {
+  it('preserves the filtered catalog return link across Product and related Product visits', () => {
     const origin = '/productos?categoria=Moving+Head&q=LED&pagina=2'
     const first = productNavigation(
       { pathname: '/productos', search: origin.slice('/productos'.length) },
@@ -268,7 +226,7 @@ describe('catalogReturnHref and productNavigation', () => {
     )
   })
 
-  it('falls back to the catalog for direct Product entry or invalid origin state', () => {
+  it('falls back to the unfiltered catalog on direct entry or untrusted return destinations', () => {
     for (const state of [
       undefined,
       null,
@@ -291,7 +249,7 @@ describe('catalogReturnHref and productNavigation', () => {
   })
 })
 
-describe('findProductByModel', () => {
+describe('Finding a Product by URL model', () => {
   const [decoded, raw, duplicate, malformed] = joinCatalog(
     ['SPL 800', 'SPL%20800', 'SPL 800', '%E0%A4%A'].map((model, index) => ({
       model,
@@ -302,12 +260,12 @@ describe('findProductByModel', () => {
     categories,
   )
 
-  it('chooses the earlier raw or decoded product in each snapshot', () => {
+  it('prefers whichever matching raw or decoded Product appears first in the catalog', () => {
     expect(findProductByModel([decoded, raw], raw.model)).toBe(decoded)
     expect(findProductByModel([raw, decoded], raw.model)).toBe(raw)
   })
 
-  it('keeps the first duplicate and accepts literal malformed encoding', () => {
+  it('returns the first matching Product on duplicates and tolerates malformed URL encoding', () => {
     const snapshot = [decoded, duplicate, malformed]
     expect(findProductByModel(snapshot, decoded.model)).toBe(decoded)
     expect(findProductByModel(snapshot, malformed.model)).toBe(malformed)

@@ -52,8 +52,8 @@ function wrapper(read: CatalogReadStore) {
   ))
 }
 
-describe('useCatalog', () => {
-  it('joins Products and applies the Category order through the injected store', async () => {
+describe('Loading the public catalog', () => {
+  it('pairs Products with their Category names and applies the saved Category order', async () => {
     const read = store()
     const { result } = renderHook(() => useCatalog(), { wrapper: wrapper(read) })
 
@@ -66,7 +66,7 @@ describe('useCatalog', () => {
     expect(read.loadProducts).toHaveBeenCalledOnce()
   })
 
-  it('surfaces a site settings failure instead of hiding it behind defaults', async () => {
+  it('surfaces a Site section load error instead of hiding it behind defaults', async () => {
     const read = store({
       loadSiteSettings: vi.fn(async () => {
         throw new Error('settings offline')
@@ -78,7 +78,7 @@ describe('useCatalog', () => {
   })
 })
 
-it('exposes the catalog before the saved Category order is ready', async () => {
+it('displays Products before the saved Category order finishes loading', async () => {
   let resolveOrder!: (settings: SiteSettings) => void
   const read = store({
     loadSiteSettings: () =>

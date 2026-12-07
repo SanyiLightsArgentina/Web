@@ -11,7 +11,7 @@ import { testBackend } from '@/test/backend'
 import { createTestRouter } from '@/test/router'
 import Support from './Support'
 
-it('refreshes searchable downloads and category buttons when the catalog changes', async () => {
+it('updates searchable downloads and Category filters when the catalog changes', async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   const manual = 'https://example.com/manual.pdf'
   const product: CatalogProduct = {
@@ -101,7 +101,7 @@ it('refreshes searchable downloads and category buttons when the catalog changes
   ).toHaveAttribute('href', spec)
 })
 
-it('shows the same published files and formats in support and Product specifications', async () => {
+it('shows the same safe downloadable files and formats on Support and Product pages', async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   const pdf = 'https://example.com/files/manual%2EPDF?token=abc#page=2'
   const image = 'https://example.com/spec.webp#full'

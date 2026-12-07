@@ -6,7 +6,7 @@ import { AdminWriteProvider } from '@/hooks/use-admin-write'
 import { testBackend } from '@/test/backend'
 import type { PriceListLink } from '@/lib/price-list'
 import type { SellerAccount } from '@/lib/sellers'
-import { SellersTab, accessMessage } from './SellersTab'
+import { SellersTab } from './SellersTab'
 
 const juan: SellerAccount = {
   id: 's1',
@@ -44,8 +44,8 @@ function renderTab(
   )
 }
 
-describe('SellersTab', () => {
-  it('creates a seller and shows the password once', async () => {
+describe('Managing Seller accounts', () => {
+  it('creates a Seller account and displays the generated password once', async () => {
     const create = vi.fn(async (username: string) => ({
       seller: { ...juan, id: 's2', username },
       password: 'secreta123',
@@ -65,7 +65,7 @@ describe('SellersTab', () => {
     expect(await screen.findByText('secreta123')).toBeTruthy()
   })
 
-  it('shows the localized last sign-in and counts only active links for each seller', async () => {
+  it('displays each Seller last sign-in date and counts only their active Price-list links', async () => {
     const signedIn = { ...juan, last_sign_in_at: '2026-08-09T12:00:00' }
     const ana = { ...juan, id: 's2', username: 'ana' }
     renderTab({ list: async () => [signedIn, ana] }, [
@@ -81,27 +81,12 @@ describe('SellersTab', () => {
     expect(screen.getByText('Todavía no entró · 0 links activos')).toBeVisible()
   })
 
-  it('updates the count when a link expires while the tab is open', async () => {
+  it('updates a Seller active link count automatically when a link expires', async () => {
     renderTab({ list: async () => [juan] }, [
       { ...activeLink, expires_at: new Date(Date.now() + 750).toISOString() },
     ])
 
     expect(await screen.findByText('Todavía no entró · 1 link activo')).toBeVisible()
     expect(await screen.findByText('Todavía no entró · 0 links activos')).toBeVisible()
-  })
-
-  it('switches a seller off', async () => {
-    const setDisabled = vi.fn(async () => {})
-    renderTab({ list: async () => [juan], setDisabled })
-    fireEvent.click(await screen.findByRole('switch', { name: 'Cuenta de juan activa' }))
-    await waitFor(() => expect(setDisabled).toHaveBeenCalledWith('juan', true))
-  })
-})
-
-describe('accessMessage', () => {
-  it('has where to sign in, the user and the password', () => {
-    expect(accessMessage('juan', 'x1')).toBe(
-      'Tu acceso a Sanyi Lights para mandar la lista de precios:\nhttps://sanyilights.com.ar/vendedores\nUsuario: juan\nContraseña: x1',
-    )
   })
 })

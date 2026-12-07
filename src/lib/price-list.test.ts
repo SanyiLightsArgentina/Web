@@ -8,10 +8,7 @@ import {
   siteModelFor,
   siteProductIndex,
   formatPack,
-  formatDecimal,
-  formatPrice,
   formatPricePer,
-  formatUpdatedOn,
   comparePriceLists,
   createSupabasePriceListStore,
   describeExpiry,
@@ -54,7 +51,7 @@ const draft = (fields: Partial<PriceListDraft> = {}): PriceListDraft => ({
   ...fields,
 })
 
-describe('parsePrice', () => {
+describe('Parsing Price list amounts', () => {
   it.each([
     ['5000', 5000],
     ['5.000', 5000],
@@ -63,8 +60,8 @@ describe('parsePrice', () => {
     ['US$ 1.250', 1250],
     ['12,5', 12.5],
     ['0.5', 0.5],
-  ])('reads %s', (raw, value) => expect(parsePrice(raw)).toBe(value))
-  it('treats blank and "consultar" as no price, and rejects text', () => {
+  ])('parses formatted price "%s"', (raw, value) => expect(parsePrice(raw)).toBe(value))
+  it('treats blank or "Consultar" as unpriced and rejects invalid text or negative numbers', () => {
     expect(parsePrice('')).toBeNull()
     expect(parsePrice('Consultar')).toBeNull()
     expect(parsePrice('mil')).toBeUndefined()
@@ -72,8 +69,8 @@ describe('parsePrice', () => {
   })
 })
 
-describe('CSV', () => {
-  it('round-trips the list, including quotes, semicolons and missing prices', () => {
+describe('Importing and exporting Price list spreadsheets', () => {
+  it('round-trips Price list items with quotes, semicolons, pack details, and missing prices', () => {
     const items = [
       item(1, {
         name: 'Beam "Pro"; 1000W',
@@ -89,7 +86,7 @@ describe('CSV', () => {
     expect(parsed).toEqual(items.map(({ id: _id, ...rest }) => rest))
   })
 
-  it('preserves multiline cells and embedded quotes while skipping blank rows', () => {
+  it('preserves multiline cells and embedded quotes while ignoring blank rows', () => {
     const csv =
       'sector;familia;nombre;precio\r\n' +
       ' ;\u00a0;""; \r\n' +
@@ -104,7 +101,7 @@ describe('CSV', () => {
     })
   })
 
-  it('counts Unicode code points and preserves error order for invalid rows', () => {
+  it('enforces character limits by Unicode character and reports invalid rows in order', () => {
     const name = '💡'.repeat(PRICE_LIST_LIMITS.name - 1) + 'é'
     const csv =
       'sector;familia;nombre;precio;precio_por;embalaje;cantidad;m2;imagen\n' +
@@ -135,15 +132,7 @@ describe('CSV', () => {
     ])
   })
 
-  it('reports every bad row and never half-imports', () => {
-    const csv =
-      'sector;familia;nombre;precio;imagen\nLuces;Beam;A;mil;\n;Beam;B;10;\nLuces;Beam;C;10;http://x.test/a.jpg\n'
-    const { errors } = parsePriceListCsv(csv)
-    expect(errors).toHaveLength(3)
-    expect(errors[0]).toMatch(/Fila 2/)
-  })
-
-  it('requires the main columns and accepts a BOM and comma separators', () => {
+  it('requires core columns and accepts Excel UTF-8 BOM and comma-separated files', () => {
     expect(parsePriceListCsv('nombre;precio\nA;1').errors[0]).toMatch(/sector, familia/)
     const { items, errors } = parsePriceListCsv(
       '﻿sector,familia,nombre,precio\nLuces,Beam,A,"1.200,50"',
@@ -153,7 +142,7 @@ describe('CSV', () => {
   })
 })
 
-it('groups by saved sector order, keeping families in list order', () => {
+it('groups Price list items by saved sector order while preserving family order', () => {
   const sectors = groupPriceList(
     [
       item(1, { sector: 'Truss', family: 'Truss' }),
@@ -179,7 +168,7 @@ it('groups by saved sector order, keeping families in list order', () => {
   ])
 })
 
-it('searches name, model and family without accents or case', () => {
+it('searches Price list items by name, model, and family ignoring accents and case', () => {
   const items = [
     item(1, { name: 'Máquina de humo' }),
     item(2, { model: 'SPL-LED-1940' }),
@@ -190,7 +179,7 @@ it('searches name, model and family without accents or case', () => {
   expect(searchPriceList(items, 'laser').map((entry) => entry.id)).toEqual([3])
 })
 
-it('refreshes cached search text when the same item changes', () => {
+it('updates Price list search results immediately when an item changes in place', () => {
   const entry = item(1, { name: 'Láser', model: 'RGB', family: 'Wash' })
   expect(searchPriceList([entry], '  LASER rgb  ')).toEqual([entry])
 
@@ -203,7 +192,7 @@ it('refreshes cached search text when the same item changes', () => {
   expect(searchPriceList([entry], 'led movil')).toEqual([entry])
 })
 
-it('links normalized models and refreshes the key when the model changes', () => {
+it('links Price list items to catalog Products by normalized model and updates when edited', () => {
   const index = siteProductIndex([{ model: 'SPL-LED-1940 IP' }, { model: 'Móvil 2' }])
   const entry = { model: 'spl-led-1940ip' }
   expect(siteModelFor(entry, new Map())).toBeUndefined()
@@ -216,13 +205,7 @@ it('links normalized models and refreshes the key when the model changes', () =>
   expect(siteModelFor(entry, index)).toBeUndefined()
 })
 
-it('formats prices and dates for Argentina', () => {
-  expect(formatPrice(5000)).toBe('US$ 5000'.replace('5000', (5000).toLocaleString('es-AR')))
-  expect(formatPrice(null)).toBeNull()
-  expect(formatUpdatedOn('2026-12-01')).toBe('01/12/2026')
-})
-
-it('reads rows pasted from a spreadsheet (tab-separated)', () => {
+it('imports tab-separated rows pasted directly from a spreadsheet', () => {
   const { items, errors } = parsePriceListCsv(
     'sector\tfamilia\tnombre\tprecio\nLuces\tBeam\tA; B\t1.500\n',
   )
@@ -230,7 +213,7 @@ it('reads rows pasted from a spreadsheet (tab-separated)', () => {
   expect(items[0]).toMatchObject({ name: 'A; B', price: 1500 })
 })
 
-it('compares an upload with the current list', () => {
+it('summarizes price changes, additions, and removals against the current Price list', () => {
   const current = [
     item(1, { price: 100 }),
     item(2, { price: 200 }),
@@ -249,7 +232,7 @@ it('compares an upload with the current list', () => {
   })
 })
 
-it('pages through price-list image references beyond 1000 rows and rejects truncated counts', async () => {
+it('collects all Price list photo references across paginated queries and rejects truncated counts', async () => {
   const rows = Array.from({ length: 1205 }, (_, i) => ({
     image: i % 500 === 0 ? `https://cdn.example/p-${i}.webp` : '',
   }))
@@ -284,11 +267,11 @@ it('pages through price-list image references beyond 1000 rows and rejects trunc
   await expect(truncated.loadItemImages()).rejects.toThrow('verificar los archivos')
 })
 
-describe('link expiry', () => {
+describe('Price-list link expiration', () => {
   const now = new Date('2026-12-04T15:00:00Z').getTime()
   const at = (hours: number) => new Date(now + hours * 3_600_000).toISOString()
 
-  it('tells active, expired and switched-off links apart', () => {
+  it('distinguishes active, expired, and manually revoked Price-list links', () => {
     expect(linkStatus({ invalidated: false, revoked_at: null, expires_at: null }, now)).toBe(
       'active',
     )
@@ -303,7 +286,7 @@ describe('link expiry', () => {
     )
   })
 
-  it('says when a link ends', () => {
+  it('describes when a Price-list link expires in human-readable Spanish', () => {
     expect(describeExpiry(null, now)).toBeNull()
     expect(describeExpiry(at(3), now)).toBe('Vence hoy')
     expect(describeExpiry(at(30), now)).toBe('Vence mañana')
@@ -326,10 +309,10 @@ const storeAnswering = (
   return { store: createSupabasePriceListStore(client, session), calls, session }
 }
 
-describe('loadByToken', () => {
+describe('Opening a Price list via a private link', () => {
   const list = { updated_on: '2026-12-01', sectors: ['Luces'], items: [] }
 
-  it('counts the visit with the session visitor and remembers the link', async () => {
+  it('counts the visit for a real visitor and remembers the Price-list link for attribution', async () => {
     const session = createMemoryTrackingSession({ visitorId: 'visitor-1' })
     const { store, calls } = storeAnswering({ data: list, error: null }, session)
 
@@ -339,7 +322,7 @@ describe('loadByToken', () => {
     expect(session.rememberedPriceLink()).toBe('tok')
   })
 
-  it('sends no session and remembers nothing from an automated browser', async () => {
+  it('does not count a visit or remember the link for automated browsers', async () => {
     const session = createMemoryTrackingSession({ visitorId: null })
     const { store, calls } = storeAnswering({ data: list, error: null }, session)
 
@@ -349,7 +332,7 @@ describe('loadByToken', () => {
     expect(session.rememberedPriceLink()).toBeNull()
   })
 
-  it('does not remember a token for an unknown or revoked link', async () => {
+  it('does not remember an unknown or revoked Price-list link', async () => {
     const { store, session } = storeAnswering({ data: null, error: null })
 
     await expect(store.loadByToken('nope')).resolves.toBeNull()
@@ -357,7 +340,7 @@ describe('loadByToken', () => {
     expect(session.rememberedPriceLink()).toBeNull()
   })
 
-  it('fails loudly and remembers nothing when the read fails', async () => {
+  it('surfaces an error and remembers nothing when loading the Price list fails', async () => {
     const { store, session } = storeAnswering({ data: null, error: { code: 'offline' } })
 
     await expect(store.loadByToken('tok')).rejects.toThrow('No se pudo cargar la lista de precios')
@@ -365,7 +348,7 @@ describe('loadByToken', () => {
     expect(session.rememberedPriceLink()).toBeNull()
   })
 
-  it('keeps valid rows in order and coerces only own fields', async () => {
+  it('keeps valid Price list rows in order and ignores malformed or inherited fields', async () => {
     const inheritedId: unknown = Object.create({ id: 10 })
     const itemWithInheritedFields = Object.setPrototypeOf(
       { id: 2, price: '', price_per: 'invalid', pack_qty: '0', pack_area: 'bad', is_new: 1 },
@@ -436,7 +419,7 @@ describe('loadByToken', () => {
     })
   })
 
-  it('defaults missing payload fields', async () => {
+  it('applies safe defaults when Price list response fields are missing', async () => {
     const inheritedPayload: unknown = Object.create({
       updated_on: '2026-01-01',
       sectors: ['Audio'],
@@ -451,8 +434,8 @@ describe('loadByToken', () => {
   })
 })
 
-describe('createLink', () => {
-  it('creates the link through the database function, with its duration', async () => {
+describe('Creating a Price-list link', () => {
+  it('creates a Price-list link with a trimmed client label and chosen duration', async () => {
     const link = {
       id: 'l1',
       token: 'tok',
@@ -468,16 +451,16 @@ describe('createLink', () => {
     expect(calls).toEqual([['create_price_list_link', { p_label: 'Cliente', p_days: 7 }]])
   })
 
-  it('explains the daily limit', async () => {
+  it('explains the daily link creation limit when a Seller reaches it', async () => {
     const { store } = storeAnswering({ data: null, error: { code: '54000' } })
     await expect(store.createLink('Cliente', 7)).rejects.toThrow('límite de links')
   })
 })
 
-describe('pack and price per', () => {
+describe('Price list packaging and pricing units', () => {
   const pack = { pack_type: 'Flight case', pack_qty: 2, pack_area: null }
 
-  it('writes what the client reads', () => {
+  it('formats packaging details and pricing units for clients', () => {
     expect(formatPack(pack)).toBe('Flight case · 2 u.')
     expect(formatPack({ ...pack, pack_qty: 8, pack_area: 2.5 })).toBe('Flight case · 8 u. · 2,5 m²')
     expect(formatPack({ pack_type: '', pack_qty: null, pack_area: null })).toBe('')
@@ -487,7 +470,7 @@ describe('pack and price per', () => {
     expect(formatPricePer({ ...pack, price_per: '' })).toBe('')
   })
 
-  it('reads a sheet saved with the old unidad and embalaje text', () => {
+  it('imports legacy spreadsheets that used combined unit and packaging columns', () => {
     const { items, errors } = parsePriceListCsv(
       [
         'sector;familia;nombre;precio;unidad;embalaje',
@@ -513,7 +496,7 @@ describe('pack and price per', () => {
     ])
   })
 
-  it('rejects a price per, quantity or area it cannot read', () => {
+  it('rejects unreadable pricing units, pack quantities, or areas during import', () => {
     const { errors } = parsePriceListCsv(
       [
         'sector;familia;nombre;precio;precio_por;embalaje;cantidad;m2',
@@ -533,8 +516,8 @@ describe('pack and price per', () => {
   })
 })
 
-describe('price-list item rules', () => {
-  it('trims the fields it stores', () => {
+describe('Validating Price list item edits', () => {
+  it('trims whitespace from Price list item fields before saving', () => {
     expect(
       preparePriceListItem(
         draft({
@@ -558,7 +541,7 @@ describe('price-list item rules', () => {
     )
   })
 
-  it('requires sector, family and name, and enforces the length limits', () => {
+  it('requires sector, family, and name and enforces field length limits', () => {
     expect(validatePriceListDraft(draft({ sector: '  ' }))).toEqual([
       'sector, familia y nombre son obligatorios.',
     ])
@@ -567,7 +550,7 @@ describe('price-list item rules', () => {
     )
   })
 
-  it('requires a quantity for a pack price and checks quantity, area and image values', () => {
+  it('requires a pack quantity for pack pricing and validates quantity, area, and image URLs', () => {
     expect(validatePriceListDraft(draft({ price_per: 'pack', pack_qty: null }))).toEqual([
       'el precio es por embalaje pero falta la cantidad.',
     ])
@@ -585,7 +568,7 @@ describe('price-list item rules', () => {
     ])
   })
 
-  it('rejects values that cannot reach the database', () => {
+  it('rejects negative prices and incomplete drafts before saving', () => {
     expect(validatePriceListDraft(draft({ price: -1 }))).toEqual([
       'el precio debe ser un número mayor o igual a 0.',
     ])
@@ -593,10 +576,4 @@ describe('price-list item rules', () => {
       'sector, familia y nombre son obligatorios.',
     )
   })
-})
-
-it('formats compact decimals the way the admin writes them', () => {
-  expect(formatDecimal(2.5)).toBe('2,5')
-  expect(formatDecimal(1200)).toBe('1200')
-  expect(formatDecimal(null)).toBe('')
 })

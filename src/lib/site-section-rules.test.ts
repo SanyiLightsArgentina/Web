@@ -26,8 +26,8 @@ const raised = Array.from(sectionFn.matchAll(/raise exception '([^']+)'/g), (mat
 
 const makeClient = (id: string, company = 'Co') => ({ id, company, logo: '', link: '' })
 
-describe('Site section rules: TS and save_site_section agree', () => {
-  it('accepts exactly the Site section keys', () => {
+describe('Keeping client and database rules aligned for Site sections', () => {
+  it('allows the exact same set of Site section keys in client and database', () => {
     const keys = Object.keys(defaultSettings).sort()
     const heroLists = (sectionFn.match(/not in \(([^)]+)\)/g) ?? []).filter((list) =>
       list.includes("'hero'"),
@@ -40,7 +40,7 @@ describe('Site section rules: TS and save_site_section agree', () => {
     }
   })
 
-  it('uses the same limits', () => {
+  it('enforces the same Site section item, length, and byte limits in client and database', () => {
     expect(sectionFn).toContain(`jsonb_array_length(p_value) > ${SITE_SECTION_LIMITS.maxClients}`)
     expect(sectionFn).toContain(`not between 1 and ${SITE_SECTION_LIMITS.maxCompanyLength}`)
     expect(sectionFn).toContain(
@@ -48,7 +48,7 @@ describe('Site section rules: TS and save_site_section agree', () => {
     )
   })
 
-  it('treats category ID 0 as invalid on write, on read and in SQL', () => {
+  it('rejects Category ID 0 consistently on read, client validation, and database save', () => {
     expect(sectionFn).toContain("v !~ '^[1-9][0-9]*$'")
     expect(() => prepareSiteSection({ key: 'category_order', value: [0, 1] })).toThrow('orden')
     expect(parseSiteSettings([{ key: 'category_order', value: [0, 1] }]).category_order).toEqual([
@@ -56,7 +56,7 @@ describe('Site section rules: TS and save_site_section agree', () => {
     ])
   })
 
-  it('keeps the clients section hidden unless a boolean says otherwise', () => {
+  it('keeps the clients Site section hidden unless explicitly enabled with a boolean', () => {
     expect(sectionFn).toContain("p_key = 'clients_visible' and jsonb_typeof(p_value) <> 'boolean'")
     expect(parseSiteSettings(null).clients_visible).toBe(false)
     expect(parseSiteSettings([{ key: 'clients_visible', value: 'yes' }]).clients_visible).toBe(
@@ -65,7 +65,7 @@ describe('Site section rules: TS and save_site_section agree', () => {
     expect(parseSiteSettings([{ key: 'clients_visible', value: true }]).clients_visible).toBe(true)
   })
 
-  it('rejects in TS what SQL would reject for clients, before any request', () => {
+  it('rejects invalid client lists client-side before sending a save request', () => {
     const many = Array.from({ length: SITE_SECTION_LIMITS.maxClients + 1 }, (_, index) =>
       makeClient(String(index)),
     )
@@ -90,7 +90,7 @@ describe('Site section rules: TS and save_site_section agree', () => {
     expect(() => prepareSiteSection({ key: 'clients', value: [makeClient('')] })).toThrow()
   })
 
-  it('maps every exception save_site_section raises to an admin message', () => {
+  it('maps every database validation error on Site section saves to a clear admin message', () => {
     expect(raised.length).toBeGreaterThan(5)
     const session = siteSectionSaveError({})
     for (const message of raised) {

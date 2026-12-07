@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { defaultSettings, prepareSiteSection } from './site-settings'
 
-describe('site section validity', () => {
-  it('accepts current defaults and empty optional lists', () => {
+describe('Validating Site section content', () => {
+  it('accepts default Site sections and empty optional Videos or Clients lists', () => {
     expect(() => prepareSiteSection({ key: 'hero', value: defaultSettings.hero })).not.toThrow()
     expect(() =>
       prepareSiteSection({ key: 'contact', value: defaultSettings.contact }),
@@ -15,7 +15,7 @@ describe('site section validity', () => {
     ).not.toThrow()
     expect(prepareSiteSection({ key: 'clients', value: [] })).toEqual({ key: 'clients', value: [] })
   })
-  it('rejects empty hero, external destinations and unsupported videos', () => {
+  it('rejects an empty hero carousel, external hero destinations, and unsupported video hosts', () => {
     expect(() => prepareSiteSection({ key: 'hero', value: [] })).toThrow('slide')
     expect(() =>
       prepareSiteSection({
@@ -33,7 +33,7 @@ describe('site section validity', () => {
       }),
     ).toThrow('YouTube')
   })
-  it('validates contacts, clients and category ordering', () => {
+  it('rejects invalid WhatsApp numbers, blank client names, and duplicate Category order IDs', () => {
     expect(() =>
       prepareSiteSection({ key: 'contact', value: { ...defaultSettings.contact, phone: '+123' } }),
     ).toThrow('WhatsApp')

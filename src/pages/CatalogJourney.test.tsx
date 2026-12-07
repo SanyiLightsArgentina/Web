@@ -110,8 +110,8 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
-describe('catalog → Product → catalog', () => {
-  it('preserves filters, page and position through search and related Products', async () => {
+describe('Browsing from catalog to Product and back', () => {
+  it('preserves catalog filters, page, and scroll position across search and related Products', async () => {
     const user = userEvent.setup()
     const origin = '/productos?categoria=Lights&q=Lamp&nuevos=1&pagina=2'
     await renderJourney(origin)
@@ -137,7 +137,7 @@ describe('catalog → Product → catalog', () => {
     expect(screen.getByRole('heading', { name: 'Lamp 20' })).toBeInTheDocument()
   })
 
-  it('prioritizes only the first catalog card image', async () => {
+  it('loads only the first catalog Product image with high priority', async () => {
     await renderJourney('/productos')
     const first = await screen.findByRole('heading', { name: 'Lamp 00' })
     const second = screen.getByRole('heading', { name: 'Lamp 01' })
@@ -145,7 +145,7 @@ describe('catalog → Product → catalog', () => {
     expect(within(closestLink(second)).getByRole('img')).not.toHaveAttribute('fetchpriority')
   })
 
-  it('preserves ordinary card navigation and browser Back', async () => {
+  it('restores filtered catalog state when returning from a Product via Back', async () => {
     const user = userEvent.setup()
     const origin = '/productos?categoria=Lights&pagina=2'
     await renderJourney(origin)
@@ -160,7 +160,7 @@ describe('catalog → Product → catalog', () => {
     expect(await screen.findByRole('heading', { name: 'Lamp 20' })).toBeInTheDocument()
   })
 
-  it('falls back to the unfiltered catalog on direct Product entry', async () => {
+  it('returns to the unfiltered catalog when a visitor lands directly on a Product page', async () => {
     await renderJourney('/producto/Lamp%2000')
     expect(await screen.findByRole('link', { name: 'Volver a Productos' })).toHaveAttribute(
       'href',
@@ -168,7 +168,7 @@ describe('catalog → Product → catalog', () => {
     )
   })
 
-  it('retains return context when a Product is no longer available', async () => {
+  it('preserves the catalog return link when a requested Product is no longer available', async () => {
     const user = userEvent.setup()
     const origin = '/productos?categoria=Lights&pagina=2'
     const { setProducts } = await renderJourney(origin)
@@ -182,7 +182,7 @@ describe('catalog → Product → catalog', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(origin))
   })
 
-  it('restores position only after the returned catalog has loaded', async () => {
+  it('waits for catalog Products to finish loading before restoring scroll position', async () => {
     const user = userEvent.setup()
     const origin = '/productos?q=Lamp&pagina=2'
     const allProducts = makeProducts()
@@ -214,7 +214,7 @@ describe('catalog → Product → catalog', () => {
     )
   })
 
-  it('resets pagination when changing filters', async () => {
+  it('resets to page 1 when changing catalog filters', async () => {
     await renderJourney('/productos?q=Lamp&pagina=2')
     await screen.findByRole('heading', { name: 'Lamp 20' })
     fireEvent.change(screen.getByPlaceholderText('Buscar productos...'), {

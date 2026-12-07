@@ -48,8 +48,8 @@ async function renderAdmin(
   )
 }
 
-describe('AdminRoute', () => {
-  it('renders the login form when signed out and opens the workspace after sign-in', async () => {
+describe('Admin panel access and navigation', () => {
+  it('shows the login screen when signed out and opens the admin workspace after signing in', async () => {
     const admin: PanelUser = { id: 'u1', username: 'sanyi', role: 'admin' }
     const authenticate = vi.fn(async () => admin)
     const auth: AdminAuthStore = {
@@ -73,7 +73,7 @@ describe('AdminRoute', () => {
     await screen.findByRole('heading', { level: 1 })
   })
 
-  it('opens a direct link to a lazy admin tab', async () => {
+  it('opens the requested admin section when visiting a direct tab URL', async () => {
     const admin: PanelUser = { id: 'u1', username: 'sanyi', role: 'admin' }
     await renderAdmin(
       {
@@ -89,7 +89,7 @@ describe('AdminRoute', () => {
     expect(await screen.findByText('Total Productos')).toBeTruthy()
   })
 
-  it('sends a signed-in seller to their own login page', async () => {
+  it('redirects a signed-in Seller away from the admin panel to the Seller portal', async () => {
     const seller: PanelUser = { id: 'u2', username: 'juan', role: 'seller' }
     await renderAdmin({
       authenticate: async () => seller,

@@ -35,7 +35,7 @@ function renderLinks(backend: Backend) {
   )
 }
 
-it('creates a link for the selected duration, clears the name and copies the new URL', async () => {
+it('creates a Price-list link for the chosen duration, clears the client name, and copies the shareable URL', async () => {
   const saved = link('Hotel')
   const links: Array<PriceListLink> = []
   const createLink = mock(async () => {
@@ -71,7 +71,7 @@ it('creates a link for the selected duration, clears the name and copies the new
   }
 })
 
-it('shows active, expired and revoked link details and only shares the active link', async () => {
+it('shows active, expired, and revoked Price-list links and only allows sharing active ones', async () => {
   renderLinks(
     testBackend({
       priceList: {

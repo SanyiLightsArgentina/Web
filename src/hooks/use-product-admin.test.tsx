@@ -53,8 +53,8 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-describe('product admin', () => {
-  it('switches between create and edit and closes only after a successful save', async () => {
+describe('Creating, editing, and deleting Products', () => {
+  it('switches between creating and editing a Product and closes the editor only after saving', async () => {
     const store = { upload: vi.fn(), remove: vi.fn(async () => {}) }
     const { writes, wrapper } = harness(
       createMediaPublication(store, 'https://project.supabase.co', async () => []),
@@ -80,7 +80,7 @@ describe('product admin', () => {
     expect(writes.insertProduct).toHaveBeenCalledWith(product)
     expect(result.current.isAddingProduct).toBe(false)
   })
-  it('keeps failed deletion available for retry and cancels without writing', async () => {
+  it('keeps a failed Product deletion open for retry and cancels without deleting', async () => {
     const store = { upload: vi.fn(), remove: vi.fn(async () => {}) }
     const { writes, wrapper } = harness(
       createMediaPublication(store, 'https://project.supabase.co', async () => []),
@@ -104,8 +104,8 @@ describe('product admin', () => {
   })
 })
 
-describe('product admin media, through the Backend seam', () => {
-  it('retires a replaced Product image only after the edit is saved', async () => {
+describe('Retiring replaced Product media', () => {
+  it('removes a replaced Product image only after the Product edit saves', async () => {
     const origin = 'https://project.supabase.co'
     const old = `${origin}/storage/v1/object/public/product-content/products/Lamp/manual.pdf`
     const store = { upload: vi.fn(), remove: vi.fn(async () => {}) }
