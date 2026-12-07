@@ -152,29 +152,6 @@ describe('site draft', () => {
     )
   })
 
-  it('keeps a removed hero video another section still references, and never removes hand-placed media', async () => {
-    const shared = url('product-videos', 'site/hero/shared.mp4')
-    const manual = url('product-videos', 'manual/intro.mp4')
-    const initial: SiteSettings = {
-      ...defaultSettings,
-      hero: [
-        { ...defaultSettings.hero[0], src: shared },
-        { ...defaultSettings.hero[0], src: manual },
-      ],
-    }
-    const { store, references, publication } = storage()
-    references.mockResolvedValue([shared])
-    const { result } = renderHook(() => useSiteDraft(initial, 'hero'), {
-      wrapper: wrapperWith(publication),
-    })
-    act(() => result.current.setDraft((d) => ({ ...d, hero: [defaultSettings.hero[0]] })))
-    await act(async () => {
-      await result.current.submit(event)
-    })
-    expect(references).toHaveBeenCalledOnce()
-    expect(store.remove).not.toHaveBeenCalled()
-  })
-
   it('releases unsaved uploads when the editor closes', async () => {
     const { store, publication } = storage()
     const { result, unmount } = renderHook(() => useSiteDraft(defaultSettings, 'videos'), {

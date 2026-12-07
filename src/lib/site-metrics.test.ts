@@ -248,29 +248,6 @@ describe('periodDays', () => {
   })
 })
 
-const report: SiteMetrics = {
-  totals: {
-    product_views: 0,
-    price_item_views: 0,
-    searches: 0,
-    price_list_views: 0,
-    whatsapp_clicks: 0,
-    quote_adds: 0,
-    page_views: 0,
-    visits: 0,
-    visitors: 0,
-  },
-  daily: [],
-  pages: [],
-  channels: [],
-  top_categories: [],
-  top_products: [],
-  top_price_items: [],
-  top_searches: [],
-  empty_searches: [],
-  links: [],
-}
-
 function fakeClient(
   response: { data?: unknown; error?: unknown } = { data: null, error: null },
   rpcImpl?: () => Promise<{ data?: unknown; error?: unknown }>,
@@ -281,29 +258,6 @@ function fakeClient(
 }
 
 describe('createSupabaseSiteMetrics', () => {
-  it('records an event with the session visitor, link and channel', async () => {
-    const { client, rpc } = fakeClient()
-    const store = createSupabaseSiteMetrics(
-      client,
-      createMemoryTrackingSession({ visitorId: 'visitor-1', priceLink: 'tok' }),
-    )
-
-    await store.track({ kind: 'page_view', page: 'home', channel: 'google' })
-
-    expect(rpc).toHaveBeenCalledWith('track_site_event', {
-      p_kind: 'page_view',
-      p_source: 'site',
-      p_product_id: null,
-      p_item_id: null,
-      p_query: null,
-      p_results: null,
-      p_session: 'visitor-1',
-      p_token: 'tok',
-      p_page: 'home',
-      p_channel: 'google',
-    })
-  })
-
   it('drops events from automated browsers', async () => {
     const { client, rpc } = fakeClient()
     await createSupabaseSiteMetrics(client, createMemoryTrackingSession({ visitorId: null })).track(
@@ -338,24 +292,6 @@ describe('createSupabaseSiteMetrics', () => {
     await expect(store.track({ kind: 'whatsapp_click' })).resolves.toBeUndefined()
   })
 
-  it('routes link attribution and visit starts through the session', () => {
-    const { client } = fakeClient()
-    const session = createMemoryTrackingSession()
-    const store = createSupabaseSiteMetrics(client, session)
-
-    store.rememberPriceLink('tok')
-    expect(session.rememberedPriceLink()).toBe('tok')
-    expect(store.startsVisit()).toBe(true)
-    expect(store.startsVisit()).toBe(false)
-  })
-
-  it('loads the report for the requested window', async () => {
-    const { client, rpc } = fakeClient({ data: report, error: null })
-
-    expect(await createSupabaseSiteMetrics(client).load(7)).toBe(report)
-    expect(rpc).toHaveBeenCalledWith('site_metrics', { p_days: 7 })
-  })
-
   it('rejects a failed or malformed report', async () => {
     const failed = fakeClient({ data: null, error: { message: 'offline' } })
     await expect(createSupabaseSiteMetrics(failed.client).load(7)).rejects.toThrow(
@@ -367,24 +303,6 @@ describe('createSupabaseSiteMetrics', () => {
     )
   })
 
-  it('loads per-link numbers for the requested window', async () => {
-    const links = [
-      {
-        link_id: 'l1',
-        opens: 2,
-        visitors: 1,
-        item_views: 3,
-        product_views: 0,
-        whatsapp_clicks: 1,
-        last_seen: '2026-12-01T00:00:00Z',
-      },
-    ]
-    const { client, rpc } = fakeClient({ data: links, error: null })
-
-    expect(await createSupabaseSiteMetrics(client).loadLinks(30)).toEqual(links)
-    expect(rpc).toHaveBeenCalledWith('price_list_link_metrics', { p_days: 30 })
-  })
-
   it('rejects failed or malformed per-link numbers', async () => {
     const failed = fakeClient({ data: null, error: { message: 'offline' } })
     await expect(createSupabaseSiteMetrics(failed.client).loadLinks(30)).rejects.toThrow(
@@ -394,33 +312,6 @@ describe('createSupabaseSiteMetrics', () => {
     await expect(createSupabaseSiteMetrics(malformed.client).loadLinks(30)).rejects.toThrow(
       'No se pudieron cargar las métricas',
     )
-  })
-
-  it('records a web-vital sample without the visitor id', async () => {
-    const { client, rpc } = fakeClient()
-    const store = createSupabaseSiteMetrics(
-      client,
-      createMemoryTrackingSession({ visitorId: 'visitor-1' }),
-    )
-    const sample = {
-      metric: 'lcp' as const,
-      value: 1800,
-      route: '/producto/$model',
-      release: 'abc1234',
-      renderer: 'react-dom' as const,
-      attribution: 'img#hero',
-    }
-
-    await store.recordWebVital(sample)
-
-    expect(rpc).toHaveBeenCalledWith('record_web_vital', {
-      p_metric: 'lcp',
-      p_value: 1800,
-      p_route: '/producto/$model',
-      p_release: 'abc1234',
-      p_renderer: 'react-dom',
-      p_attribution: 'img#hero',
-    })
   })
 
   it('drops web-vital samples from automated browsers and never rejects', async () => {

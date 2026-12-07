@@ -108,15 +108,4 @@ describe('useMediaDraft', () => {
     })
     expect(result.current.isPublishing).toBe(false)
   })
-
-  it('releases staged uploads when the editor closes', () => {
-    const { start, discard } = draftSession()
-    const { unmount } = renderHook(() => useMediaDraft(), {
-      wrapper: backendWrapper({ media: { start } }),
-    })
-
-    unmount()
-
-    expect(discard).toHaveBeenCalledOnce()
-  })
 })

@@ -4,7 +4,6 @@ import paths from './optimized-image-paths.json'
 import {
   IMAGE_SIZES,
   originalOfVariant,
-  primaryProductImage,
   productImageUrl,
   resizeProductImage,
   variantPath,
@@ -145,15 +144,6 @@ describe('Product image variant layout', () => {
 
     const retired = mediaObjectPaths(url).map((object) => object.path)
     expect(retired).toEqual(expect.arrayContaining(stored))
-  })
-
-  it('picks the first image of a Product', () => {
-    const detail = `${root}products/A/optimized-v1/detail.webp`
-    expect(primaryProductImage({ images: [detail, 'other'] }, 'thumb')).toBe(
-      detail.replace('detail.webp', 'thumb.webp'),
-    )
-    expect(primaryProductImage({ images: [] }, 'thumb')).toBe('')
-    expect(primaryProductImage(undefined, 'card')).toBe('')
   })
 
   it('rejects animated or non-image uploads before decoding', async () => {

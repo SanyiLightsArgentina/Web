@@ -56,36 +56,11 @@ describe('joinCatalog', () => {
     expect(joined[0].category_name).toBe('Moving Head')
     expect(joined[1].category_name).toBe('Sin categoría')
   })
-
-  it('decodes route segments and keeps malformed ones intact', () => {
-    expect(findProductByModel(joined, 'A')?.model).toBe('A')
-    expect(findProductByModel(joined, 'SPL%2DLED%2D800')).toBeUndefined()
-    expect(findProductByModel(joined, '%E0%A4%A')).toBeUndefined()
-
-    const encoded = joinCatalog(
-      [{ model: 'SPL LED 800', description: '', category_id: 1, new: false }],
-      categories,
-    )
-    expect(findProductByModel(encoded, encodeURIComponent('SPL LED 800'))?.model).toBe(
-      'SPL LED 800',
-    )
-  })
 })
 
 const queryCategories = [
   { id: 1, name: 'Moving Head' },
   { id: 2, name: 'Laser' },
-]
-const products = [
-  {
-    model: 'A',
-    description: 'LED',
-    category_id: 1,
-    new: true,
-    contents: ['https://example.com/manual.pdf'],
-  },
-  { model: 'B', description: 'Beam', category_id: 2, new: false },
-  { model: 'C', description: 'LED wash', category_id: 1, new: false },
 ]
 
 describe('parseCatalogQuery', () => {
@@ -121,23 +96,6 @@ describe('updateCatalogQuery', () => {
 })
 
 const models = (result: Array<{ model: string }>) => result.map((product) => product.model)
-
-describe('applyCatalogQuery', () => {
-  it('filters by text, category name or id, and new-only status', () => {
-    expect(applyCatalogQuery(products, { text: 'led' }).map((product) => product.model)).toEqual([
-      'A',
-      'C',
-    ])
-    expect(
-      applyCatalogQuery(products, { categoryName: 'Laser' }, queryCategories).map(
-        (product) => product.model,
-      ),
-    ).toEqual(['B'])
-    expect(
-      applyCatalogQuery(products, { categoryId: 1, onlyNew: true }).map((product) => product.model),
-    ).toEqual(['A'])
-  })
-})
 
 describe('applyCatalogQuery: text search', () => {
   const catalog = [

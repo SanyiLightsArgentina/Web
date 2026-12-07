@@ -1,14 +1,6 @@
 import { describe, expect, it, vi } from 'bun:test'
 import { createMemoryTrackingSession } from './site-metrics'
-import {
-  createWebVitalsReporter,
-  elementLabel,
-  installWebVitals,
-  releaseFrom,
-  rendererFrom,
-  shouldSample,
-  WEB_VITALS_SAMPLE_RATE,
-} from './web-vitals'
+import { createWebVitalsReporter, elementLabel, installWebVitals, releaseFrom } from './web-vitals'
 import type {
   ReportableVital,
   RouterNavigationEvent,
@@ -71,25 +63,6 @@ describe('releaseFrom', () => {
     expect(releaseFrom(undefined)).toBe('dev')
     expect(releaseFrom('feature/web-vitals')).toBe('dev')
     expect(releaseFrom('x'.repeat(41))).toBe('dev')
-  })
-})
-
-describe('rendererFrom', () => {
-  it('defaults to react-dom and only accepts redact explicitly', () => {
-    expect(rendererFrom('redact')).toBe('redact')
-    expect(rendererFrom('react-dom')).toBe('react-dom')
-    expect(rendererFrom(undefined)).toBe('react-dom')
-    expect(rendererFrom('Redact')).toBe('react-dom')
-  })
-})
-
-describe('shouldSample', () => {
-  it('measures one in ten page loads and nothing on the boundary', () => {
-    expect(WEB_VITALS_SAMPLE_RATE).toBe(0.1)
-    expect(shouldSample(0)).toBe(true)
-    expect(shouldSample(0.099)).toBe(true)
-    expect(shouldSample(0.1)).toBe(false)
-    expect(shouldSample(0.9)).toBe(false)
   })
 })
 

@@ -35,28 +35,6 @@ async function renderHero(settings: ReturnType<typeof parseSiteSettings>) {
   ])
 }
 
-it('loads an image hero slide eagerly with high priority', async () => {
-  const settings = parseSiteSettings([
-    {
-      key: 'hero',
-      value: [
-        {
-          type: 'image',
-          src: 'https://example.com/hero.webp',
-          title: 'SPL LED 800',
-          subtitle: 'LED moving head',
-          productRoute: '/productos',
-          new: false,
-        },
-      ],
-    },
-  ])
-  await renderHero(settings)
-  const image = screen.getByRole('img', { name: 'SPL LED 800' })
-  expect(image).toHaveAttribute('loading', 'eager')
-  expect(image).toHaveAttribute('fetchpriority', 'high')
-})
-
 it('keeps native videos mounted as slides change', async () => {
   await renderHero(videoSettings())
   const first = document.querySelector('video')

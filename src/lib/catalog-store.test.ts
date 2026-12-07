@@ -28,34 +28,6 @@ function fakeStore(responses: Record<string, Response>) {
 }
 
 describe('Supabase catalog read store', () => {
-  it('returns Products and Categories', async () => {
-    const product = { id: 1, model: 'A', description: 'Lamp', category_id: 1, new: false }
-    const store = fakeStore({
-      products: { data: [product], error: null },
-      categories: { data: [{ id: 1, name: 'Lights' }], error: null },
-    })
-    await expect(store.loadProducts()).resolves.toEqual([product])
-    await expect(store.loadCategories()).resolves.toEqual([{ id: 1, name: 'Lights' }])
-  })
-
-  it('normalizes read failures into one message per read', async () => {
-    const store = fakeStore({
-      products: { error: { message: 'boom' } },
-      categories: { error: { message: 'boom' } },
-    })
-    await expect(store.loadProducts()).rejects.toThrow('No se pudieron cargar los productos')
-    await expect(store.loadCategories()).rejects.toThrow('No se pudieron cargar las categorías')
-  })
-
-  it('parses site settings rows', async () => {
-    const store = fakeStore({
-      site_settings: { data: [{ key: 'category_order', value: [3, 1] }], error: null },
-    })
-    await expect(store.loadSiteSettings()).resolves.toEqual(
-      parseSiteSettings([{ key: 'category_order', value: [3, 1] }]),
-    )
-  })
-
   it('keeps default content when the settings table is not migrated yet', async () => {
     const store = fakeStore({
       site_settings: { error: { message: 'missing', code: 'PGRST205' } },

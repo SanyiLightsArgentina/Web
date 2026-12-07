@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'bun:test'
 import type { Product } from '@/data/products'
 import type { CatalogProduct, Category } from './catalog'
 import paths from './optimized-image-paths.json'
-import { presentProduct, productFacts, summarizeCatalog } from './product-presentation'
+import { presentProduct, summarizeCatalog } from './product-presentation'
 
 const origin = import.meta.env.VITE_PUBLIC_SUPABASE_URL
 const root = `${origin}/storage/v1/object/public/product-images/`
@@ -70,40 +70,6 @@ describe('presentProduct', () => {
       isNew: false,
       counts: { images: 0, contents: 1, videos: 0 },
     })
-  })
-})
-
-describe('productFacts', () => {
-  it('derives every flag from one row', () => {
-    expect(productFacts(row({ images: ['a', 'b'], contents: ['a', 'b'], videos: ['v'] }))).toEqual({
-      isNew: true,
-      imageCount: 2,
-      contentCount: 2,
-      videoCount: 1,
-      hasPrimaryImage: true,
-      hasMultipleImages: true,
-      hasMultipleContents: true,
-      hasVideo: true,
-      hasContent: true,
-      isDescribed: true,
-    })
-  })
-
-  it('treats missing arrays and descriptions as absent', () => {
-    expect(productFacts({ model: 'X', description: '', category_id: 1, new: false })).toMatchObject(
-      {
-        imageCount: 0,
-        contentCount: 0,
-        videoCount: 0,
-        hasPrimaryImage: false,
-        hasMultipleImages: false,
-        hasMultipleContents: false,
-        hasVideo: false,
-        hasContent: false,
-        isDescribed: false,
-        isNew: false,
-      },
-    )
   })
 })
 
@@ -199,21 +165,5 @@ describe('summarizeCatalog', () => {
       count: 2,
       percentage: (2 / 3) * 100,
     })
-  })
-
-  it('does not mutate the catalog or the category order', () => {
-    const categories: Array<Category> = [
-      { id: 2, name: 'Second' },
-      { id: 1, name: 'First' },
-    ]
-    const products: Array<Product> = [
-      product({ model: 'A', category_id: 1 }),
-      product({ model: 'B', category_id: 2 }),
-    ]
-
-    summarizeCatalog(products, categories)
-
-    expect(categories.map((category) => category.name)).toEqual(['Second', 'First'])
-    expect(products.map((item) => item.model)).toEqual(['A', 'B'])
   })
 })

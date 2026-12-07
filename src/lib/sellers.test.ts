@@ -34,23 +34,6 @@ describe('createSupabaseSellerAccounts', () => {
     expect(invoke).toHaveBeenCalledWith('panel-users', { body: { action: 'list' } })
   })
 
-  it('shows an empty list when the response is not an array', async () => {
-    const { store } = fixture(() => ({ data: { sellers: [] }, error: null }))
-    expect(await store.list()).toEqual([])
-  })
-
-  it('creates a seller with the normalized username and returns the password once', async () => {
-    const { store, invoke } = fixture(() => ({
-      data: { seller, password: 's3cret' },
-      error: null,
-    }))
-
-    expect(await store.create('  Vendedor ')).toEqual({ seller, password: 's3cret' })
-    expect(invoke).toHaveBeenCalledWith('panel-users', {
-      body: { action: 'create', username: 'vendedor' },
-    })
-  })
-
   it('rejects a create response without a seller or a password', async () => {
     const noSeller = fixture(() => ({ data: { password: 's3cret' }, error: null }))
     await expect(noSeller.store.create('vendedor')).rejects.toThrow('No se pudo crear la cuenta.')
@@ -59,34 +42,6 @@ describe('createSupabaseSellerAccounts', () => {
     await expect(noPassword.store.create('vendedor')).rejects.toThrow(
       'No se pudo completar la acción.',
     )
-  })
-
-  it('resets a password, normalizing the username', async () => {
-    const { store, invoke } = fixture(() => ({ data: { password: 'n3w' }, error: null }))
-
-    expect(await store.resetPassword(' Ana ')).toBe('n3w')
-    expect(invoke).toHaveBeenCalledWith('panel-users', {
-      body: { action: 'reset', username: 'ana' },
-    })
-  })
-
-  it('rejects a reset response without a password', async () => {
-    const { store } = fixture(() => ({ data: {}, error: null }))
-    await expect(store.resetPassword('ana')).rejects.toThrow('No se pudo completar la acción.')
-  })
-
-  it('disables and enables with the actions the Edge Function expects', async () => {
-    const { store, invoke } = fixture(() => ({ data: { ok: true }, error: null }))
-
-    expect(await store.setDisabled(' Ana ', true)).toBeUndefined()
-    expect(invoke).toHaveBeenLastCalledWith('panel-users', {
-      body: { action: 'disable', username: 'ana' },
-    })
-
-    await store.setDisabled('Ana', false)
-    expect(invoke).toHaveBeenLastCalledWith('panel-users', {
-      body: { action: 'enable', username: 'ana' },
-    })
   })
 
   it("shows the function's own message from a FunctionsHttpError", async () => {

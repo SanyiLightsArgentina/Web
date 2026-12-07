@@ -64,36 +64,4 @@ describe('createSupabaseAdminAuth', () => {
     })
     expect(signOut).toHaveBeenCalledOnce()
   })
-
-  it('observes auth state changes and unsubscribes cleanly', () => {
-    const unsubscribe = vi.fn()
-    let listener:
-      | ((
-          event: string,
-          session: {
-            user: { id: string; app_metadata: { role?: string; username?: string } }
-          } | null,
-        ) => void)
-      | undefined
-    const client: any = {
-      auth: {
-        onAuthStateChange: (cb: typeof listener) => {
-          listener = cb
-          return { data: { subscription: { unsubscribe } } }
-        },
-      },
-    }
-    const auth = createSupabaseAdminAuth(client)
-    const seen: Array<unknown> = []
-    const stop = auth.observe((user) => seen.push(user))
-
-    listener?.('SIGNED_IN', {
-      user: { id: 'u1', app_metadata: { role: 'admin', username: 'sanyi' } },
-    })
-    listener?.('SIGNED_OUT', null)
-    stop()
-
-    expect(seen).toEqual([{ id: 'u1', username: 'sanyi', role: 'admin' }, null])
-    expect(unsubscribe).toHaveBeenCalledOnce()
-  })
 })

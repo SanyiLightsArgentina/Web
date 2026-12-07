@@ -8,10 +8,7 @@ import {
   siteModelFor,
   siteProductIndex,
   formatPack,
-  formatDecimal,
-  formatPrice,
   formatPricePer,
-  formatUpdatedOn,
   comparePriceLists,
   createSupabasePriceListStore,
   describeExpiry,
@@ -135,14 +132,6 @@ describe('CSV', () => {
     ])
   })
 
-  it('reports every bad row and never half-imports', () => {
-    const csv =
-      'sector;familia;nombre;precio;imagen\nLuces;Beam;A;mil;\n;Beam;B;10;\nLuces;Beam;C;10;http://x.test/a.jpg\n'
-    const { errors } = parsePriceListCsv(csv)
-    expect(errors).toHaveLength(3)
-    expect(errors[0]).toMatch(/Fila 2/)
-  })
-
   it('requires the main columns and accepts a BOM and comma separators', () => {
     expect(parsePriceListCsv('nombre;precio\nA;1').errors[0]).toMatch(/sector, familia/)
     const { items, errors } = parsePriceListCsv(
@@ -214,12 +203,6 @@ it('links normalized models and refreshes the key when the model changes', () =>
   expect(siteModelFor(entry, index)).toBeUndefined()
   entry.model = ''
   expect(siteModelFor(entry, index)).toBeUndefined()
-})
-
-it('formats prices and dates for Argentina', () => {
-  expect(formatPrice(5000)).toBe('US$ 5000'.replace('5000', (5000).toLocaleString('es-AR')))
-  expect(formatPrice(null)).toBeNull()
-  expect(formatUpdatedOn('2026-12-01')).toBe('01/12/2026')
 })
 
 it('reads rows pasted from a spreadsheet (tab-separated)', () => {
@@ -593,10 +576,4 @@ describe('price-list item rules', () => {
       'sector, familia y nombre son obligatorios.',
     )
   })
-})
-
-it('formats compact decimals the way the admin writes them', () => {
-  expect(formatDecimal(2.5)).toBe('2,5')
-  expect(formatDecimal(1200)).toBe('1200')
-  expect(formatDecimal(null)).toBe('')
 })

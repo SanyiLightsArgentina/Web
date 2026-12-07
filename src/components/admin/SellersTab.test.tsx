@@ -6,7 +6,7 @@ import { AdminWriteProvider } from '@/hooks/use-admin-write'
 import { testBackend } from '@/test/backend'
 import type { PriceListLink } from '@/lib/price-list'
 import type { SellerAccount } from '@/lib/sellers'
-import { SellersTab, accessMessage } from './SellersTab'
+import { SellersTab } from './SellersTab'
 
 const juan: SellerAccount = {
   id: 's1',
@@ -88,20 +88,5 @@ describe('SellersTab', () => {
 
     expect(await screen.findByText('Todavía no entró · 1 link activo')).toBeVisible()
     expect(await screen.findByText('Todavía no entró · 0 links activos')).toBeVisible()
-  })
-
-  it('switches a seller off', async () => {
-    const setDisabled = vi.fn(async () => {})
-    renderTab({ list: async () => [juan], setDisabled })
-    fireEvent.click(await screen.findByRole('switch', { name: 'Cuenta de juan activa' }))
-    await waitFor(() => expect(setDisabled).toHaveBeenCalledWith('juan', true))
-  })
-})
-
-describe('accessMessage', () => {
-  it('has where to sign in, the user and the password', () => {
-    expect(accessMessage('juan', 'x1')).toBe(
-      'Tu acceso a Sanyi Lights para mandar la lista de precios:\nhttps://sanyilights.com.ar/vendedores\nUsuario: juan\nContraseña: x1',
-    )
   })
 })

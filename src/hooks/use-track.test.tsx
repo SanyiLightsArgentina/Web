@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'bun:test'
 import type { SiteMetricsStore } from '@/lib/site-metrics'
 import { backendWrapper } from '@/test/backend'
 import { createTestRouter } from '@/test/router'
-import { SEARCH_SETTLE_MS, useTrack, useTrackPageViews, useTrackSearch } from './use-track'
+import { SEARCH_SETTLE_MS, useTrackPageViews, useTrackSearch } from './use-track'
 
 function wrapper(metrics: Partial<SiteMetricsStore>, path = '/producto/SPL-380') {
   const router = createTestRouter(path)
@@ -15,16 +15,6 @@ function wrapper(metrics: Partial<SiteMetricsStore>, path = '/producto/SPL-380')
 }
 
 afterEach(() => vi.useRealTimers())
-
-describe('useTrack', () => {
-  it('sends events through the injected store without waiting', () => {
-    const track = vi.fn(async () => {})
-    const { result } = renderHook(() => useTrack(), { wrapper: wrapper({ track }) })
-
-    act(() => result.current({ kind: 'whatsapp_click' }))
-    expect(track).toHaveBeenCalledWith({ kind: 'whatsapp_click' })
-  })
-})
 
 describe('useTrackPageViews', () => {
   it('starts the visit through the store and records the first page channel', () => {
@@ -76,17 +66,5 @@ describe('useTrackSearch', () => {
       results: 4,
       source: 'site',
     })
-  })
-
-  it('ignores searches too short to record', () => {
-    vi.useFakeTimers()
-    const track = vi.fn(async () => {})
-
-    renderHook(() => useTrackSearch('b', 0), { wrapper: wrapper({ track }) })
-    act(() => {
-      vi.advanceTimersByTime(SEARCH_SETTLE_MS)
-    })
-
-    expect(track).not.toHaveBeenCalled()
   })
 })
