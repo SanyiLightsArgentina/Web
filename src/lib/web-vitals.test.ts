@@ -53,8 +53,8 @@ function stubRouter(pathname = '/productos'): RouterStub {
   }
 }
 
-describe('releaseFrom', () => {
-  it('keeps a commit SHA and falls back to dev for anything unusual', () => {
+describe('Tagging field metrics with a release version', () => {
+  it('keeps valid commit SHAs and falls back to "dev" for unusual release strings', () => {
     expect(releaseFrom('a19b531')).toBe('a19b531')
     expect(releaseFrom('6634afce3a499150b8c1ff5932698d829d5ade9b')).toBe(
       '6634afce3a499150b8c1ff5932698d829d5ade9b',
@@ -66,8 +66,8 @@ describe('releaseFrom', () => {
   })
 })
 
-describe('elementLabel', () => {
-  it('keeps a tag and a safe id or class, not free text', () => {
+describe('Identifying slow page elements without leaking text', () => {
+  it('labels elements by tag and safe identifier without capturing free text', () => {
     const button = document.createElement('button')
     button.id = 'add-to-cart'
     expect(elementLabel(button)).toBe('button#add-to-cart')
@@ -84,8 +84,8 @@ describe('elementLabel', () => {
   })
 })
 
-describe('createWebVitalsReporter', () => {
-  it('tags page metrics with the route template, release, renderer and element', () => {
+describe('Recording field Web Vitals', () => {
+  it('records LCP, INP, CLS, and TTFB tagged with route template, release, renderer, and element', () => {
     const target = sink()
     const report = createWebVitalsReporter({
       sink: target,
@@ -137,7 +137,7 @@ describe('createWebVitalsReporter', () => {
     )
   })
 
-  it('counts one sample per metric instance, not every visibility callback', () => {
+  it('records each metric only once per page visit even if visibility changes repeatedly', () => {
     const target = sink()
     const report = createWebVitalsReporter({
       sink: target,
@@ -155,7 +155,7 @@ describe('createWebVitalsReporter', () => {
     )
   })
 
-  it('uses the soft-navigation URL only to derive a template, never the token', () => {
+  it('anonymizes soft-navigation URLs so private Price-list link tokens are never recorded', () => {
     const target = sink()
     const report = createWebVitalsReporter({
       sink: target,
@@ -183,7 +183,7 @@ describe('createWebVitalsReporter', () => {
     })
   })
 
-  it('drops unmeasured routes and impossible values', () => {
+  it('ignores metrics from unmeasured pages and negative or non-finite values', () => {
     const target = sink()
     const report = createWebVitalsReporter({
       sink: target,
@@ -199,8 +199,8 @@ describe('createWebVitalsReporter', () => {
   })
 })
 
-describe('installWebVitals', () => {
-  it('does not register observers or listeners for an unsampled page load', () => {
+describe('Sampling and measuring real-user navigation performance', () => {
+  it('skips performance monitoring on unsampled page loads', () => {
     const target = sink()
     const router = stubRouter()
     const { observers, reports } = stubObservers()
@@ -218,7 +218,7 @@ describe('installWebVitals', () => {
     dispose()
   })
 
-  it('does not register observers or listeners for a non-counted visit', () => {
+  it('skips performance monitoring for automated or uncounted visits', () => {
     const target = sink()
     const router = stubRouter()
     const { observers, reports } = stubObservers()
@@ -235,7 +235,7 @@ describe('installWebVitals', () => {
     expect(router.listening()).toBe(0)
   })
 
-  it('registers the four observers on a sampled visit and records their samples', () => {
+  it('starts measuring all core Web Vitals on a sampled visit and records reported samples', () => {
     const target = sink()
     const router = stubRouter()
     const { observers, reports } = stubObservers()
@@ -269,7 +269,7 @@ describe('installWebVitals', () => {
     )
   })
 
-  it('measures cached client navigation from router start to the rendered frame', () => {
+  it('measures client-side page transition duration until the destination renders', () => {
     const target = sink()
     const router = stubRouter()
     const { observers } = stubObservers()
@@ -302,7 +302,7 @@ describe('installWebVitals', () => {
     })
   })
 
-  it('stops reporting and unsubscribes the router on dispose', () => {
+  it('stops recording Web Vitals and navigation timings after teardown', () => {
     const target = sink()
     const router = stubRouter()
     const { observers, reports } = stubObservers()
@@ -330,7 +330,7 @@ describe('installWebVitals', () => {
     expect(target.recordWebVital).not.toHaveBeenCalled()
   })
 
-  it('ignores another navigation start without a rendered destination', () => {
+  it('ignores filter-only URL updates that do not navigate to a new page', () => {
     const target = sink()
     const router = stubRouter()
     const { observers } = stubObservers()

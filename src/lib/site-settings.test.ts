@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { defaultSettings, parseSiteSettings } from './site-settings'
 
-describe('parseSiteSettings', () => {
-  it('fills missing fields inside a section with defaults', () => {
+describe('Loading Site section settings safely', () => {
+  it('fills missing fields within a Site section using default values', () => {
     const settings = parseSiteSettings([
       { key: 'videos', value: { channelUrl: 'https://youtube.com/@sanyi' } },
       { key: 'contact', value: { phone: '5491100000000' } },
@@ -14,7 +14,7 @@ describe('parseSiteSettings', () => {
     expect(settings.contact.address).toBe(defaultSettings.contact.address)
   })
 
-  it('falls back per section instead of replacing the whole object', () => {
+  it('falls back per corrupted Site section without discarding other valid sections', () => {
     const settings = parseSiteSettings([
       { key: 'hero', value: 'not-an-array' },
       { key: 'contact', value: null },
@@ -28,7 +28,7 @@ describe('parseSiteSettings', () => {
     expect(settings.category_order).toEqual([3, 2])
   })
 
-  it('filters invalid items from arrays', () => {
+  it('drops malformed entries from Clients and Videos lists while keeping valid items', () => {
     const settings = parseSiteSettings([
       {
         key: 'clients',
@@ -53,7 +53,7 @@ describe('parseSiteSettings', () => {
     ])
   })
 
-  it('returns an independent default tree for empty input', () => {
+  it('returns fresh default Site sections without sharing mutable references', () => {
     const empty = parseSiteSettings(null)
     expect(empty).toEqual(defaultSettings)
     expect(empty.videos).not.toBe(defaultSettings.videos)

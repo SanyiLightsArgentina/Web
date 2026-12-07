@@ -5,8 +5,8 @@ import { useCarousel } from './use-carousel'
 afterEach(() => vi.useRealTimers())
 const touch = (x: number): any => ({ targetTouches: [{ clientX: x }] })
 
-describe('useCarousel', () => {
-  it('wraps and stays valid as the list shrinks or empties', () => {
+describe('Carousel navigation', () => {
+  it('wraps around slide boundaries and stays valid when slides are removed', () => {
     const { result, rerender } = renderHook(({ length }) => useCarousel(length), {
       initialProps: { length: 3 },
     })
@@ -18,7 +18,7 @@ describe('useCarousel', () => {
     act(() => result.current.next())
     expect(result.current.index).toBe(0)
   })
-  it('autoplays at the configured interval and cleans up', () => {
+  it('advances slides automatically on schedule and stops when closed', () => {
     vi.useFakeTimers()
     const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval')
     const { result, unmount } = renderHook(() => useCarousel(3, 5000))
@@ -35,7 +35,7 @@ describe('useCarousel', () => {
     expect(clearIntervalSpy).toHaveBeenCalledTimes(1)
     clearIntervalSpy.mockRestore()
   })
-  it('handles swipes at coordinate zero and clears completed gestures', () => {
+  it('handles touch swipes starting at the screen edge without replaying finished gestures', () => {
     const { result } = renderHook(() => useCarousel(3))
     act(() => {
       result.current.touchHandlers.onTouchStart(touch(100))

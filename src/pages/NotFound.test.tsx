@@ -9,7 +9,7 @@ import { testBackend } from '@/test/backend'
 import { createTestRouter, loadTestRouter } from '@/test/router'
 import NotFound from './NotFound'
 
-it('opens WhatsApp through the backend seam and tracks the click on the 404 page', async () => {
+it('opens WhatsApp safely and tracks the contact click from the 404 page', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const popup: any = { opener: window, location: { href: '' }, close: vi.fn() }
   vi.spyOn(window, 'open').mockReturnValue(popup)

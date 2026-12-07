@@ -55,8 +55,8 @@ function renderTab({
   )
 }
 
-describe('MetricsTab', () => {
-  it('keeps the activity path and date labels stable while moving the tooltip', async () => {
+describe('Site metrics activity chart', () => {
+  it('keeps the activity chart and date labels stable while hovering across days', async () => {
     const today = todayInBuenosAires()
     const yesterdayDate = new Date(`${today}T12:00:00Z`)
     yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1)

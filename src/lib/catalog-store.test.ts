@@ -27,15 +27,15 @@ function fakeStore(responses: Record<string, Response>) {
   return createSupabaseCatalogStore(client)
 }
 
-describe('Supabase catalog read store', () => {
-  it('keeps default content when the settings table is not migrated yet', async () => {
+describe('Loading Site sections from storage', () => {
+  it('falls back to default Site sections when the settings table does not exist yet', async () => {
     const store = fakeStore({
       site_settings: { error: { message: 'missing', code: 'PGRST205' } },
     })
     await expect(store.loadSiteSettings()).resolves.toEqual(parseSiteSettings(null))
   })
 
-  it('reports other settings failures', async () => {
+  it('reports unexpected Site section loading errors', async () => {
     const store = fakeStore({
       site_settings: { error: { message: 'offline', code: '500' } },
     })
@@ -45,7 +45,7 @@ describe('Supabase catalog read store', () => {
   })
 })
 
-it('rejects incomplete Product media references before cleanup', async () => {
+it('refuses to run media cleanup when Product references are truncated', async () => {
   const data = [{ images: ['https://example.com/light.jpg'] }]
   const complete = fakeStore({ products: { data, count: 1 } })
   await expect(complete.loadProductMedia()).resolves.toEqual(data)
@@ -54,7 +54,7 @@ it('rejects incomplete Product media references before cleanup', async () => {
   await expect(capped.loadProductMedia()).rejects.toThrow('verificar los archivos')
 })
 
-it('collects media every Product and Site section references', async () => {
+it('collects every media URL referenced by Products and Site sections', async () => {
   const store = fakeStore({
     products: { data: [{ images: ['image'], contents: ['manual'], videos: null }], count: 1 },
     site_settings: {
@@ -88,7 +88,7 @@ it('collects media every Product and Site section references', async () => {
   )
 })
 
-it('refuses to report references when Site settings cannot be read', async () => {
+it('aborts media reference scanning when Site sections cannot be loaded', async () => {
   const store = fakeStore({
     products: { data: [], count: 0 },
     site_settings: { error: { message: 'offline', code: '500' } },

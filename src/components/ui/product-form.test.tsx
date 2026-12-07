@@ -81,7 +81,7 @@ async function submitProductWithFile() {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Crear Producto' })).toBeEnabled())
 }
 
-it('reuses uploaded Product media when catalog saving fails in the open form', async () => {
+it('reuses already-uploaded Product media when retrying a failed Product save', async () => {
   insertProduct
     .mockRejectedValueOnce(new CatalogWriteError('offline'))
     .mockResolvedValueOnce(savedProduct)
@@ -95,7 +95,7 @@ it('reuses uploaded Product media when catalog saving fails in the open form', a
   expect(store.remove).not.toHaveBeenCalled()
 })
 
-it('releases the draft upload when the editor cancels after a rejected save', async () => {
+it('deletes draft Product media uploads when the editor cancels after a failed save', async () => {
   insertProduct.mockRejectedValueOnce(new CatalogWriteError('offline'))
   await submitProductWithFile()
 

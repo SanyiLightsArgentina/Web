@@ -16,8 +16,8 @@ function wrapper(metrics: Partial<SiteMetricsStore>, path = '/producto/SPL-380')
 
 afterEach(() => vi.useRealTimers())
 
-describe('useTrackPageViews', () => {
-  it('starts the visit through the store and records the first page channel', () => {
+describe('Tracking page views', () => {
+  it('starts a visit and records the referral channel on the first viewed page', () => {
     const track = vi.fn(async () => {})
     const startsVisit = vi.fn(() => true)
 
@@ -29,7 +29,7 @@ describe('useTrackPageViews', () => {
     )
   })
 
-  it('records later pages without a channel', () => {
+  it('records subsequent pages in the same visit without repeating the referral channel', () => {
     const track = vi.fn(async () => {})
     const startsVisit = vi.fn(() => false)
 
@@ -38,7 +38,7 @@ describe('useTrackPageViews', () => {
     expect(track).toHaveBeenCalledWith({ kind: 'page_view', page: 'product', channel: null })
   })
 
-  it('does not record unmeasured pages', () => {
+  it('skips tracking on private panel pages', () => {
     const track = vi.fn(async () => {})
     const startsVisit = vi.fn(() => true)
 
@@ -49,8 +49,8 @@ describe('useTrackPageViews', () => {
   })
 })
 
-describe('useTrackSearch', () => {
-  it('records a search only after typing settles', () => {
+describe('Tracking catalog searches', () => {
+  it('records a catalog search only after the visitor finishes typing', () => {
     vi.useFakeTimers()
     const track = vi.fn(async () => {})
 

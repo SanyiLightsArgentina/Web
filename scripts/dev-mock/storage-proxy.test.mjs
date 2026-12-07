@@ -24,8 +24,8 @@ afterEach(() => {
   }
 })
 
-describe('rewriteUpstreamStorageUrls', () => {
-  it('rewrites only upstream public storage URLs to the local mock origin', () => {
+describe('Local mock storage URL rewriting', () => {
+  it('redirects only public storage URLs to the local mock server', () => {
     const payload = JSON.stringify({
       hero: [
         { src: 'https://proj.supabase.co/storage/v1/object/public/product-videos/site/hero/a.mp4' },
@@ -49,8 +49,8 @@ describe('rewriteUpstreamStorageUrls', () => {
   })
 })
 
-describe('stubStorageObject', () => {
-  it('returns 204 for videos, PDF stub for documents, and SVG stub for images', () => {
+describe('Offline media stubs', () => {
+  it('serves lightweight placeholders for videos, documents, and images when offline', () => {
     expect(stubStorageObject('product-videos/site/hero/a.mp4').status).toBe(204)
     const pdf = stubStorageObject('product-content/products/A/manual.pdf')
     expect(pdf.status).toBe(200)
@@ -63,8 +63,8 @@ describe('stubStorageObject', () => {
   })
 })
 
-describe('parseByteRange & formatStorageResponse', () => {
-  it('slices 206 partial content ranges and handles unsatisfiable ranges', () => {
+describe('Partial media streaming', () => {
+  it('serves requested byte ranges for video seeking and rejects invalid ranges', () => {
     const body = Buffer.from('0123456789')
     expect(parseByteRange('bytes=0-3', 10)).toEqual({ start: 0, end: 3 })
     expect(parseByteRange('bytes=6-', 10)).toEqual({ start: 6, end: 9 })
@@ -88,8 +88,8 @@ describe('parseByteRange & formatStorageResponse', () => {
   })
 })
 
-describe('createStorageProxy', () => {
-  it('fetches upstream once, deduplicates concurrent misses, and serves subsequent reads from disk', async () => {
+describe('Local media cache proxy', () => {
+  it('downloads a media file once for concurrent requests and serves later reads from disk', async () => {
     const cacheDir = makeTempDir()
     let calls = 0
     const fetchImpl = async () => {
@@ -129,7 +129,7 @@ describe('createStorageProxy', () => {
     expect(cached.contentType).toBe('video/mp4')
   })
 
-  it('never calls upstream in stub mode', async () => {
+  it('avoids upstream network requests when running offline with stubs', async () => {
     const proxy = createStorageProxy({
       upstreamOrigin: 'https://proj.supabase.co',
       cacheDir: makeTempDir(),
@@ -144,8 +144,8 @@ describe('createStorageProxy', () => {
   })
 })
 
-describe('attachPlaywrightStorageGuard', () => {
-  it('intercepts *.supabase.co public storage requests and fulfills from local cache/stub', async () => {
+describe('Browser test storage guard', () => {
+  it('intercepts production storage requests during browser tests and serves them locally', async () => {
     let handler
     const context = {
       route: async (_pattern, fn) => {

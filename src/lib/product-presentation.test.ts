@@ -20,8 +20,8 @@ const row = (overrides: Partial<CatalogProduct> = {}): CatalogProduct => ({
   ...overrides,
 })
 
-describe('presentProduct', () => {
-  it('presents the row with optimized images, label, counts and route', () => {
+describe('Preparing Products for display', () => {
+  it('builds display details with optimized images, Category label, media counts, and Product link', () => {
     expect(presentProduct(row())).toEqual({
       id: 7,
       model: 'SPL 300/B',
@@ -36,7 +36,7 @@ describe('presentProduct', () => {
     })
   })
 
-  it('reuses the presentation of an unchanged row across a full admin list', () => {
+  it('reuses cached Product display models across large admin lists without reparsing URLs', () => {
     // More rows than the image URL cache can hold for card and thumb sizes.
     const list = Array.from({ length: 600 }, (_, index) =>
       row({ id: index, model: `M${index}`, images: [`${root}products/${index}.png`] }),
@@ -54,7 +54,7 @@ describe('presentProduct', () => {
     }
   })
 
-  it('labels from the Category join and presents a refetched row again', () => {
+  it('falls back when a Product has no Category and refreshes display details when data reloads', () => {
     const product = row()
     const first = presentProduct(product)
     expect(presentProduct(product)).toBe(first)
@@ -81,8 +81,8 @@ const product = (
   ...overrides,
 })
 
-describe('summarizeCatalog', () => {
-  it('collects every overview metric and the category distribution in one pass', () => {
+describe('Summarizing catalog statistics', () => {
+  it('computes catalog overview totals and Category distribution percentages', () => {
     const categories: Array<Category> = [
       { id: 1, name: 'Moving Heads' },
       { id: 2, name: 'Lasers' },
@@ -135,7 +135,7 @@ describe('summarizeCatalog', () => {
     })
   })
 
-  it('reports zero percentages for an empty catalog while keeping every category', () => {
+  it('reports zero percentages for an empty catalog while keeping every Category listed', () => {
     const categories: Array<Category> = [{ id: 4, name: 'Only category' }]
 
     expect(summarizeCatalog([], categories)).toEqual({
@@ -151,7 +151,7 @@ describe('summarizeCatalog', () => {
     })
   })
 
-  it('skips holes in sparse catalogs like Array#filter did', () => {
+  it('ignores missing entries in sparse catalog lists without crashing', () => {
     const products = new Array<Product>(3)
     products[0] = product({ model: 'A', category_id: 1, new: true })
     products[2] = product({ model: 'C', category_id: 1 })

@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { expect, it } from 'bun:test'
 import { QuoteListProvider, useQuoteList } from './use-quote-list'
 
-it('tracks exact model membership from storage through quote list updates', () => {
+it('restores saved quote items and tracks exact Product model membership across updates', () => {
   localStorage.setItem('quote_list_models', JSON.stringify(['SPL 800', 'SPL 800', 'B']))
   const { result } = renderHook(useQuoteList, { wrapper: QuoteListProvider })
 

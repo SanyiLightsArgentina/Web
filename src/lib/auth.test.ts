@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'bun:test'
 import { createSupabaseAdminAuth, getPanelUser } from './auth'
 
-describe('getPanelUser', () => {
-  it('accepts sellers, with their own role', () => {
+describe('Recognizing panel accounts', () => {
+  it('recognizes Seller accounts with the seller role', () => {
     expect(getPanelUser({ id: 'u5', app_metadata: { role: 'seller', username: 'juan' } })).toEqual({
       id: 'u5',
       username: 'juan',
@@ -10,13 +10,13 @@ describe('getPanelUser', () => {
     })
   })
 
-  it('rejects anonymous users and unknown roles', () => {
+  it('denies access to anonymous visitors and unknown roles', () => {
     expect(getPanelUser(null)).toBeNull()
     expect(getPanelUser({ id: 'u2', app_metadata: { role: 'editor' } })).toBeNull()
     expect(getPanelUser({ id: 'u3', app_metadata: {} })).toBeNull()
   })
 
-  it('reads the role and username from app_metadata', () => {
+  it('reads admin role and username from trusted account metadata', () => {
     expect(getPanelUser({ id: 'u1', app_metadata: { role: 'admin' } })).toEqual({
       id: 'u1',
       username: 'admin',
@@ -29,7 +29,7 @@ describe('getPanelUser', () => {
     })
   })
 
-  it('does not trust user_metadata', () => {
+  it('ignores self-editable profile metadata when determining panel access', () => {
     const user = {
       id: 'u4',
       app_metadata: {},
@@ -39,8 +39,8 @@ describe('getPanelUser', () => {
   })
 })
 
-describe('createSupabaseAdminAuth', () => {
-  it('rejects invalid usernames before calling Supabase', async () => {
+describe('Signing into the panel', () => {
+  it('rejects malformed usernames before contacting the authentication service', async () => {
     const signInWithPassword = vi.fn()
     const client: any = { auth: { signInWithPassword } }
     const auth = createSupabaseAdminAuth(client)
@@ -48,7 +48,7 @@ describe('createSupabaseAdminAuth', () => {
     expect(signInWithPassword).not.toHaveBeenCalled()
   })
 
-  it('normalizes username to internal email and rejects non-admin accounts after signing out', async () => {
+  it('normalizes usernames on sign-in and signs out accounts without panel access', async () => {
     const signOut = vi.fn(async () => ({ error: null }))
     const signInWithPassword = vi.fn(async () => ({
       data: { user: { id: 'u2', app_metadata: { role: 'viewer' } } },

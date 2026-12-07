@@ -15,8 +15,8 @@ import {
 } from './site-metrics'
 import type { SiteMetrics, WebVitalsReport } from './site-metrics'
 
-describe('pageFor', () => {
-  it('groups paths into site sections', () => {
+describe('Classifying visited pages for Site metrics', () => {
+  it('maps public site URLs to their corresponding metric page sections', () => {
     expect(pageFor('/')).toBe('home')
     expect(pageFor('/productos')).toBe('catalog')
     expect(pageFor('/producto/SPL-LED-800')).toBe('product')
@@ -27,7 +27,7 @@ describe('pageFor', () => {
     expect(pageFor('/no-existe')).toBe('other')
   })
 
-  it('skips the panel and paths that only redirect', () => {
+  it('excludes admin, Seller panel, and redirect URLs from Site metrics', () => {
     expect(pageFor('/admin')).toBeNull()
     expect(pageFor('/vendedores')).toBeNull()
     expect(pageFor('/vendedoresx')).toBe('other')
@@ -36,8 +36,8 @@ describe('pageFor', () => {
   })
 })
 
-describe('routeTemplateFor', () => {
-  it('keeps the route shape and drops models, tokens and query strings', () => {
+describe('Anonymizing route templates for performance metrics', () => {
+  it('strips Product models, private Price-list link tokens, and query strings from route labels', () => {
     expect(routeTemplateFor('/')).toBe('/')
     expect(routeTemplateFor('/productos')).toBe('/productos')
     expect(routeTemplateFor('/productos/')).toBe('/productos')
@@ -51,7 +51,7 @@ describe('routeTemplateFor', () => {
     expect(routeTemplateFor('/soporte')).toBe('/soporte')
   })
 
-  it('skips the panel and redirects, and folds unknown paths into the splat route', () => {
+  it('excludes panel and redirect URLs and groups unknown paths under a single fallback route', () => {
     expect(routeTemplateFor('/admin')).toBeNull()
     expect(routeTemplateFor('/admin/productos')).toBeNull()
     expect(routeTemplateFor('/vendedores')).toBeNull()
@@ -70,8 +70,8 @@ const visit = (referrer: string, extra: { pathname?: string; search?: string } =
     origin: 'https://sanyi.com.ar',
   })
 
-describe('channelFor', () => {
-  it('reads the referring site', () => {
+describe('Attributing visitor referral channels', () => {
+  it('identifies search engines and social networks from the referring URL', () => {
     expect(visit('https://www.google.com/')).toBe('google')
     expect(visit('https://www.google.com.ar/')).toBe('google')
     expect(visit('https://duckduckgo.com/')).toBe('search')
@@ -81,13 +81,13 @@ describe('channelFor', () => {
     expect(visit('https://some-blog.com/post')).toBe('other')
   })
 
-  it('treats no referrer, the site itself and bad referrers as direct', () => {
+  it('classifies missing, same-site, and malformed referrers as direct traffic', () => {
     expect(visit('')).toBe('direct')
     expect(visit('https://sanyi.com.ar/productos')).toBe('direct')
     expect(visit('not a url')).toBe('direct')
   })
 
-  it('prefers a price-list link, then a utm_source tag', () => {
+  it('prioritizes Price-list link attribution first, then campaign tags, over the referrer', () => {
     expect(visit('https://www.google.com/', { pathname: '/lista/abc' })).toBe('price_list')
     expect(visit('', { search: '?utm_source=ig' })).toBe('instagram')
     expect(visit('', { search: '?utm_source=WhatsApp' })).toBe('whatsapp')
@@ -95,8 +95,8 @@ describe('channelFor', () => {
   })
 })
 
-describe('normalizeSearch', () => {
-  it('trims, lowercases, drops one-letter searches, and truncates by Unicode code point', () => {
+describe('Normalizing catalog search queries for Site metrics', () => {
+  it('trims, lowercases, drops single-letter searches, and truncates safely by Unicode character', () => {
     expect(normalizeSearch('  Beam   260 ')).toBe('beam 260')
     expect(normalizeSearch('b')).toBeNull()
     const boundary = `${'a'.repeat(79)}💡z`
@@ -104,8 +104,8 @@ describe('normalizeSearch', () => {
   })
 })
 
-describe('summarizeMetrics', () => {
-  it('sums visits and link-to-site views, and merges top and empty searches', () => {
+describe('Summarizing Site metrics reports', () => {
+  it('totals visits and Price-list referrals and merges popular and zero-result searches', () => {
     const metrics: SiteMetrics = {
       totals: {
         product_views: 10,
@@ -174,8 +174,8 @@ const phone =
 const automated = (userAgent: string, webdriver = false, hostname = 'sanyilights.com.ar') =>
   isAutomatedVisit({ userAgent, webdriver, hostname })
 
-describe('isAutomatedVisit', () => {
-  it('lets phones and desktop browsers through', () => {
+describe('Filtering out automated traffic', () => {
+  it('counts real mobile and desktop browsers including devices whose names contain "bot"', () => {
     expect(automated(phone)).toBe(false)
     expect(
       automated(
@@ -185,7 +185,7 @@ describe('isAutomatedVisit', () => {
     expect(automated(phone, false, 'sanyi-web.vercel.app')).toBe(false)
   })
 
-  it('skips crawlers, headless and driven browsers, and local dev servers', () => {
+  it('ignores search crawlers, headless browsers, automated drivers, and local development hosts', () => {
     expect(
       automated(
         'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
@@ -203,13 +203,13 @@ describe('isAutomatedVisit', () => {
   })
 })
 
-describe('periodDays', () => {
+describe('Building daily Site metrics timelines', () => {
   const daily = [
     { day: '2026-12-02', views: 40, visitors: 25 },
     { day: '2026-12-04', views: 120, visitors: 69 },
   ]
 
-  it('spans the whole period, so 7 and 30 days differ even with three days of data', () => {
+  it('fills every day in the selected 7- or 30-day period even when few days have data', () => {
     const week = periodDays({ daily, tracking_since: '2026-12-02' }, 7, '2026-12-04')
     const month = periodDays({ daily, tracking_since: '2026-12-02' }, 30, '2026-12-04')
     expect(week.rows).toHaveLength(7)
@@ -219,31 +219,31 @@ describe('periodDays', () => {
     expect(month.historyDays).toBe(3)
   })
 
-  it('tells days before tracking apart from measured days without visits', () => {
+  it('distinguishes days before tracking began from measured days with zero visits', () => {
     const { rows } = periodDays({ daily, tracking_since: '2026-12-02' }, 7, '2026-12-04')
     expect(rows.map((row) => row.measured)).toEqual([false, false, false, false, true, true, true])
     expect(rows[5]).toEqual({ day: '2026-12-03', views: 0, visitors: 0, measured: true })
   })
 
-  it('counts the whole tracked history, not just the period', () => {
+  it('reports total tracked history length across periods', () => {
     const result = periodDays({ daily, tracking_since: '2026-10-01' }, 30, '2026-12-04')
     expect(result.historyDays).toBe(65)
     expect(result.rows.every((row) => row.measured)).toBe(true)
   })
 
-  it('treats every day as measured when the report has no tracking_since', () => {
+  it('treats all days as measured when no tracking start date is recorded', () => {
     const result = periodDays({ daily }, 7, '2026-12-04')
     expect(result.since).toBeNull()
     expect(result.historyDays).toBeNull()
     expect(result.rows.every((row) => row.measured)).toBe(true)
   })
 
-  it('keeps a day the report returned from just before the period', () => {
+  it('retains a boundary day returned just before the requested period', () => {
     const { rows } = periodDays({ daily, tracking_since: '2026-12-02' }, 2, '2026-12-04')
     expect(rows.map((row) => row.day)).toEqual(['2026-12-02', '2026-12-03', '2026-12-04'])
   })
 
-  it('reads today in Buenos Aires, not UTC', () => {
+  it('determines the current reporting day using Buenos Aires local time', () => {
     expect(todayInBuenosAires(new Date('2026-12-05T01:30:00Z'))).toBe('2026-12-04')
   })
 })
@@ -257,8 +257,8 @@ function fakeClient(
   return { client, rpc }
 }
 
-describe('createSupabaseSiteMetrics', () => {
-  it('drops events from automated browsers', async () => {
+describe('Recording and loading Site metrics', () => {
+  it('ignores Site metrics events from automated browsers', async () => {
     const { client, rpc } = fakeClient()
     await createSupabaseSiteMetrics(client, createMemoryTrackingSession({ visitorId: null })).track(
       { kind: 'whatsapp_click' },
@@ -267,7 +267,7 @@ describe('createSupabaseSiteMetrics', () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
-  it('normalizes searches and drops searches too short to be useful', async () => {
+  it('normalizes search events and ignores single-character queries', async () => {
     const { client, rpc } = fakeClient()
     const store = createSupabaseSiteMetrics(client, createMemoryTrackingSession())
 
@@ -282,7 +282,7 @@ describe('createSupabaseSiteMetrics', () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
-  it('never rejects when recording fails', async () => {
+  it('fails silently when recording a Site metrics event encounters a network error', async () => {
     const rpc = vi.fn(async () => {
       throw new Error('offline')
     })
@@ -292,7 +292,7 @@ describe('createSupabaseSiteMetrics', () => {
     await expect(store.track({ kind: 'whatsapp_click' })).resolves.toBeUndefined()
   })
 
-  it('rejects a failed or malformed report', async () => {
+  it('reports an error when the Site metrics report fails to load or is malformed', async () => {
     const failed = fakeClient({ data: null, error: { message: 'offline' } })
     await expect(createSupabaseSiteMetrics(failed.client).load(7)).rejects.toThrow(
       'No se pudieron cargar las métricas',
@@ -303,7 +303,7 @@ describe('createSupabaseSiteMetrics', () => {
     )
   })
 
-  it('rejects failed or malformed per-link numbers', async () => {
+  it('reports an error when per-link Price list metrics fail to load or are malformed', async () => {
     const failed = fakeClient({ data: null, error: { message: 'offline' } })
     await expect(createSupabaseSiteMetrics(failed.client).loadLinks(30)).rejects.toThrow(
       'No se pudieron cargar las métricas',
@@ -314,7 +314,7 @@ describe('createSupabaseSiteMetrics', () => {
     )
   })
 
-  it('drops web-vital samples from automated browsers and never rejects', async () => {
+  it('ignores Web Vitals from automated browsers and fails silently on network errors', async () => {
     const { client, rpc } = fakeClient()
     const automated = createSupabaseSiteMetrics(
       client,
@@ -346,7 +346,7 @@ describe('createSupabaseSiteMetrics', () => {
     ).resolves.toBeUndefined()
   })
 
-  it('loads the field p75 report and rejects a malformed one', async () => {
+  it('loads field performance metrics and rejects malformed responses', async () => {
     const vitals: WebVitalsReport = {
       since: '2026-12-01',
       rows: [
@@ -376,8 +376,8 @@ describe('createSupabaseSiteMetrics', () => {
   })
 })
 
-describe('summarizeWebVitals', () => {
-  it('groups rows into one p75 row per route, release and renderer, using LCP as samples', () => {
+describe('Summarizing field Web Vitals', () => {
+  it('groups field Web Vitals by route, release, and renderer using LCP sample counts', () => {
     const data: WebVitalsReport = {
       since: '2026-12-01',
       rows: [
@@ -427,7 +427,7 @@ describe('summarizeWebVitals', () => {
     ])
   })
 
-  it('labels the top attribution per metric in metric order', () => {
+  it('formats the slowest reported element for each metric in canonical order', () => {
     const data: WebVitalsReport = {
       since: null,
       rows: [],

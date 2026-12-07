@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test'
 import { QueryClient } from '@tanstack/react-query'
 import { clearPanelQueries, queryKeys } from './queries'
 
-describe('clearPanelQueries', () => {
-  it('evicts every panel read and metrics period, leaving public reads alone', () => {
+describe('Clearing private panel cache on sign-out', () => {
+  it('removes every private panel and Site metrics cache entry while keeping public catalog data', () => {
     const client = new QueryClient()
     const panelKeys = [
       queryKeys.priceListLinks,

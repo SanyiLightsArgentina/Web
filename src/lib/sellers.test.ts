@@ -22,8 +22,8 @@ function failing(error: unknown) {
   return fixture(() => ({ data: null, error }))
 }
 
-describe('createSupabaseSellerAccounts', () => {
-  it('lists the well-formed sellers the function returned', async () => {
+describe('Managing Seller accounts through the backend', () => {
+  it('lists valid Seller accounts and ignores malformed entries', async () => {
     const ana = { ...seller, id: 'u2', username: 'ana', disabled: true }
     const { store, invoke } = fixture(() => ({
       data: [ana, seller, { id: 'broken' }, null, 'nope'],
@@ -34,7 +34,7 @@ describe('createSupabaseSellerAccounts', () => {
     expect(invoke).toHaveBeenCalledWith('panel-users', { body: { action: 'list' } })
   })
 
-  it('rejects a create response without a seller or a password', async () => {
+  it('fails loudly if Seller creation returns an incomplete account or missing password', async () => {
     const noSeller = fixture(() => ({ data: { password: 's3cret' }, error: null }))
     await expect(noSeller.store.create('vendedor')).rejects.toThrow('No se pudo crear la cuenta.')
 
@@ -44,14 +44,14 @@ describe('createSupabaseSellerAccounts', () => {
     )
   })
 
-  it("shows the function's own message from a FunctionsHttpError", async () => {
+  it('surfaces the server error message when Seller management fails', async () => {
     const { store } = failing({
       context: { json: async () => ({ error: 'Ya existe una cuenta con ese usuario.' }) },
     })
     await expect(store.create('vendedor')).rejects.toThrow('Ya existe una cuenta con ese usuario.')
   })
 
-  it('falls back to the action message when the error body has none or cannot be read', async () => {
+  it('falls back to a clear action-specific error when the server error cannot be read', async () => {
     const unreadable = failing({
       context: {
         json: async () => {
@@ -81,21 +81,21 @@ const authSource = read('src/lib/auth.ts')
 const edgeFunction = read('supabase/functions/panel-users/index.ts')
 const devMock = read('scripts/dev-mock/server.mjs')
 
-describe('Panel contract: auth, Edge Function and dev mock agree', () => {
-  it('defines the panel domain once and builds the same emails', () => {
+describe('Keeping Seller username and domain rules aligned across environments', () => {
+  it('uses the same internal panel email domain across frontend, Edge Function, and local mock', () => {
     expect(authSource).toContain(`export const PANEL_DOMAIN = '${PANEL_DOMAIN}'`)
     expect(edgeFunction).toContain(`const DOMAIN = '${PANEL_DOMAIN}'`)
     expect(devMock).toContain(`@${PANEL_DOMAIN}`)
   })
 
-  it('defines the username rule once and mirrors it in both adapters', () => {
+  it('enforces the same Seller username format across frontend, Edge Function, and local mock', () => {
     expect(authSource).toContain(`export const PANEL_USERNAME = ${PANEL_USERNAME}`)
     expect(SELLER_USERNAME).toBe(PANEL_USERNAME)
     expect(edgeFunction).toContain(`const USERNAME = ${PANEL_USERNAME}`)
     expect(devMock).toContain(PANEL_USERNAME.toString())
   })
 
-  it('normalizes before validating and keeps the same boundaries', () => {
+  it('normalizes Seller usernames before validation and enforces length and character limits', () => {
     expect(normalizePanelUsername('  Vendedor_1 ')).toBe('vendedor_1')
     expect(PANEL_USERNAME.test(normalizePanelUsername(' Vendedor_1 '))).toBe(true)
     expect(PANEL_USERNAME.test('a')).toBe(false)

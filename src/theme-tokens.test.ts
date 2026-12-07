@@ -19,9 +19,9 @@ const themes = {
   dark: css.match(/\.dark\s*\{([^}]+)\}/)?.[1] ?? '',
 }
 
-describe('theme tokens', () => {
+describe('Theme contrast accessibility', () => {
   for (const [name, block] of Object.entries(themes)) {
-    it(`${name}: --input stands out from the background and cards`, () => {
+    it(`${name} theme keeps input borders visibly distinct from page and card backgrounds`, () => {
       const input = lightness(block, 'input')
       for (const surface of ['background', 'card']) {
         expect(Math.abs(input - lightness(block, surface))).toBeGreaterThanOrEqual(4)

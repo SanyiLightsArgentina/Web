@@ -19,13 +19,13 @@ const image = fakeFile('Studio Shot.PNG', 'image/png', 1200)
 const pdf = fakeFile('manual técnico.pdf', 'application/pdf', 1200)
 const video = fakeFile('demo.webm', 'video/webm', 1200)
 
-describe('media paths', () => {
-  it('sanitizes every path segment', () => {
+describe('Organizing uploaded media paths', () => {
+  it('sanitizes unsafe characters in uploaded filenames and path segments', () => {
     expect(sanitizePathSegment('SPL LED/800')).toBe('SPL_LED_800')
     expect(sanitizePathSegment('   ')).toBe('archivo')
   })
 
-  it('keeps product assets inside the product namespace', () => {
+  it('stores Product images, documents, and videos under the Product media folder', () => {
     expect(mediaDestination({ kind: 'product-image', model: 'SPL LED/800' }, image, 'id1')).toEqual(
       {
         bucket: 'product-images',
@@ -44,7 +44,7 @@ describe('media paths', () => {
     )
   })
 
-  it('keeps site media out of the product namespace', () => {
+  it('stores Site section videos, client logos, and Price list photos outside the Product folder', () => {
     expect(mediaDestination({ kind: 'site-video', section: 'hero' }, video, 'id5').path).toBe(
       'site/hero/id5.webm',
     )
@@ -58,13 +58,13 @@ describe('media paths', () => {
     })
   })
 
-  it('maps mp4 names to the right content type', () => {
+  it('detects MP4 video content type from uppercase filenames when the browser omits it', () => {
     expect(contentTypeFor(fakeFile('clip.MP4', '', 100))).toBe('video/mp4')
   })
 })
 
-describe('media validation', () => {
-  it('caps hero video uploads at 10 MB', () => {
+describe('Validating uploaded media files', () => {
+  it('enforces the 10 MB size limit on hero videos without restricting other Site section videos', () => {
     const hero = { kind: 'site-video', section: 'hero' } as const
     expect(validateMedia(hero, fakeFile('hero.mp4', 'video/mp4', 10_000_000))).toBeNull()
     const oversized = fakeFile('hero.mp4', 'video/mp4', 10_000_001)
@@ -72,7 +72,7 @@ describe('media validation', () => {
     expect(validateMedia({ kind: 'site-video', section: 'videos' }, oversized)).toBeNull()
   })
 
-  it('accepts the supported logo formats and rejects the rest', () => {
+  it('accepts supported client logo formats and rejects GIFs or oversized images', () => {
     expect(validateMedia({ kind: 'client-logo', clientId: '1' }, image)).toBeNull()
     expect(
       validateMedia({ kind: 'client-logo', clientId: '1' }, fakeFile('x.gif', 'image/gif', 1200)),
@@ -85,7 +85,7 @@ describe('media validation', () => {
     ).toMatch(/10 MB/)
   })
 
-  it('rejects gifs, non-videos and empty files', () => {
+  it('rejects animated GIFs, non-video files, and empty files', () => {
     expect(
       validateMedia({ kind: 'product-image', model: 'A' }, fakeFile('x.gif', 'image/gif', 1200)),
     ).toMatch(/estática/)
@@ -102,8 +102,8 @@ describe('media validation', () => {
   })
 })
 
-describe('media removal', () => {
-  it('resolves the original Product image and every optimized variant', () => {
+describe('Resolving files to delete during cleanup', () => {
+  it('includes the original Product image and all optimized size variants for cleanup', () => {
     const original = publicUrl('product-images', 'products/A/id_shot.png')
     const detail = publicUrl('product-images', 'products/A/id_shot.png/optimized-v1/detail.webp')
     const expected = [
@@ -116,7 +116,7 @@ describe('media removal', () => {
     expect(mediaObjectPaths(detail)).toEqual(expected)
   })
 
-  it('leaves non-image and foreign URLs alone', () => {
+  it('leaves non-image files and external URLs untouched during variant cleanup', () => {
     expect(mediaObjectPaths(publicUrl('product-images', 'clients/1/logo.png'))).toEqual([
       { bucket: 'product-images', path: 'clients/1/logo.png' },
     ])
@@ -128,8 +128,8 @@ describe('media removal', () => {
   })
 })
 
-describe('managed media namespaces', () => {
-  it('only lets publication retire objects this site uploads', async () => {
+describe('Restricting cleanup to site-managed uploads', () => {
+  it('only deletes files in folders managed by the admin uploader', async () => {
     const { isManagedMediaObject } = await import('./media')
     expect(
       isManagedMediaObject({

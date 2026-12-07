@@ -36,8 +36,8 @@ async function renderSellers(auth: AdminAuthStore, parts: Parameters<typeof test
   )
 }
 
-describe('SellersRoute', () => {
-  it('signs a seller in with a pasted password and opens their links', async () => {
+describe('Seller portal access and workspace', () => {
+  it('signs a Seller in with trimmed pasted credentials and opens their Price-list links', async () => {
     const seller: PanelUser = { id: 'u2', username: 'juan', role: 'seller' }
     const authenticate = vi.fn(async () => seller)
     await renderSellers({
@@ -58,7 +58,7 @@ describe('SellersRoute', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Mis links' })).toBeTruthy()
   })
 
-  it('sends a signed-in admin to the admin panel', async () => {
+  it('redirects a signed-in admin from the Seller portal to the admin panel', async () => {
     const admin: PanelUser = { id: 'u1', username: 'sanyi', role: 'admin' }
     await renderSellers({
       authenticate: async () => admin,
@@ -70,7 +70,7 @@ describe('SellersRoute', () => {
     expect(await screen.findByTestId('location')).toHaveTextContent('/admin')
   })
 
-  it('shows a seller only their links and what their clients saw', async () => {
+  it('restricts a Seller to their own Price-list links and client activity metrics', async () => {
     const seller: PanelUser = { id: 'u2', username: 'juan', role: 'seller' }
     const link: PriceListLink = {
       id: 'l1',

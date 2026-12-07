@@ -44,8 +44,8 @@ function wrapperWith(parts: { media: Backend['media']; priceList: Partial<Backen
   )
 }
 
-describe('usePriceListAdmin', () => {
-  it('publishes the new list and retires the photos it dropped', async () => {
+describe('Managing Price list media on admin edits', () => {
+  it('publishes a replacement Price list and removes photos no longer referenced', async () => {
     const oldImage = 'https://cdn.test/price-list/old.webp'
     const newImage = 'https://cdn.test/price-list/new.webp'
     const replaceAll = vi.fn(async () => 4)
@@ -68,7 +68,7 @@ describe('usePriceListAdmin', () => {
     expect(media.removed).toEqual([oldImage])
   })
 
-  it('retires an item photo only after the delete runs', async () => {
+  it('removes a deleted Price list item photo only after deletion succeeds', async () => {
     const image = 'https://cdn.test/price-list/item.webp'
     const deleteItem = vi.fn(async () => {})
     const media = inMemoryMediaPublication()
@@ -89,7 +89,7 @@ describe('usePriceListAdmin', () => {
     expect(media.removed).toEqual([image])
   })
 
-  it('retires a replaced item photo and keeps the one in place', async () => {
+  it('removes a replaced Price list item photo while keeping an unchanged photo', async () => {
     const oldImage = 'https://cdn.test/price-list/old.webp'
     const newImage = 'https://cdn.test/price-list/new.webp'
     const saveItem = vi.fn(async () => {})

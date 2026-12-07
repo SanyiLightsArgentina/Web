@@ -85,8 +85,8 @@ function harness(auth: AdminAuthStore) {
   return { client, ...hook }
 }
 
-describe('useAdminSession', () => {
-  it('evicts panel reads on sign-out', async () => {
+describe('Panel session lifecycle', () => {
+  it('clears cached private panel data when signing out', async () => {
     const { auth } = fakeAuth(admin)
     const { client, result } = harness(auth)
 
@@ -100,7 +100,7 @@ describe('useAdminSession', () => {
     expectPanelEvicted(client)
   })
 
-  it('evicts panel reads when a different account replaces the current one', async () => {
+  it('clears cached private panel data when switching to a different account', async () => {
     const { auth, emit } = fakeAuth(admin)
     const { client, result } = harness(auth)
 
@@ -118,7 +118,7 @@ describe('useAdminSession', () => {
     expect(client.getQueryData(queryKeys.sellers)).toEqual(['own'])
   })
 
-  it('keeps the session and toasts when logout fails', async () => {
+  it('keeps the active session and alerts the user when sign-out fails', async () => {
     const { auth } = fakeAuth(admin, {
       signOut: async () => {
         throw new Error('Sin red')
@@ -139,7 +139,7 @@ describe('useAdminSession', () => {
     expect(screen.getByText('Sin red')).toBeTruthy()
   })
 
-  it('clears isLoggingIn when sign-in fails', async () => {
+  it('unlocks the login form after a failed sign-in attempt', async () => {
     const { auth } = fakeAuth(null, {
       authenticate: async () => {
         throw new Error('Credenciales inválidas')

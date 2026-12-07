@@ -65,8 +65,8 @@ function constraintValues(name: string): Array<string> {
   return Array.from(constraintLine(name).matchAll(/'([^']*)'/g), (entry) => entry[1]).sort()
 }
 
-describe('Price list and Site metrics rules: TS and SQL agree', () => {
-  it('uses the same price-list column lengths and row cap', () => {
+describe('Keeping client and database rules aligned for Price list and Site metrics', () => {
+  it('enforces the same Price list field length limits and maximum item count in client and database', () => {
     expect(constraintLimit('price_list_items_sector_check')).toBe(PRICE_LIST_LIMITS.sector)
     expect(constraintLimit('price_list_items_family_check')).toBe(PRICE_LIST_LIMITS.family)
     expect(constraintLimit('price_list_items_name_check')).toBe(PRICE_LIST_LIMITS.name)
@@ -80,7 +80,7 @@ describe('Price list and Site metrics rules: TS and SQL agree', () => {
     )
   })
 
-  it('uses the same site_events enums and query length cap', () => {
+  it('enforces the same Site metrics event types and search query length limit in client and database', () => {
     expect(constraintValues('site_events_source_check')).toEqual([...SITE_EVENT_SOURCES].sort())
     expect(extractQuotedList(/p_source not in \(([^)]+)\)/)).toEqual([...SITE_EVENT_SOURCES].sort())
     expect(constraintValues('site_events_kind_check')).toEqual([...SITE_EVENT_KINDS].sort())
@@ -93,7 +93,7 @@ describe('Price list and Site metrics rules: TS and SQL agree', () => {
     expect(extractLimit(/left\(p_query,\s*(\d+)\)/)).toBe(MAX_QUERY_LENGTH)
   })
 
-  it('rejects in TS what SQL would reject in a price-list CSV, before any request', () => {
+  it('rejects oversized Price list spreadsheets client-side before sending a request', () => {
     const header = 'sector;familia;nombre;modelo;precio;unidad;embalaje;nuevo;imagen'
     const longName = 'x'.repeat(PRICE_LIST_LIMITS.name + 1)
     const longSector = 's'.repeat(PRICE_LIST_LIMITS.sector + 1)

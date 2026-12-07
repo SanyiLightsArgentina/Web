@@ -7,8 +7,8 @@ const resize = vi.fn(async () => new Blob(['webp'], { type: 'image/webp' }))
 const target = { kind: 'product-image', model: 'Lamp' } as const
 const image = () => new File(['image'], 'lamp.png', { type: 'image/png' })
 
-describe('media upload session', () => {
-  it('stores only the optimized variants and retries only failed ones', async () => {
+describe('Uploading Product media files', () => {
+  it('uploads only optimized image sizes and retries only failed sizes', async () => {
     let fail = true
     const store = {
       remove: vi.fn(),
@@ -42,7 +42,7 @@ describe('media upload session', () => {
     expect(store.remove).not.toHaveBeenCalled()
   })
 
-  it('reports a failed variant only after its sibling uploads settle', async () => {
+  it('waits for sibling image uploads to settle before reporting a failure', async () => {
     let finishDetail!: () => void
     const store = {
       remove: vi.fn(),
@@ -69,7 +69,7 @@ describe('media upload session', () => {
     await expect(result).rejects.toThrow('offline')
   })
 
-  it('retains completed files across partial resolution and failed Product saving', async () => {
+  it('reuses already-uploaded files across retries after a partial upload or failed Product save', async () => {
     let fail = true
     const store = {
       remove: vi.fn(),
@@ -104,7 +104,7 @@ describe('media upload session', () => {
     expect(draft.contents.every((item) => item.type === 'file')).toBe(true)
   })
 
-  it('isolates different targets and editor sessions and deduplicates concurrent uploads', async () => {
+  it('deduplicates concurrent uploads of the same file while isolating different Products and sessions', async () => {
     const store = {
       remove: vi.fn(),
       upload: vi.fn(async (_bucket: string, path: string) => `https://example.com/${path}`),
@@ -120,7 +120,7 @@ describe('media upload session', () => {
     expect(store.upload).toHaveBeenCalledTimes(3)
   })
 
-  it('rejects validation and empty upload results without caching failure', async () => {
+  it('rejects invalid files and empty upload responses without caching the failure', async () => {
     const store = {
       remove: vi.fn(),
       upload: vi.fn().mockResolvedValueOnce('').mockResolvedValueOnce('uploaded'),

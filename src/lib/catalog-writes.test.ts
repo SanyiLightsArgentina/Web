@@ -16,8 +16,8 @@ const draft = {
   new: true,
 } as ProductDraft & { created_at: string; updated_at: string }
 
-describe('productWritePayload', () => {
-  it('strips identity and server-managed timestamps', () => {
+describe('Preparing a Product to save', () => {
+  it('strips database identity and server-managed timestamps before saving a Product', () => {
     const payload = productWritePayload(draft)
     expect(payload).not.toHaveProperty('id')
     expect(payload).not.toHaveProperty('created_at')

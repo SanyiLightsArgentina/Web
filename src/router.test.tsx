@@ -44,7 +44,7 @@ async function renderIntentLink({ preload, target }: { preload?: false; target?:
   return { loader, link: await screen.findByRole('link', { name: 'Siguiente' }) }
 }
 
-it('never warms a link that opens another tab', async () => {
+it('does not preload links that open in a new tab', async () => {
   const { loader, link } = await renderIntentLink({ target: '_blank' })
   fireEvent.mouseEnter(link)
   fireEvent.focus(link)

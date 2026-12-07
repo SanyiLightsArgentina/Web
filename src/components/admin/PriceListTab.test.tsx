@@ -48,8 +48,8 @@ function renderTab(backend: Backend) {
   )
 }
 
-describe('PriceListTab upload', () => {
-  it('warns that publishing takes the active links down, then shows them revoked', async () => {
+describe('Publishing a new Price list', () => {
+  it('warns that publishing invalidates active Price-list links and marks them revoked afterward', async () => {
     let links = [link('a', null), link('b', null), link('c', '2026-12-02T12:00:00Z')]
     const replaceAll = vi.fn(async () => {
       links = links.map((entry) => ({ ...entry, revoked_at: entry.revoked_at ?? 'now' }))
@@ -80,8 +80,8 @@ describe('PriceListTab upload', () => {
   })
 })
 
-describe('PriceListTab item editor', () => {
-  it('retires the old photo when an edit publishes a new one', async () => {
+describe('Editing a Price list item', () => {
+  it('removes the replaced item photo from storage after saving a new one', async () => {
     const oldImage = 'https://cdn.test/price-list/old.webp'
     const newImage = 'https://cdn.test/price-list/new.webp'
     const saved = equipment({ name: 'Beam', image: oldImage })
