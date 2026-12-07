@@ -29,3 +29,6 @@ supabase/.temp/
 
 # bun run dev:mock: pid and URLs of the running mock
 .dev-mock.json
+
+# Wrangler local state
+.wrangler/
