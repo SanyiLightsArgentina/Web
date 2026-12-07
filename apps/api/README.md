@@ -7,7 +7,7 @@
 
 Enable R2 and register the account's `workers.dev` subdomain in Cloudflare. R2 buckets stay private and the Worker serves public reads under `/media/<key>`. Keep object keys immutable. D1 is bound for future migrations under `apps/api/migrations/`. This setup starts with an empty database.
 
-Run these commands from `apps/api`. The D1 IDs pin each deployment to its existing database. For GitHub Actions, set repository secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` with an account-scoped token that can edit Workers Scripts, D1, and Workers R2 Storage. Run **Deploy Cloudflare Worker** manually for the selected environment.
+Sign in to Wrangler and run these commands from `apps/api`. The D1 IDs pin each deployment to its existing database.
 
 ```sh
 npx --yes wrangler@4.171.1 deploy --env staging
