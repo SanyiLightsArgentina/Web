@@ -263,7 +263,7 @@ export function MediaField({
                     className={
                       field === 'contents'
                         ? 'flex gap-1'
-                        : 'absolute bottom-2 right-2 bg-black bg-opacity-50 rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity'
+                        : 'absolute bottom-2 right-2 bg-black/50 rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity'
                     }
                   >
                     <Button
