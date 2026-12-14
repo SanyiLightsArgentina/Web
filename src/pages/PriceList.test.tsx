@@ -140,3 +140,35 @@ it('searches across all Price list sectors and displays "Consultar" for unpriced
   expect(screen.getByRole('heading', { name: /Resultados para/ })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /Láser RGB 10W/ })).toHaveTextContent('Consultar')
 })
+
+it('paginates large Price list result sets and loads more on demand', async () => {
+  const user = userEvent.setup()
+  const largeList: PriceList = {
+    updated_on: '2026-12-01',
+    sectors: ['Iluminación'],
+    items: Array.from({ length: 75 }, (_, index) => ({
+      id: index + 1,
+      sector: 'Iluminación',
+      family: 'Beam',
+      name: `Beam ${index + 1}`,
+      model: `SPL-${index + 1}`,
+      price: 1000 + index,
+      price_per: 'unit',
+      pack_type: 'Caja',
+      pack_qty: 2,
+      pack_area: null,
+      is_new: false,
+      image: '',
+    })),
+  }
+  await renderAt(
+    'large',
+    vi.fn(async () => largeList),
+  )
+  await user.type(await screen.findByRole('searchbox', { name: /Buscar equipo/ }), 'beam')
+  expect(screen.getByRole('button', { name: /Beam 60/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Beam 61/ })).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: /Ver más \(15\)/ }))
+  expect(screen.getByRole('button', { name: /Beam 75/ })).toBeInTheDocument()
+})

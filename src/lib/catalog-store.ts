@@ -6,9 +6,14 @@ import type { SiteSettings } from '@/lib/site-settings'
 import { publishedProductMedia } from './product-media'
 import { createSiteSectionStore } from './site-section-store'
 
+/** Columns needed by catalog grids, search, downloads and admin overview; excludes heavy technical_description blobs. */
+export const CATALOG_PRODUCT_COLUMNS =
+  'id, model, description, category_id, images, contents, videos, new'
+
 /** Everything the public site reads, behind one adapter seam. */
 export interface CatalogReadStore {
   loadProducts(): Promise<Array<Product>>
+  loadProductDetail?: (model: string) => Promise<Pick<Product, 'technical_description'> | null>
   loadCategories(): Promise<Array<Category>>
   loadSiteSettings(): Promise<SiteSettings>
 }
@@ -34,7 +39,7 @@ export function createSupabaseCatalogStore(client: SupabaseClient) {
     async loadProducts() {
       const { data, error } = await client
         .from('products')
-        .select('*')
+        .select(CATALOG_PRODUCT_COLUMNS)
         .order('created_at', { ascending: false })
         .returns<Array<Product>>()
 
@@ -42,6 +47,19 @@ export function createSupabaseCatalogStore(client: SupabaseClient) {
         throw new Error('No se pudieron cargar los productos')
       }
       return data ?? []
+    },
+
+    async loadProductDetail(model: string) {
+      const { data, error } = await client
+        .from('products')
+        .select('technical_description')
+        .eq('model', model)
+        .maybeSingle<Pick<Product, 'technical_description'>>()
+
+      if (error) {
+        throw new Error('No se pudo cargar el producto')
+      }
+      return data ?? null
     },
 
     async loadCategories() {

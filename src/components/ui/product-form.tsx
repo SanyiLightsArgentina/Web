@@ -14,6 +14,7 @@ import {
 } from './select'
 import type { Product } from '@/data/products'
 import type { Category } from '@/lib/catalog'
+import { useProductTechnicalDescription } from '@/hooks/use-catalog'
 import { toast } from '@/hooks/use-toast'
 import { productMedia, productMediaFields } from '@/lib/product-media'
 import type { ProductDetailsDraft, ProductMedia } from '@/lib/product-media'
@@ -47,11 +48,22 @@ export function ProductForm({
   const [prevProduct, setPrevProduct] = useState(product)
   const [formData, setFormData] = useState(() => productDetails(product))
   const [media, setMedia] = useState(() => productMedia(product))
+  const [loadedDetailFor, setLoadedDetailFor] = useState<string | null>(null)
 
   if (prevProduct !== product) {
     setPrevProduct(product)
     setFormData(productDetails(product))
     setMedia(productMedia(product))
+    setLoadedDetailFor(null)
+  }
+
+  const detail = useProductTechnicalDescription(product)
+  if (product && detail.isLoaded && loadedDetailFor !== product.model) {
+    setLoadedDetailFor(product.model)
+    setFormData((previous) => ({
+      ...previous,
+      technical_description: detail.technicalDescription,
+    }))
   }
 
   const effectiveCategoryId =
@@ -78,7 +90,7 @@ export function ProductForm({
     }
   }
 
-  const busy = loading
+  const busy = loading || detail.isPending
   return (
     <div className="bg-white rounded-lg border p-6 max-w-4xl mx-auto product-form-container">
       <div className="mb-6">

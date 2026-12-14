@@ -21,6 +21,16 @@ export function productsQueryOptions(backend: Backend) {
   })
 }
 
+export function productDetailQueryOptions(backend: Backend, model: string) {
+  return queryOptions({
+    queryKey: queryKeys.productDetail(model),
+    queryFn: async () =>
+      backend.catalog.loadProductDetail ? backend.catalog.loadProductDetail(model) : null,
+    staleTime: SUPABASE_STALE_TIME_MS,
+    gcTime: SUPABASE_GC_TIME_MS,
+  })
+}
+
 export function categoriesQueryOptions(backend: Backend) {
   return queryOptions({
     queryKey: queryKeys.categories,
@@ -51,6 +61,7 @@ export function ensureCatalog(queryClient: QueryClient, backend: Backend) {
 export function resetCatalog(queryClient: QueryClient): Promise<void> {
   return Promise.all([
     queryClient.resetQueries({ queryKey: queryKeys.products }),
+    queryClient.resetQueries({ queryKey: ['product-detail'] }),
     queryClient.resetQueries({ queryKey: queryKeys.categories }),
     queryClient.resetQueries({ queryKey: queryKeys.siteSettings }),
   ]).then(() => undefined)

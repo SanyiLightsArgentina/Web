@@ -470,6 +470,8 @@ function Tile({
   )
 }
 
+const CARDS_PAGE_SIZE = 60
+
 function Cards({
   items,
   onOpen,
@@ -479,6 +481,12 @@ function Cards({
   onOpen: (item: PriceListItem) => void
   siteIndex: ReadonlyMap<string, string>
 }) {
+  const [prevItems, setPrevItems] = useState(items)
+  const [limit, setLimit] = useState(CARDS_PAGE_SIZE)
+  if (prevItems !== items) {
+    setPrevItems(items)
+    setLimit(CARDS_PAGE_SIZE)
+  }
   if (!items.length) {
     return (
       <p className="py-10 text-lg text-muted-foreground">
@@ -486,45 +494,59 @@ function Cards({
       </p>
     )
   }
+  const visible = items.length > limit ? items.slice(0, limit) : items
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2.5 sm:gap-3.5">
-      {items.map((item) => {
-        const price = formatPrice(item.price)
-        return (
+    <>
+      <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2.5 sm:gap-3.5">
+        {visible.map((item) => {
+          const price = formatPrice(item.price)
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onOpen(item)}
+              className="flex flex-col overflow-hidden rounded-[14px] border bg-card text-left transition hover:-translate-y-0.5 hover:border-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+            >
+              <div className="relative w-full">
+                <Photo src={item.image} />
+                {item.is_new && (
+                  <span className="absolute left-2.5 top-2.5 rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-white">
+                    Nuevo
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-1 flex-col gap-0.5 px-3 pt-2.5 pb-3">
+                <span className="text-[15px] font-bold leading-snug">{item.name}</span>
+                <span className="text-[13px] text-muted-foreground break-words">{item.model}</span>
+                <span className="mt-auto pt-2 text-lg sm:text-[19px] font-extrabold whitespace-nowrap">
+                  {price ?? 'Consultar'}
+                </span>
+                {price && item.price_per && (
+                  <span className="text-xs text-muted-foreground">{formatPricePer(item)}</span>
+                )}
+                {siteModelFor(item, siteIndex) && (
+                  <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                    <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Ficha y videos
+                  </span>
+                )}
+              </div>
+            </button>
+          )
+        })}
+      </div>
+      {items.length > limit && (
+        <div className="mt-6 text-center">
           <button
-            key={item.id}
             type="button"
-            onClick={() => onOpen(item)}
-            className="flex flex-col overflow-hidden rounded-[14px] border bg-card text-left transition hover:-translate-y-0.5 hover:border-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+            onClick={() => setLimit((value) => value + CARDS_PAGE_SIZE * 2)}
+            className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-foreground px-5 text-sm font-semibold hover:bg-muted"
           >
-            <div className="relative w-full">
-              <Photo src={item.image} />
-              {item.is_new && (
-                <span className="absolute left-2.5 top-2.5 rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-white">
-                  Nuevo
-                </span>
-              )}
-            </div>
-            <div className="flex flex-1 flex-col gap-0.5 px-3 pt-2.5 pb-3">
-              <span className="text-[15px] font-bold leading-snug">{item.name}</span>
-              <span className="text-[13px] text-muted-foreground break-words">{item.model}</span>
-              <span className="mt-auto pt-2 text-lg sm:text-[19px] font-extrabold whitespace-nowrap">
-                {price ?? 'Consultar'}
-              </span>
-              {price && item.price_per && (
-                <span className="text-xs text-muted-foreground">{formatPricePer(item)}</span>
-              )}
-              {siteModelFor(item, siteIndex) && (
-                <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
-                  <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                  Ficha y videos
-                </span>
-              )}
-            </div>
+            Ver más ({items.length - limit})
           </button>
-        )
-      })}
-    </div>
+        </div>
+      )}
+    </>
   )
 }
 

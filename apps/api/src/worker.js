@@ -31,7 +31,15 @@ app.use(
     exposeHeaders: ['Accept-Ranges', 'Content-Range', 'ETag'],
   }),
 )
-app.get('/media/*', (c) => serveMedia(c.req.raw, c.env.MEDIA))
+app.get('/media/*', (c) => {
+  let waitUntil
+  try {
+    waitUntil = (promise) => c.executionCtx.waitUntil(promise)
+  } catch {
+    waitUntil = undefined
+  }
+  return serveMedia(c.req.raw, c.env.MEDIA, { waitUntil })
+})
 app.all(
   '/media/*',
   () => new Response(null, { status: 405, headers: { Allow: mediaMethods.join(', ') } }),

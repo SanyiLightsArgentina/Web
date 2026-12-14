@@ -46,18 +46,22 @@ export default function Support() {
       downloadsByProduct,
     }
   }, [products])
-  const availableCategories = useMemo(
-    () => categories.filter((c) => downloadable.some((p) => p.category_id === c.id)),
-    [categories, downloadable],
+  const availableCategories = useMemo(() => {
+    const categoryIds = new Set(downloadable.map((product) => product.category_id))
+    return categories.filter((c) => categoryIds.has(c.id))
+  }, [categories, downloadable])
+  const filtered = useMemo(
+    () =>
+      applyCatalogQuery(
+        downloadable,
+        { text: search, categoryId: category === 'all' ? null : Number(category), onlyNew },
+        categories,
+      ).map((product) => ({
+        ...presentProduct(product),
+        files: downloadsByProduct.get(product) ?? [],
+      })),
+    [downloadable, search, category, onlyNew, categories, downloadsByProduct],
   )
-  const filtered = applyCatalogQuery(
-    downloadable,
-    { text: search, categoryId: category === 'all' ? null : Number(category), onlyNew },
-    categories,
-  ).map((product) => ({
-    ...presentProduct(product),
-    files: downloadsByProduct.get(product) ?? [],
-  }))
   const reset = () => {
     setSearch('')
     setCategory('all')

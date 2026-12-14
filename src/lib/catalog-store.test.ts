@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'bun:test'
-import { createSupabaseCatalogStore } from './catalog-store'
+import { describe, expect, it, vi } from 'bun:test'
+import { CATALOG_PRODUCT_COLUMNS, createSupabaseCatalogStore } from './catalog-store'
 import { parseSiteSettings } from './site-settings'
 
 type Response = {
@@ -94,4 +94,45 @@ it('aborts media reference scanning when Site sections cannot be loaded', async 
     site_settings: { error: { message: 'offline', code: '500' } },
   })
   await expect(store.loadReferencedMediaUrls()).rejects.toThrow()
+})
+
+it('selects slim Product columns for catalog reads and loads technical_description on demand', async () => {
+  const select = vi.fn()
+  const eq = vi.fn()
+  const client: any = {
+    from() {
+      return {
+        select(columns: string) {
+          select(columns)
+          return {
+            order: () => ({
+              returns: async () => ({
+                data: [{ id: 1, model: 'SPL-800', description: 'Beam', category_id: 1, new: true }],
+                error: null,
+              }),
+            }),
+            eq(column: string, value: string) {
+              eq(column, value)
+              return {
+                maybeSingle: async () => ({
+                  data: { technical_description: 'Full DMX specs' },
+                  error: null,
+                }),
+              }
+            },
+          }
+        },
+      }
+    },
+  }
+  const store = createSupabaseCatalogStore(client)
+  const products = await store.loadProducts()
+  expect(select).toHaveBeenCalledWith(CATALOG_PRODUCT_COLUMNS)
+  expect(CATALOG_PRODUCT_COLUMNS).not.toContain('technical_description')
+  expect(products).toHaveLength(1)
+
+  const detail = await store.loadProductDetail('SPL-800')
+  expect(select).toHaveBeenCalledWith('technical_description')
+  expect(eq).toHaveBeenCalledWith('model', 'SPL-800')
+  expect(detail).toEqual({ technical_description: 'Full DMX specs' })
 })

@@ -8,12 +8,14 @@ export const queryClient = new QueryClient({
   },
 })
 
+const productDetailKey = ['product-detail'] as const
 const siteMetricsKey = ['site-metrics'] as const
 const linkMetricsKey = ['link-metrics'] as const
 const webVitalsKey = ['web-vitals'] as const
 
 export const queryKeys = {
   products: ['products'] as const,
+  productDetail: (model: string) => [...productDetailKey, model] as const,
   categories: ['categories'] as const,
   siteSettings: ['site-settings'] as const,
   priceList: (token: string) => ['price-list', token] as const,
@@ -60,7 +62,7 @@ export type WriteKind =
   | 'seller'
 
 const dependents: Record<WriteKind, ReadonlyArray<ReadonlyArray<string>>> = {
-  product: [queryKeys.products],
+  product: [queryKeys.products, productDetailKey],
   // Renaming or removing a Category changes the label stored on every Product.
   category: [queryKeys.products, queryKeys.categories],
   // The catalog order is derived from site settings, so products need no refetch.

@@ -9,6 +9,8 @@ import { ProductCard } from '@/components/ui/product-card'
 import { useCatalog } from '@/hooks/use-catalog'
 import { useTrackSearch } from '@/hooks/use-track'
 
+const RESULTS_PAGE_SIZE = 20
+
 export const SearchDialog = ({
   open,
   onOpenChange,
@@ -19,16 +21,24 @@ export const SearchDialog = ({
   onCloseAutoFocus: (event: Event) => void
 }) => {
   const [searchQuery, setSearchQuery] = useState('')
+  const [resultLimit, setResultLimit] = useState(RESULTS_PAGE_SIZE)
   const { products } = useCatalog()
   const featuredProducts = newProducts(products, 8)
   const hasQuery = searchQuery.trim() !== ''
   const searchResults = hasQuery ? applyCatalogQuery(products, { text: searchQuery }) : []
+  const visibleResults =
+    searchResults.length > resultLimit ? searchResults.slice(0, resultLimit) : searchResults
   useTrackSearch(searchQuery, searchResults.length)
+
+  const updateQuery = (next: string) => {
+    setSearchQuery(next)
+    setResultLimit(RESULTS_PAGE_SIZE)
+  }
 
   const handleOpenChange = (newOpen: boolean) => {
     onOpenChange(newOpen)
     if (!newOpen) {
-      setSearchQuery('')
+      updateQuery('')
     }
   }
 
@@ -49,7 +59,7 @@ export const SearchDialog = ({
               placeholder="Buscar por modelo o descripción..."
               aria-label="Buscar productos"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => updateQuery(e.target.value)}
               className="pl-10 sm:pl-12 h-10 sm:h-12 text-sm sm:text-base"
             />
             {searchQuery && (
@@ -57,7 +67,7 @@ export const SearchDialog = ({
                 variant="ghost"
                 size="icon"
                 className="absolute right-2 top-1/2 transform -translate-y-1/2 h-6 w-6 sm:h-8 sm:w-8"
-                onClick={() => setSearchQuery('')}
+                onClick={() => updateQuery('')}
                 aria-label="Limpiar búsqueda"
               >
                 <X className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -95,16 +105,29 @@ export const SearchDialog = ({
               </div>
 
               {searchResults.length > 0 ? (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-                  {searchResults.map((product) => (
-                    <div key={product.model} className="w-full">
-                      <ProductCard
-                        product={presentProduct(product)}
-                        onNavigate={() => onOpenChange(false)}
-                      />
+                <>
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                    {visibleResults.map((product) => (
+                      <div key={product.model} className="w-full">
+                        <ProductCard
+                          product={presentProduct(product)}
+                          onNavigate={() => onOpenChange(false)}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  {searchResults.length > resultLimit && (
+                    <div className="text-center">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setResultLimit((value) => value + RESULTS_PAGE_SIZE)}
+                      >
+                        Ver más resultados ({searchResults.length - resultLimit})
+                      </Button>
                     </div>
-                  ))}
-                </div>
+                  )}
+                </>
               ) : (
                 <div className="text-center py-6 sm:py-8">
                   <p className="text-muted-foreground text-sm sm:text-base">

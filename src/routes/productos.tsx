@@ -34,6 +34,8 @@ export const Route = createFileRoute('/productos')({
     nuevos: searchText(search.nuevos),
     pagina: searchText(search.pagina),
   }),
+  // Filtering and pagination stay on /productos; only re-run ensureCatalog on route entry.
+  shouldReload: ({ cause }) => cause !== 'stay',
   loader: ({ context }) => ensureCatalog(context.queryClient, context.backend),
   component: Products,
   errorComponent: ProductsRouteError,
