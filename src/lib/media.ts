@@ -175,11 +175,16 @@ export function contentTypeFor(file: File): string {
 }
 
 const PUBLIC_OBJECT_MARKER = '/storage/v1/object/public/'
+const R2_MEDIA_BUCKETS = new Set(['product-images', 'product-videos', 'product-content'])
+const R2_PUBLIC_PREFIX = '/media/'
 
 /**
- * The storage objects behind one public media URL. Product images also own
- * their optimized variants, including the original an optimized URL came from
- * (legacy uploads stored it; new uploads store only the variants).
+ * The storage objects behind one public media URL, in either public form:
+ * Supabase Storage (`/storage/v1/object/public/<bucket>/<path>`) or the
+ * Cloudflare Worker media origin (`/media/<bucket>/<path>`, #102). Product
+ * images also own their optimized variants, including the original an
+ * optimized URL came from (legacy uploads stored it; new uploads store
+ * only the variants).
  */
 export function mediaObjectPaths(url: string): Array<MediaObject> {
   let parsed: URL
@@ -189,17 +194,26 @@ export function mediaObjectPaths(url: string): Array<MediaObject> {
     return []
   }
   const markerAt = parsed.pathname.indexOf(PUBLIC_OBJECT_MARKER)
-  if (markerAt === -1) {
+  const publicPathPattern =
+    markerAt !== -1
+      ? parsed.pathname.slice(markerAt + PUBLIC_OBJECT_MARKER.length)
+      : parsed.pathname.startsWith(R2_PUBLIC_PREFIX)
+        ? parsed.pathname.slice(R2_PUBLIC_PREFIX.length)
+        : null
+  if (publicPathPattern === null) {
     return []
   }
   let publicPath: string
   try {
-    publicPath = decodeURIComponent(parsed.pathname.slice(markerAt + PUBLIC_OBJECT_MARKER.length))
+    publicPath = decodeURIComponent(publicPathPattern)
   } catch {
     return []
   }
   const [bucket, ...segments] = publicPath.split('/')
   if (!bucket || segments.length === 0) {
+    return []
+  }
+  if (markerAt === -1 && !R2_MEDIA_BUCKETS.has(bucket)) {
     return []
   }
   const path = segments.join('/')
@@ -326,6 +340,55 @@ export function createMediaUploadSession(
     } finally {
       progress.pending = undefined
     }
+  }
+}
+
+/**
+ * Media writes through the Cloudflare Worker (#102): PUT/DELETE
+ * `/media/<bucket>/<path>` on the public media origin, authorized with the
+ * signed-in panel admin's access token. Public reads and URLs keep the
+ * Supabase bucket names, so stored URLs only change origin.
+ */
+export type MediaFetch = (input: string, init?: RequestInit) => Promise<Response>
+
+export function createR2MediaStore(
+  origin: string,
+  accessToken: () => Promise<string | null>,
+  fetchImpl: MediaFetch = (input, init) => fetch(input, init),
+): MediaStore {
+  const base = origin.replace(/\/+$/, '')
+  const urlFor = (bucket: string, path: string) =>
+    `${base}/media/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`
+  const authorized = async (): Promise<Record<string, string>> => {
+    const token = await accessToken()
+    return token ? { Authorization: `Bearer ${token}` } : {}
+  }
+  return {
+    async upload(bucket, path, file, cacheControl) {
+      const response = await fetchImpl(urlFor(bucket, path), {
+        method: 'PUT',
+        headers: {
+          ...(await authorized()),
+          'Content-Type': contentTypeFor(file),
+          'X-Cache-Control': cacheControl,
+        },
+        body: file,
+      })
+      if (!response.ok) {
+        throw new Error(`No se pudo subir el archivo (${response.status}). Volvé a intentar.`)
+      }
+      return urlFor(bucket, path)
+    },
+
+    async remove(bucket, path) {
+      const response = await fetchImpl(urlFor(bucket, path), {
+        method: 'DELETE',
+        headers: await authorized(),
+      })
+      if (!response.ok && response.status !== 404) {
+        throw new Error(`No se pudo borrar el archivo (${response.status}).`)
+      }
+    },
   }
 }
 

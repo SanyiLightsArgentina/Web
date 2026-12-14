@@ -54,26 +54,43 @@ const needsUrlParsing = /[\u0000- "'<>^\u0060{}\\\u007f-\uffff]/
 let configuredUrl: string | undefined
 let supabaseOrigin: string | undefined
 let supabasePublicPrefix: string | undefined
+let mediaOrigin: string | undefined
+let mediaPublicPrefix: string | undefined
 
-function refreshImageStorage(rawUrl: string | undefined): void {
-  if (rawUrl === configuredUrl) {
+function refreshImageStorage(rawUrl: string | undefined, rawMediaUrl: string | undefined): void {
+  const configured = `${rawUrl ?? ''}\n${rawMediaUrl ?? ''}`
+  if (configured === configuredUrl) {
     return
   }
-  configuredUrl = rawUrl
+  configuredUrl = configured
   imageUrlCache.clear()
   supabaseOrigin = undefined
   supabasePublicPrefix = undefined
-  if (!rawUrl) {
-    return
-  }
-  try {
-    const url = new URL(rawUrl)
-    supabaseOrigin = url.origin
-    if (url.protocol === 'https:' || url.protocol === 'http:') {
-      supabasePublicPrefix = url.origin + publicPath
+  mediaOrigin = undefined
+  mediaPublicPrefix = undefined
+  if (rawUrl) {
+    try {
+      const url = new URL(rawUrl)
+      supabaseOrigin = url.origin
+      if (url.protocol === 'https:' || url.protocol === 'http:') {
+        supabasePublicPrefix = url.origin + publicPath
+      }
+    } catch {
+      // An invalid configuration leaves image URLs untouched.
     }
-  } catch {
-    // An invalid configuration leaves image URLs untouched.
+  }
+  // Cloudflare media origin (#102): product images live at
+  // <origin>/media/product-images/<path> there, under the same app paths.
+  if (rawMediaUrl) {
+    try {
+      const url = new URL(rawMediaUrl)
+      if (url.protocol === 'https:' || url.protocol === 'http:') {
+        mediaOrigin = url.origin
+        mediaPublicPrefix = `${url.origin}/media/${PRODUCT_IMAGE_BUCKET}/`
+      }
+    } catch {
+      // An invalid configuration leaves image URLs untouched.
+    }
   }
 }
 
@@ -89,7 +106,7 @@ export function productImageUrl(source: string | undefined, size: ImageSize): st
   if (!source) {
     return ''
   }
-  refreshImageStorage(import.meta.env.VITE_PUBLIC_SUPABASE_URL)
+  refreshImageStorage(import.meta.env.VITE_PUBLIC_SUPABASE_URL, import.meta.env.VITE_MEDIA_ORIGIN)
   const key = `${size}:${source}`
   const cached = imageUrlCache.get(key)
   if (cached !== undefined) {
@@ -114,40 +131,57 @@ export function primaryProductImage(
   return productImageUrl(product?.images?.[0], size)
 }
 
+function resolveWithPrefix(source: string, prefix: string, size: ImageSize): string | null {
+  if (!source.startsWith(prefix)) {
+    return null
+  }
+  const tail = source.slice(prefix.length)
+  if (needsUrlParsing.test(tail)) {
+    return null
+  }
+  const query = tail.indexOf('?')
+  const hash = tail.indexOf('#')
+  const end = query === -1 ? hash : hash === -1 ? query : Math.min(query, hash)
+  const path = end === -1 ? tail : tail.slice(0, end)
+  const suffix = end === -1 ? '' : tail.slice(end)
+  if (encodedLegacyPaths.has(path)) {
+    return prefix + variantPath(path, size) + suffix
+  }
+  const hasEscapes = path.includes('%')
+  if (!path.startsWith('.') && !path.includes('/.') && (!hasEscapes || !/%2e/i.test(path))) {
+    const original = encodedOriginalOf(path, hasEscapes)
+    return original ? prefix + variantPath(original, size) + suffix : source
+  }
+  return null
+}
+
 function resolveProductImageUrl(source: string, size: ImageSize): string {
   try {
-    if (supabasePublicPrefix && source.startsWith(supabasePublicPrefix)) {
-      const tail = source.slice(supabasePublicPrefix.length)
-      if (!needsUrlParsing.test(tail)) {
-        const query = tail.indexOf('?')
-        const hash = tail.indexOf('#')
-        const end = query === -1 ? hash : hash === -1 ? query : Math.min(query, hash)
-        const path = end === -1 ? tail : tail.slice(0, end)
-        if (encodedLegacyPaths.has(path)) {
-          return (
-            supabasePublicPrefix + variantPath(path, size) + (end === -1 ? '' : tail.slice(end))
-          )
-        }
-        const hasEscapes = path.includes('%')
-        if (!path.startsWith('.') && !path.includes('/.') && (!hasEscapes || !/%2e/i.test(path))) {
-          const original = encodedOriginalOf(path, hasEscapes)
-          return original
-            ? supabasePublicPrefix +
-                variantPath(original, size) +
-                (end === -1 ? '' : tail.slice(end))
-            : source
-        }
+    for (const prefix of [supabasePublicPrefix, mediaPublicPrefix]) {
+      if (!prefix) {
+        continue
+      }
+      const resolved = resolveWithPrefix(source, prefix, size)
+      if (resolved !== null) {
+        return resolved
       }
     }
     const url = new URL(source)
-    if (url.origin !== supabaseOrigin || !url.pathname.startsWith(publicPath)) {
+    const mediaPathPrefix = `/media/${PRODUCT_IMAGE_BUCKET}/`
+    const basePath =
+      url.origin === supabaseOrigin && url.pathname.startsWith(publicPath)
+        ? publicPath
+        : mediaOrigin && url.origin === mediaOrigin && url.pathname.startsWith(mediaPathPrefix)
+          ? mediaPathPrefix
+          : null
+    if (!basePath) {
       return source
     }
-    const encodedOriginal = matchEncodedOriginal(url.pathname.slice(publicPath.length))
+    const encodedOriginal = matchEncodedOriginal(url.pathname.slice(basePath.length))
     if (!encodedOriginal) {
       return source
     }
-    url.pathname = publicPath + variantPath(encodedOriginal, size)
+    url.pathname = basePath + variantPath(encodedOriginal, size)
     return url.href
   } catch {
     return source

@@ -146,6 +146,37 @@ describe('Product image size variants', () => {
     expect(retired).toEqual(expect.arrayContaining(stored))
   })
 
+  it('resolves variants against the Cloudflare media origin when configured (#102)', () => {
+    const key = 'VITE_MEDIA_ORIGIN'
+    const previous = process.env[key]
+    const media = 'https://sanyi-api.workers.dev'
+    const root = `${media}/media/product-images/`
+    try {
+      process.env[key] = media
+      const detail = `${root}products/A/id_shot.png/optimized-v1/detail.webp?token=x#photo`
+      expect(productImageUrl(detail, 'thumb')).toBe(detail.replace('detail.webp', 'thumb.webp'))
+      expect(productImageUrl(detail, 'card')).toBe(detail.replace('detail.webp', 'card.webp'))
+      const encoded = paths[0].split('/').map(encodeURIComponent).join('/')
+      const original = `${root}${encoded}`
+      expect(productImageUrl(original, 'card')).toBe(`${root}${variantPath(encoded, 'card')}`)
+      expect(productImageUrl(`${root}unknown.png`, 'card')).toBe(`${root}unknown.png`)
+      expect(productImageUrl('https://other.example.com/media/product-images/x.png', 'card')).toBe(
+        'https://other.example.com/media/product-images/x.png',
+      )
+      // Supabase URLs keep resolving while both origins are configured.
+      const supabaseDetail = `${origin}/storage/v1/object/public/product-images/products/A/id_shot.png/optimized-v1/detail.webp`
+      expect(productImageUrl(supabaseDetail, 'card')).toBe(
+        supabaseDetail.replace('detail.webp', 'card.webp'),
+      )
+    } finally {
+      if (previous === undefined) {
+        delete process.env[key]
+      } else {
+        process.env[key] = previous
+      }
+    }
+  })
+
   it('rejects animated GIFs and non-image files before attempting to resize them', async () => {
     await expect(
       resizeProductImage(new File(['x'], 'a.gif', { type: 'image/gif' }), 'card'),

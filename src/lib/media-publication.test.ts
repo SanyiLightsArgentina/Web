@@ -51,6 +51,28 @@ describe('Publishing and cleaning up Price list photos', () => {
     expect(removed).toEqual(['product-images/price-list/old.webp'])
   })
 
+  it('retires Cloudflare media URLs dropped by a publish (#102)', async () => {
+    const MEDIA = 'https://sanyi-api.workers.dev'
+    const removed: Array<string> = []
+    const store: MediaStore = {
+      async upload(bucket, path) {
+        return `${MEDIA}/media/${bucket}/${path}`
+      },
+      async remove(bucket, path) {
+        removed.push(`${bucket}/${path}`)
+      },
+    }
+    const pub = createMediaPublication(store, MEDIA, async () => [], fakeResize)
+    const oldUrl = `${MEDIA}/media/product-images/products/A/id_shot.png/optimized-v1/detail.webp`
+    await pub.remove([oldUrl], async () => {})
+    expect([...removed].sort()).toEqual([
+      'product-images/products/A/id_shot.png',
+      'product-images/products/A/id_shot.png/optimized-v1/card.webp',
+      'product-images/products/A/id_shot.png/optimized-v1/detail.webp',
+      'product-images/products/A/id_shot.png/optimized-v1/thumb.webp',
+    ])
+  })
+
   it('keeps a replaced Price list photo while another item still uses it', async () => {
     const { store, removed } = memoryMediaStore()
     const sharedUrl = `${ORIGIN}/storage/v1/object/public/product-images/price-list/shared.webp`

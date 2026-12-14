@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, vi } from 'bun:test'
 import {
   contentTypeFor,
+  createR2MediaStore,
   mediaDestination,
   mediaObjectPaths,
   sanitizePathSegment,
@@ -126,6 +127,22 @@ describe('Resolving files to delete during cleanup', () => {
     expect(mediaObjectPaths('https://example.com/photo.png')).toEqual([])
     expect(mediaObjectPaths('not a url')).toEqual([])
   })
+
+  it('resolves Cloudflare media URLs to the same objects as Supabase URLs (#102)', () => {
+    const detail =
+      'https://sanyi-api.workers.dev/media/product-images/products/A/id_shot.png/optimized-v1/detail.webp'
+    expect(mediaObjectPaths(detail)).toEqual([
+      { bucket: 'product-images', path: 'products/A/id_shot.png' },
+      { bucket: 'product-images', path: 'products/A/id_shot.png/optimized-v1/thumb.webp' },
+      { bucket: 'product-images', path: 'products/A/id_shot.png/optimized-v1/card.webp' },
+      { bucket: 'product-images', path: 'products/A/id_shot.png/optimized-v1/detail.webp' },
+    ])
+    expect(
+      mediaObjectPaths('https://sanyi-api.workers.dev/media/product-videos/site/hero/x.mp4'),
+    ).toEqual([{ bucket: 'product-videos', path: 'site/hero/x.mp4' }])
+    expect(mediaObjectPaths('https://sanyi-api.workers.dev/media/other-bucket/x.png')).toEqual([])
+    expect(mediaObjectPaths('https://sanyi-api.workers.dev/other/x.png')).toEqual([])
+  })
 })
 
 describe('Restricting cleanup to site-managed uploads', () => {
@@ -145,5 +162,47 @@ describe('Restricting cleanup to site-managed uploads', () => {
     expect(isManagedMediaObject({ bucket: 'product-images', path: 'site/hero/x.mp4' })).toBe(false)
     expect(isManagedMediaObject({ bucket: 'product-videos', path: 'manual/intro.mp4' })).toBe(false)
     expect(isManagedMediaObject({ bucket: 'other', path: 'products/A/x.png' })).toBe(false)
+  })
+})
+
+describe('Writing media through the Cloudflare Worker (#102)', () => {
+  it('uploads with the admin token and returns the public R2 URL', async () => {
+    const seen: Array<{ url: string; init: RequestInit | undefined }> = []
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      seen.push({ url, init })
+      return new Response(null, { status: 201 })
+    })
+    const store = createR2MediaStore('https://media.test/', async () => 'admin-token', fetchImpl)
+    const file = new File(['mp4'], 'clip.mp4', { type: 'video/mp4' })
+    const url = await store.upload('product-videos', 'products/A/videos/clip 1.mp4', file, '3600')
+    expect(url).toBe('https://media.test/media/product-videos/products/A/videos/clip%201.mp4')
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    expect(seen[0]?.url).toBe(url)
+    expect(seen[0]?.init?.method).toBe('PUT')
+    const sent = new Headers(seen[0]?.init?.headers)
+    expect(sent.get('Authorization')).toBe('Bearer admin-token')
+    expect(sent.get('Content-Type')).toBe('video/mp4')
+    expect(sent.get('X-Cache-Control')).toBe('3600')
+    expect(seen[0]?.init?.body).toBe(file)
+  })
+
+  it('surfaces upload failures and ignores already-deleted objects on remove', async () => {
+    const unauthorized = createR2MediaStore(
+      'https://media.test',
+      async () => null,
+      vi.fn(async () => new Response(null, { status: 401 })),
+    )
+    const file = new File(['x'], 'x.webp', { type: 'image/webp' })
+    await expect(
+      unauthorized.upload('product-images', 'price-list/x.webp', file, '3600'),
+    ).rejects.toThrow(/401/)
+    await expect(unauthorized.remove('product-images', 'price-list/x.webp')).rejects.toThrow(/401/)
+
+    const gone = createR2MediaStore(
+      'https://media.test',
+      async () => 'tok',
+      vi.fn(async () => new Response(null, { status: 404 })),
+    )
+    await gone.remove('product-images', 'price-list/gone.webp')
   })
 })

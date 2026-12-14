@@ -5,7 +5,7 @@ import { createSupabaseCatalogStore } from './catalog-store'
 import type { CatalogReadStore } from './catalog-store'
 import { createSupabaseCatalogWrites } from './catalog-writes'
 import type { CatalogWriteStore } from './catalog-writes'
-import { createSupabaseMediaStore } from './media'
+import { createR2MediaStore, createSupabaseMediaStore } from './media'
 import { createMediaPublication } from './media-publication'
 import type { MediaPublication } from './media-publication'
 import { createSiteSectionStore } from './site-section-store'
@@ -38,6 +38,7 @@ export function createSupabaseBackend(
   client: SupabaseClient,
   storageOrigin: string,
   session: TrackingSession = browserTrackingSession,
+  mediaOrigin: string | undefined = import.meta.env.VITE_MEDIA_ORIGIN,
 ): Backend {
   const catalog = createSupabaseCatalogStore(client)
   // The price list remembers the link and the metrics credit later events to it,
@@ -55,9 +56,17 @@ export function createSupabaseBackend(
     catalog,
     writes: createSupabaseCatalogWrites(client),
     siteSections: createSiteSectionStore(client),
+    // With VITE_MEDIA_ORIGIN set (#102), media writes go to Cloudflare R2
+    // through the Worker while the Supabase session still authorizes them;
+    // everything else stays on Supabase until the #105 cutover.
     media: createMediaPublication(
-      createSupabaseMediaStore(client),
-      storageOrigin,
+      mediaOrigin
+        ? createR2MediaStore(
+            mediaOrigin,
+            async () => (await client.auth.getSession()).data.session?.access_token ?? null,
+          )
+        : createSupabaseMediaStore(client),
+      mediaOrigin ?? storageOrigin,
       readReferencedMediaUrls,
     ),
     priceList,

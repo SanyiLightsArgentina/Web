@@ -16,6 +16,17 @@ function publicObjectPath(url: string, origin: string, prefix: string | null): s
       return path
     }
   }
+  // Cloudflare media form (#102): <media origin>/media/<bucket>/<path>.
+  const mediaPrefix = `${origin}/media/`
+  if (url.startsWith(mediaPrefix)) {
+    const suffix = url.indexOf('?', mediaPrefix.length)
+    const hash = url.indexOf('#', mediaPrefix.length)
+    const end = Math.min(suffix === -1 ? url.length : suffix, hash === -1 ? url.length : hash)
+    const path = url.slice(mediaPrefix.length, end)
+    if (!PATH_NEEDS_NORMALIZATION.test(path)) {
+      return path
+    }
+  }
   if (!url.includes(':')) {
     return null
   }
@@ -26,7 +37,10 @@ function publicObjectPath(url: string, origin: string, prefix: string | null): s
     }
     const pathname = parsed.pathname
     const markerAt = pathname.indexOf(PUBLIC_OBJECT_MARKER)
-    return markerAt === -1 ? null : pathname.slice(markerAt + PUBLIC_OBJECT_MARKER.length)
+    if (markerAt !== -1) {
+      return pathname.slice(markerAt + PUBLIC_OBJECT_MARKER.length)
+    }
+    return pathname.startsWith('/media/') ? pathname.slice('/media/'.length) : null
   } catch {
     return null
   }
