@@ -6,6 +6,7 @@
   "preview_urls": false,
   "env": {
     "staging": {
+      "vars": { "SUPABASE_URL": "https://yxldaywdnpzpfeftctpr.supabase.co" },
       "name": "sanyi-api-staging",
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "sanyi-media-staging" }],
       "d1_databases": [
@@ -17,6 +18,7 @@
       ],
     },
     "production": {
+      "vars": { "SUPABASE_URL": "https://yxldaywdnpzpfeftctpr.supabase.co" },
       "name": "sanyi-api",
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "sanyi-media" }],
       "d1_databases": [

@@ -1,10 +1,12 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { supabaseAdminFromRequest } from './media-auth.js'
+import { handleMediaWrite } from './media-write.js'
 import { serveMedia } from './media.js'
 
 const storefrontOrigin =
-  /^https:\/\/(?:sanyilights\.com\.ar|sanyilights(?:-[a-z0-9]+)*-husseymarcos\.vercel\.app)$/
-const mediaMethods = ['GET', 'HEAD', 'OPTIONS']
+  /^https?:\/\/(?:sanyilights\.com\.ar|sanyilights(?:-[a-z0-9]+)*-husseymarcos\.vercel\.app|localhost:\d+)$/
+const mediaMethods = ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']
 const app = new Hono({ getPath: (request) => new URL(request.url).pathname })
 
 app.notFound(() => new Response(null, { status: 404 }))
@@ -27,7 +29,7 @@ app.use(
   cors({
     origin: (origin) => (storefrontOrigin.test(origin) ? origin : undefined),
     allowMethods: mediaMethods,
-    allowHeaders: ['Range', 'If-Range'],
+    allowHeaders: ['Range', 'If-Range', 'Authorization', 'Content-Type', 'X-Cache-Control'],
     exposeHeaders: ['Accept-Ranges', 'Content-Range', 'ETag'],
   }),
 )
@@ -40,9 +42,23 @@ app.get('/media/*', (c) => {
   }
   return serveMedia(c.req.raw, c.env.MEDIA, { waitUntil })
 })
+const writeMedia = (c) =>
+  handleMediaWrite(c.req.raw, c.env.MEDIA, {
+    authorize: (request) =>
+      supabaseAdminFromRequest(request, {
+        supabaseUrl: c.env.SUPABASE_URL,
+        anonKey: c.env.SUPABASE_ANON_KEY,
+      }),
+  })
+app.put('/media/*', writeMedia)
+app.delete('/media/*', writeMedia)
 app.all(
   '/media/*',
-  () => new Response(null, { status: 405, headers: { Allow: mediaMethods.join(', ') } }),
+  () =>
+    new Response(null, {
+      status: 405,
+      headers: { Allow: mediaMethods.join(', '), 'Cache-Control': 'no-store' },
+    }),
 )
 
 export default app

@@ -15,3 +15,30 @@ npx --yes wrangler@4.171.1 deploy --env production
 ```
 
 For each environment, use the URL emitted by Wrangler. Check `GET /health` for `200` and `{"ok":true}`. Upload a small object to the matching bucket under a unique key and check `GET /media/<key>` with and without `Range: bytes=0-1`. Expect `206` with `Content-Range` for the range and `200` for the full file. Both responses should advertise immutable caching and include `Access-Control-Allow-Origin` when the request passes `Origin: https://sanyilights.com.ar` or an allowed SanyiLights Vercel preview origin.
+
+## Media writes (#102)
+
+The panel uploads and retires media against `PUT`/`DELETE /media/<bucket>/<path>` on this Worker (same namespaces the panel manages in Supabase Storage: `products/`, `site/`, `clients/`, `price-list/`). Object keys in R2 are `<bucket>/<path>` in the single environment bucket. During the transition the Worker authorizes writes with the caller's Supabase access token: it resolves the token against Supabase Auth (`SUPABASE_URL` is pinned in `wrangler.jsonc`) and requires an admin panel user. Set the public anon key as a Worker secret per environment before deploying writes:
+
+```sh
+npx --yes wrangler@4.171.1 secret put SUPABASE_ANON_KEY --env staging
+npx --yes wrangler@4.171.1 secret put SUPABASE_ANON_KEY --env production
+```
+
+The frontend opts in per deployment with `VITE_MEDIA_ORIGIN=<worker origin>` (a build-time variable, so flipping media means redeploying the frontend). With it set, `createR2MediaStore` writes to R2 while the rest of the app stays on Supabase; without it, media keeps using Supabase Storage.
+
+## One-time Storage migration (#102)
+
+Run from the repo root with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` set (plus the Supabase keys in `.env.local`):
+
+```sh
+node scripts/media-to-r2.mjs --env staging --dry-run   # plan only, no Cloudflare calls
+node scripts/media-to-r2.mjs --env staging             # copy into sanyi-media-staging
+node scripts/media-to-r2.mjs --env staging --verify    # counts and byte sizes must match
+node scripts/media-to-r2.mjs --env production          # copy into sanyi-media
+node scripts/media-to-r2.mjs --env production --verify
+VITE_MEDIA_ORIGIN=<worker origin> node scripts/media-url-backfill.mjs --dry-run
+VITE_MEDIA_ORIGIN=<worker origin> SUPABASE_SERVICE_ROLE_KEY=... node scripts/media-url-backfill.mjs --apply
+```
+
+Then deploy the frontend with `VITE_MEDIA_ORIGIN` set and verify storefront media plus `/admin` uploads. Keep the Supabase objects untouched for at least 7 days: rollback is removing `VITE_MEDIA_ORIGIN`, redeploying, and running the backfill with `--reverse --apply` — no object moves needed.
