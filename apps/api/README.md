@@ -5,7 +5,7 @@
 | Staging     | `sanyi-api-staging` | `sanyi-media-staging` | `sanyi-db-staging` |
 | Production  | `sanyi-api`         | `sanyi-media`         | `sanyi-db`         |
 
-Enable R2 and register the account's `workers.dev` subdomain in Cloudflare. R2 buckets stay private and the Worker serves public reads under `/media/<key>`. Keep object keys immutable. D1 is bound for future migrations under `apps/api/migrations/`. This setup starts with an empty database.
+Enable R2 and register the account's `workers.dev` subdomain in Cloudflare. R2 buckets stay private and the Worker serves public reads under `/media/<key>`. Keep object keys immutable. D1 holds the nine application tables (`apps/api/migrations/`, generated from `src/schema.js` with Drizzle); production data reaches it at the #105 cutover, not before.
 
 Install dependencies with `bun install` from the repo root. Sign in to Wrangler and run these commands from `apps/api`. The D1 IDs pin each deployment to its existing database.
 
@@ -42,3 +42,18 @@ VITE_MEDIA_ORIGIN=<worker origin> SUPABASE_SERVICE_ROLE_KEY=... node scripts/med
 ```
 
 Then deploy the frontend with `VITE_MEDIA_ORIGIN` set and verify storefront media plus `/admin` uploads. Keep the Supabase objects untouched for at least 7 days: rollback is removing `VITE_MEDIA_ORIGIN`, redeploying, and running the backfill with `--reverse --apply` — no object moves needed.
+
+## D1 API and panel auth (#103)
+
+`src/api.js` serves every `Backend` contract over D1 (`src/schema.js` via Drizzle): public catalog and site-settings reads, admin catalog/site-section/price-list writes, panel link management with seller ownership and the 30-links/day limit, anonymous tracking and web-vitals rollups, admin metrics, seller account management, and `POST /auth/login` issuing a signed `HttpOnly` session cookie (PBKDF2-SHA256 password hashes in the `users` table). The authorization rules mirror the Supabase RLS/RPC rules in `supabase/migrations/`; `src/api.integration.mjs` proves each boundary against a real local D1 through Miniflare (`bun run test:api`).
+
+Schema changes go through Drizzle like Supabase migrations go through `supabase migration new`: edit `src/schema.js`, run `bunx drizzle-kit generate` from `apps/api`, commit the generated SQL, and apply with Wrangler per environment:
+
+```sh
+npx --yes wrangler@4.171.1 secret put SESSION_SECRET --env staging
+npx --yes wrangler@4.171.1 secret put SESSION_SECRET --env production
+npx --yes wrangler@4.171.1 d1 migrations apply sanyi-db-staging --env staging
+npx --yes wrangler@4.171.1 d1 migrations apply sanyi-db --env production
+```
+
+Without `SESSION_SECRET` the auth endpoints fail closed (503). Panel passwords are not migrated from Supabase Auth (its password hashes cannot become PBKDF2 hashes); #104/#105 re-issue panel passwords at cutover. The frontend still talks to Supabase until the `createCloudflareBackend` adapter (#104) exists.

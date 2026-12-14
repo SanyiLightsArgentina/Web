@@ -72,7 +72,9 @@ export async function startLocalServer({ port, timeoutMs = 120_000 } = {}) {
     }
     stopped = true
     try {
-      process.kill(-child.pid, 'SIGTERM')
+      if (child.pid) {
+        process.kill(-child.pid, 'SIGTERM')
+      }
     } catch {
       // Already gone.
     }

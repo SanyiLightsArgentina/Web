@@ -868,7 +868,9 @@ server.listen(PORT, '127.0.0.1', () => {
     )
     const stop = (code) => {
       try {
-        process.kill(-vite.pid, 'SIGTERM')
+        if (vite.pid) {
+          process.kill(-vite.pid, 'SIGTERM')
+        }
       } catch {
         // Vite already exited.
       }

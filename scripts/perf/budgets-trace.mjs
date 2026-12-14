@@ -70,7 +70,9 @@ function background(args, env = {}) {
   const stop = () => {
     stops.delete(stop)
     try {
-      process.kill(-child.pid, 'SIGTERM')
+      if (child.pid) {
+        process.kill(-child.pid, 'SIGTERM')
+      }
     } catch {
       // Already gone.
     }
