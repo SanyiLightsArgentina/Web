@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import { AdminWriteProvider } from '@/hooks/use-admin-write'
 import { inMemoryMediaPublication, testBackend } from '@/test/backend'
+import { createMediaPublication } from '@/lib/media-publication'
 import type { Backend } from '@/lib/backend'
 import type { PriceListLink, PriceListItem } from '@/lib/price-list'
 import { PriceListTab } from './PriceListTab'
@@ -82,11 +83,26 @@ describe('Publishing a new Price list', () => {
 
 describe('Editing a Price list item', () => {
   it('removes the replaced item photo from storage after saving a new one', async () => {
-    const oldImage = 'https://cdn.test/price-list/old.webp'
-    const newImage = 'https://cdn.test/price-list/new.webp'
+    const origin = 'https://cdn.test'
+    const oldImage = origin + '/media/product-images/price-list/old.webp'
+    let newImage = ''
+    const removed: Array<string> = []
     const saved = equipment({ name: 'Beam', image: oldImage })
     const saveItem = vi.fn(async () => {})
-    const media = inMemoryMediaPublication({ upload: async () => newImage })
+    const media = createMediaPublication(
+      {
+        async upload(bucket, path) {
+          newImage = `${origin}/media/${bucket}/${path}`
+          return newImage
+        },
+        async remove(bucket, path) {
+          removed.push(`${origin}/media/${bucket}/${path}`)
+        },
+      },
+      origin,
+      async () => [newImage],
+      async () => new Blob(['webp'], { type: 'image/webp' }),
+    )
     const backend = testBackend({
       priceList: {
         loadItems: async () => [saved],
@@ -107,8 +123,9 @@ describe('Editing a Price list item', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    await waitFor(() => expect(saveItem).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByLabelText('Elegir foto')).toBeNull())
+    expect(newImage).toContain('/media/product-images/price-list/')
     expect(saveItem).toHaveBeenCalledWith({ ...saved, image: newImage })
-    expect(media.removed).toEqual([oldImage])
+    expect(removed).toEqual([oldImage])
   })
 })

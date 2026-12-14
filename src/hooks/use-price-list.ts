@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useBackend } from '@/hooks/use-backend'
 import { useAdminWrite } from '@/hooks/use-admin-write'
-import type { MediaPublication } from '@/lib/media-publication'
+import type { MediaPublication, MediaPublicationSession } from '@/lib/media-publication'
 import {
   priceListByTokenQueryOptions,
   priceListItemsQueryOptions,
@@ -74,18 +74,21 @@ export function usePriceListAdmin() {
     items,
     settings,
     links,
-    saveItem: (item: PriceListItem, previousImage?: string) =>
+    saveItem: (session: MediaPublicationSession, item: PriceListItem, previousImage?: string) =>
       tryRun('price-list', 'Equipo guardado', () =>
-        publishWithMedia(
-          media,
-          previousImage ? [previousImage] : [],
-          () => store.saveItem(item),
-          () => (item.image ? [item.image] : []),
-        ),
+        session.publish(previousImage ? [previousImage] : [], async () => {
+          await store.saveItem(item)
+          return draftImages(item)
+        }),
       ),
     // New items sort last; the page groups by sector and family, so they still land in their family.
-    addItem: (item: PriceListDraft) =>
-      tryRun('price-list', 'Equipo agregado', () => store.addItem({ ...item, sort: 1_000_000 })),
+    addItem: (session: MediaPublicationSession, item: PriceListDraft) =>
+      tryRun('price-list', 'Equipo agregado', () =>
+        session.publish([], async () => {
+          await store.addItem({ ...item, sort: 1_000_000 })
+          return draftImages(item)
+        }),
+      ),
     deleteItem: (item: Pick<PriceListItem, 'id' | 'image'>) =>
       tryRun('price-list', 'Equipo eliminado', () =>
         publishWithMedia(

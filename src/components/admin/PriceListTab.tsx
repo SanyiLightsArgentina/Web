@@ -567,7 +567,7 @@ function ItemEditor({
   onClose: () => void
   admin: Admin
 }) {
-  const { isUploading, upload } = useMediaDraft()
+  const { session, isUploading, upload } = useMediaDraft()
   const [draft, setDraft] = useState(item)
   const [priceText, setPriceText] = useState(formatDecimal(item.price))
   const [areaText, setAreaText] = useState(formatDecimal(item.pack_area))
@@ -612,11 +612,11 @@ function ItemEditor({
       return
     }
     setError('')
-    // The admin write session publishes the photo and retires the previous one.
+    // Publish through the upload session so closing the editor only discards unused photos.
     const result =
       existing !== undefined
-        ? await admin.saveItem({ ...fields, id: existing }, item.image)
-        : await admin.addItem(fields)
+        ? await admin.saveItem(session, { ...fields, id: existing }, item.image)
+        : await admin.addItem(session, fields)
     if (result.ok) {
       onClose()
     }
