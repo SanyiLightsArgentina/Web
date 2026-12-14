@@ -4,6 +4,7 @@ import { useBackend } from '@/hooks/use-backend'
 import {
   siteSettingsQueryOptions,
   productsQueryOptions,
+  productDetailQueryOptions,
   categoriesQueryOptions,
 } from '@/lib/query-options'
 import { useSiteSettings } from '@/hooks/use-site-settings'
@@ -69,6 +70,26 @@ export function useCatalog(): Catalog {
       void categoriesQuery.refetch()
       void settingsQuery.refetch()
     },
+  }
+}
+
+/** Loads technical_description on demand when the slim catalog row omitted it. */
+export function useProductTechnicalDescription(
+  product: Pick<Product, 'model' | 'technical_description'> | undefined,
+) {
+  const backend = useBackend()
+  const needsDetail = Boolean(
+    product && product.technical_description === undefined && backend.catalog.loadProductDetail,
+  )
+  const query = useQuery({
+    ...productDetailQueryOptions(backend, product?.model ?? ''),
+    enabled: needsDetail,
+  })
+  return {
+    technicalDescription: product?.technical_description ?? query.data?.technical_description ?? '',
+    needsDetail,
+    isPending: needsDetail && query.isPending,
+    isLoaded: needsDetail && query.isSuccess,
   }
 }
 

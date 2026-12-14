@@ -1,7 +1,7 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import ProductDetail, { ProductLoadError } from '@/pages/ProductDetail'
-import { ensureCatalog, resetCatalog } from '@/lib/query-options'
+import { ensureCatalog, productDetailQueryOptions, resetCatalog } from '@/lib/query-options'
 
 function ProductRouteError() {
   const router = useRouter()
@@ -17,7 +17,14 @@ function ProductRouteError() {
 }
 
 export const Route = createFileRoute('/producto/$model')({
-  loader: ({ context }) => ensureCatalog(context.queryClient, context.backend),
+  loader: ({ context, params }) => {
+    if (context.backend.catalog.loadProductDetail) {
+      void context.queryClient
+        .ensureQueryData(productDetailQueryOptions(context.backend, params.model))
+        .catch(() => undefined)
+    }
+    return ensureCatalog(context.queryClient, context.backend)
+  },
   component: ProductDetail,
   errorComponent: ProductRouteError,
 })

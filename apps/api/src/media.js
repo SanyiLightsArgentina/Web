@@ -1,9 +1,33 @@
+function parseR2Range(value) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(value)
+  if (!match) {
+    return null
+  }
+  const [, start, end] = match
+  if (!start && !end) {
+    return null
+  }
+  if (!start) {
+    const suffix = Number(end)
+    return suffix > 0 ? { suffix } : null
+  }
+  const offset = Number(start)
+  if (!end) {
+    return { offset }
+  }
+  const last = Number(end)
+  return offset <= last ? { offset, length: last - offset + 1 } : null
+}
+
 function byteRange(value, size) {
   const match = /^bytes=(\d*)-(\d*)$/.exec(value)
   if (!match || size === 0) {
     return null
   }
   const [, start, end] = match
+  if (!start && !end) {
+    return null
+  }
   if (!start) {
     const length = Math.min(Number(end), size)
     return length > 0 ? { offset: size - length, length } : null
@@ -13,10 +37,15 @@ function byteRange(value, size) {
   return offset <= last ? { offset, length: last - offset + 1 } : null
 }
 
-export async function serveMedia(request, bucket) {
+function defaultCache() {
+  return typeof caches !== 'undefined' ? caches.default : undefined
+}
+
+export async function serveMedia(request, bucket, { cache = defaultCache(), waitUntil } = {}) {
   const headers = new Headers()
   const { method } = request
-  const { pathname } = new URL(request.url)
+  const url = new URL(request.url)
+  const { pathname } = url
   let key
   try {
     key = decodeURIComponent(pathname.slice('/media/'.length))
@@ -28,21 +57,48 @@ export async function serveMedia(request, bucket) {
   }
 
   const rangeHeader = method === 'GET' ? request.headers.get('Range') : null
+  const cacheKey = new Request(url.href, { method: 'GET' })
+  if (cache) {
+    const cached = await cache.match(rangeHeader ? request : cacheKey)
+    if (cached) {
+      // Wrap in a fresh Response so downstream CORS middleware can add headers.
+      return new Response(method === 'HEAD' ? null : cached.body, {
+        status: cached.status,
+        headers: cached.headers,
+      })
+    }
+  }
+
   let range
   let object
   if (rangeHeader) {
-    const metadata = await bucket.head(key)
-    if (!metadata) {
-      return new Response(null, { status: 404, headers })
-    }
     const validator = request.headers.get('If-Range')
-    if (!validator || validator === metadata.httpEtag) {
-      range = byteRange(rangeHeader, metadata.size)
-      if (!range) {
+    const r2Range = parseR2Range(rangeHeader)
+    if (!r2Range) {
+      const metadata = await bucket.head(key)
+      if (!metadata) {
+        return new Response(null, { status: 404, headers })
+      }
+      if (!validator || validator === metadata.httpEtag) {
         headers.set('Content-Range', `bytes */${metadata.size}`)
         return new Response(null, { status: 416, headers })
       }
-      object = await bucket.get(key, { range, onlyIf: { etagMatches: metadata.etag } })
+    } else {
+      const getOptions = validator
+        ? { range: r2Range, onlyIf: { etagMatches: validator } }
+        : { range: r2Range }
+      object = await bucket.get(key, getOptions)
+      if (!object) {
+        return new Response(null, { status: 404, headers })
+      }
+      if ('body' in object) {
+        range = byteRange(rangeHeader, object.size)
+        if (!range) {
+          await object.body?.cancel?.()
+          headers.set('Content-Range', `bytes */${object.size}`)
+          return new Response(null, { status: 416, headers })
+        }
+      }
     }
   }
   if (!range || (object && !('body' in object))) {
@@ -63,5 +119,14 @@ export async function serveMedia(request, bucket) {
     const { offset, length } = range
     headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`)
   }
-  return new Response(object.body ?? null, { status: range ? 206 : 200, headers })
+  const response = new Response(object.body ?? null, { status: range ? 206 : 200, headers })
+  if (cache && method === 'GET' && !range) {
+    const put = cache.put(cacheKey, response.clone())
+    if (waitUntil) {
+      waitUntil(put)
+    } else {
+      await put
+    }
+  }
+  return response
 }

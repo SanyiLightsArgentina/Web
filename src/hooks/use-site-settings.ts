@@ -5,10 +5,13 @@ import type { SiteSectionUpdate } from '@/lib/site-settings'
 import { siteSettingsQueryOptions } from '@/lib/query-options'
 import { useAdminWrite } from '@/hooks/use-admin-write'
 
+// Shared fallback reference while site settings load so memoized selectors stay stable.
+const FALLBACK_SITE_SETTINGS = parseSiteSettings(null)
+
 export function useSiteSettings() {
   const backend = useBackend()
   const query = useQuery(siteSettingsQueryOptions(backend))
-  return { ...query, settings: query.data ?? parseSiteSettings(null) }
+  return { ...query, settings: query.data ?? FALLBACK_SITE_SETTINGS }
 }
 
 const successMessage = (update: SiteSectionUpdate) => {

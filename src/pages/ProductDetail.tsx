@@ -7,7 +7,7 @@ import {
   findProductByModel,
   relatedProducts as selectRelatedProducts,
 } from '@/lib/catalog'
-import { useCatalogSuspense } from '@/hooks/use-catalog'
+import { useCatalogSuspense, useProductTechnicalDescription } from '@/hooks/use-catalog'
 import { useSEO } from '@/hooks/useSEO'
 import { useTrack } from '@/hooks/use-track'
 import { primaryProductImage } from '@/lib/product-images'
@@ -59,6 +59,7 @@ const ProductDetail = () => {
   const { products } = useCatalogSuspense()
 
   const product = findProductByModel(products, model || '')
+  const { technicalDescription } = useProductTechnicalDescription(product)
 
   const summary = product?.description?.trim() ?? ''
   const description = summary
@@ -140,9 +141,7 @@ const ProductDetail = () => {
 
             {/* Columna derecha - Descripción Técnica */}
             <div className="lg:col-span-2 space-y-6">
-              <ProductTechnicalDescription
-                technical_description={product.technical_description || ''}
-              />
+              <ProductTechnicalDescription technical_description={technicalDescription} />
             </div>
           </div>
 
