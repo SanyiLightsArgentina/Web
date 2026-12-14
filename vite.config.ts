@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import tailwindcss from '@tailwindcss/vite'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
@@ -11,12 +12,16 @@ export default defineConfig({
     host: '::',
     port: 8080,
   },
-  // Plugin order: TanStack Router (autoCodeSplitting) → react() → Babel with
-  // reactCompilerPreset().
+  // Plugin order: TanStack Router (autoCodeSplitting) → Tailwind v4 → react() →
+  // Babel with reactCompilerPreset() scoped to React components and hooks.
   plugins: [
     tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    tailwindcss(),
     react(),
-    babel({ presets: [reactCompilerPreset()] }),
+    babel({
+      include: [/\/src\/.*\.tsx$/, /\/src\/hooks\/.*\.ts$/, /\/src\/lib\/web-vitals\.ts$/],
+      presets: [reactCompilerPreset()],
+    }),
   ],
   resolve: {
     alias: {
