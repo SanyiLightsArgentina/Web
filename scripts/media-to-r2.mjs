@@ -139,18 +139,38 @@ async function listAllStorageObjects(fetchImpl, supabaseUrl, key) {
 const cfObjectUrl = (accountId, r2Bucket, key) =>
   `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${r2Bucket}/objects/${encodeURIComponent(key)}`
 
-async function listR2Objects(fetchImpl, token, accountId, r2Bucket) {
+/**
+ * Every object under each bucket prefix. The R2 list API returns 20 objects
+ * per page by default, so `per_page=1000` plus cursor continuation is
+ * required or larger buckets look truncated (found live against 947 objects).
+ */
+export async function listR2Objects(fetchImpl, token, accountId, r2Bucket) {
   const objects = []
   for (const bucket of MEDIA_BUCKETS) {
-    const response = await fetchImpl(
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${r2Bucket}/objects?prefix=${encodeURIComponent(`${bucket}/`)}`,
-      { headers: { Authorization: `Bearer ${token}` } },
-    )
-    const data = await response.json().catch(() => null)
-    if (!response.ok || data?.success !== true) {
-      throw new Error(`Listing R2 prefix ${bucket}/ failed: ${response.status}`)
+    let cursor
+    for (;;) {
+      const params = new URLSearchParams({ prefix: `${bucket}/`, per_page: '1000' })
+      if (cursor) {
+        params.set('cursor', cursor)
+      }
+      const response = await fetchImpl(
+        `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${r2Bucket}/objects?${params}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      )
+      const data = await response.json().catch(() => null)
+      if (!response.ok || data?.success !== true) {
+        throw new Error(`Listing R2 prefix ${bucket}/ failed: ${response.status}`)
+      }
+      objects.push(...data.result.map((object) => ({ key: object.key, size: object.size })))
+      const nextCursor = data.result_info?.cursor
+      if (!nextCursor || data.result_info?.is_truncated === false) {
+        break
+      }
+      if (nextCursor === cursor) {
+        throw new Error(`Listing R2 prefix ${bucket}/ repeated cursor ${nextCursor}`)
+      }
+      cursor = nextCursor
     }
-    objects.push(...data.result.map((object) => ({ key: object.key, size: object.size })))
   }
   return objects
 }
