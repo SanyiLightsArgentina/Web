@@ -1,0 +1,839 @@
+// Miniflare integration tests for the D1 Worker API (#103). Run with
+// `bun run test:api` (node --test): a real Worker + D1/R2 bindings, the
+// drizzle migration applied, seeded panel users and catalog rows. Proves
+// every authorization boundary the Supabase RLS/RPC rules enforced.
+import assert from 'node:assert/strict'
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { build } from 'esbuild'
+import { Miniflare } from 'miniflare'
+import { after, before, test } from 'node:test'
+import { hashPassword } from './auth.js'
+
+const BROWSER_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'
+const BOT_UA = 'Googlebot/2.1 (+http://www.google.com/bot.html)'
+
+let mf
+let db
+
+async function seedUser(id, username, password, role, disabled = false) {
+  await db
+    .prepare(
+      'INSERT INTO users (id, username, password_hash, role, disabled, created_at, last_sign_in_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    )
+    .bind(
+      id,
+      username,
+      await hashPassword(password),
+      role,
+      disabled ? 1 : 0,
+      '2026-01-01T00:00:00.000Z',
+      null,
+    )
+    .run()
+}
+
+before(async () => {
+  // Miniflare does not bundle npm dependencies; esbuild does what Wrangler
+  // does at deploy time. The bundle is throwaway test collateral in tmp.
+  const bundleDir = mkdtempSync(join(tmpdir(), 'sanyi-api-test-'))
+  const bundlePath = join(bundleDir, 'worker.mjs')
+  await build({
+    entryPoints: [new URL('./worker.js', import.meta.url).pathname],
+    bundle: true,
+    format: 'esm',
+    platform: 'neutral',
+    conditions: ['workerd'],
+    outfile: bundlePath,
+    logLevel: 'silent',
+  })
+  mf = new Miniflare({
+    script: readFileSync(bundlePath, 'utf8'),
+    modules: true,
+    compatibilityDate: '2025-01-01',
+    d1Databases: ['DB'],
+    r2Buckets: ['MEDIA'],
+    bindings: {
+      SESSION_SECRET: 'integration-secret',
+      SUPABASE_URL: 'https://proj.supabase.co',
+      SUPABASE_ANON_KEY: 'anon-key',
+    },
+  })
+  db = await mf.getD1Database('DB')
+  const migrationsDir = new URL('../migrations/', import.meta.url).pathname
+  const sql = readdirSync(migrationsDir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .map((name) => readFileSync(`${migrationsDir}${name}`, 'utf8'))
+    .join('\n')
+  for (const statement of sql.split('--> statement-breakpoint')) {
+    const trimmed = statement.trim()
+    if (trimmed) {
+      await db.prepare(trimmed).run()
+    }
+  }
+  await seedUser('admin-1', 'admin', 'admin-pass', 'admin')
+  await seedUser('seller-1', 'vendedor1', 'seller-pass', 'seller')
+  await seedUser('seller-2', 'vendedor2', 'seller-pass', 'seller')
+  await seedUser('seller-3', 'vendedor3', 'seller-pass', 'seller')
+  await seedUser('seller-disabled', 'vendedorx', 'seller-pass', 'seller', true)
+  await db
+    .prepare('INSERT INTO categories (id, name, created_at) VALUES (1, ?, ?)')
+    .bind('Beams', '2026-01-01T00:00:00.000Z')
+    .run()
+  await db
+    .prepare(
+      `INSERT INTO products (id, model, description, images, contents, videos, new, created_at, updated_at, technical_description, category_id)
+       VALUES (1, 'SPL-1', 'Beam', '["https://proj.supabase.co/storage/v1/object/public/product-images/products/SPL-1/x.png/optimized-v1/detail.webp"]', '[]', '[]', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'Tech specs', 1)`,
+    )
+    .run()
+  await db
+    .prepare(
+      `INSERT INTO site_settings (key, value, updated_at) VALUES ('hero', '[{"type":"image","src":"https://example.com/hero.webp","title":"Hero","subtitle":"","productRoute":"/productos","new":false}]', '2026-01-01T00:00:00.000Z')`,
+    )
+    .run()
+  await db
+    .prepare(
+      `INSERT INTO price_list_settings (id, updated_on, sectors) VALUES (1, '2026-01-01', '["Audio"]')`,
+    )
+    .run()
+  await db
+    .prepare(
+      `INSERT INTO price_list_items (id, sort, sector, family, name, model, price, price_per, pack_type, pack_qty, pack_area, is_new, image, updated_at)
+       VALUES (1, 1, 'Audio', 'Beams', 'Item A', 'SPL-1', 100, '', '', NULL, NULL, 0, '', '2026-01-01T00:00:00.000Z')`,
+    )
+    .run()
+  await db
+    .prepare(
+      `INSERT INTO price_list_links (id, token, label, created_at, revoked_at, expires_at, invalidated, created_by, seller)
+       VALUES ('link-expired', 'expired-token', 'Old', '2026-01-01T00:00:00.000Z', NULL, '2026-01-02T00:00:00.000Z', 0, NULL, NULL)`,
+    )
+    .run()
+  // vendedor3 already spent today's 30-link allowance (seeded directly).
+  for (let i = 0; i < 30; i++) {
+    await db
+      .prepare(
+        `INSERT INTO price_list_links (id, token, label, created_at, revoked_at, expires_at, invalidated, created_by, seller)
+         VALUES (?, ?, 'Seeded', ?, NULL, NULL, 0, 'seller-3', 'vendedor3')`,
+      )
+      .bind(`link-seed-${i}`, `seed-token-${i}`, new Date().toISOString())
+      .run()
+  }
+})
+
+after(async () => {
+  await mf?.dispose()
+})
+
+function parseJson(text) {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+async function call(path, { method = 'GET', body, cookie, ua = BROWSER_UA, headers = {} } = {}) {
+  const requestHeaders = { 'User-Agent': ua, ...headers }
+  if (body !== undefined) {
+    requestHeaders['Content-Type'] = 'application/json'
+  }
+  if (cookie) {
+    requestHeaders.Cookie = cookie
+  }
+  const res = await mf.dispatchFetch(`http://api.test${path}`, {
+    method,
+    headers: requestHeaders,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const text = await res.text()
+  const json = parseJson(text)
+  return { status: res.status, json, headers: res.headers, text }
+}
+
+async function login(username, password) {
+  const res = await call('/auth/login', { method: 'POST', body: { username, password } })
+  assert.equal(res.status, 200, `login ${username}: ${res.text}`)
+  const setCookie = res.headers.get('set-cookie')
+  assert.ok(setCookie?.startsWith('sanyi_session='), 'session cookie set')
+  assert.match(setCookie, /HttpOnly/)
+  return { cookie: setCookie.split(';')[0], user: res.json }
+}
+
+async function trackEvent(body, opts = {}) {
+  return call('/tracking/events', { method: 'POST', body, ...opts })
+}
+
+async function eventCount() {
+  const row = await db.prepare('SELECT COUNT(*) AS n FROM site_events').first()
+  return row.n
+}
+
+void test('D1 Worker API (#103)', async (t) => {
+  let adminCookie
+  let sellerCookie
+  let seller2Cookie
+  let sellerLink
+  let adminLink
+
+  await t.test('public catalog reads need no session', async () => {
+    const health = await call('/health')
+    assert.equal(health.status, 200)
+    assert.deepEqual(health.json, { ok: true })
+
+    const products = await call('/catalog/products')
+    assert.equal(products.status, 200)
+    assert.equal(products.json[0].model, 'SPL-1')
+    assert.equal(products.json[0].technical_description, undefined)
+    assert.equal(products.json[0].new, false)
+
+    const detail = await call('/catalog/products/SPL-1')
+    assert.deepEqual(detail.json, { technical_description: 'Tech specs' })
+    assert.equal((await call('/catalog/products/NOPE')).status, 404)
+
+    const categories = await call('/catalog/categories')
+    assert.deepEqual(categories.json, [
+      { id: 1, name: 'Beams', created_at: '2026-01-01T00:00:00.000Z' },
+    ])
+
+    const settings = await call('/catalog/site-settings')
+    assert.equal(settings.json[0].key, 'hero')
+    assert.equal(settings.json[0].value[0].title, 'Hero')
+  })
+
+  await t.test('panel auth: login, session, tampering, disabled accounts', async () => {
+    assert.equal(
+      (await call('/auth/login', { method: 'POST', body: { username: 'admin', password: 'nope' } }))
+        .status,
+      401,
+    )
+    assert.equal(
+      (
+        await call('/auth/login', {
+          method: 'POST',
+          body: { username: 'Bad User!', password: 'x' },
+        })
+      ).status,
+      401,
+    )
+    assert.equal(
+      (
+        await call('/auth/login', {
+          method: 'POST',
+          body: { username: 'vendedorx', password: 'seller-pass' },
+        })
+      ).status,
+      401,
+      'disabled seller cannot sign in',
+    )
+
+    const admin = await login('admin', 'admin-pass')
+    adminCookie = admin.cookie
+    assert.deepEqual(admin.user, { id: 'admin-1', username: 'admin', role: 'admin' })
+    sellerCookie = (await login('vendedor1', 'seller-pass')).cookie
+    seller2Cookie = (await login('vendedor2', 'seller-pass')).cookie
+
+    const session = await call('/auth/session', { cookie: sellerCookie })
+    assert.deepEqual(session.json.user, { id: 'seller-1', username: 'vendedor1', role: 'seller' })
+    const anonymous = await call('/auth/session')
+    assert.equal(anonymous.json.user, null)
+    const tampered = await call('/auth/session', { cookie: `${sellerCookie}x` })
+    assert.equal(tampered.json.user, null)
+
+    const referenced = await call('/catalog/referenced-media-urls')
+    assert.equal(referenced.status, 401, 'referenced urls need a panel session')
+    const referencedOk = await call('/catalog/referenced-media-urls', { cookie: sellerCookie })
+    assert.equal(referencedOk.status, 200)
+    assert.ok(referencedOk.json.some((url) => url.includes('/product-images/')))
+  })
+
+  await t.test('catalog writes are admin-only', async () => {
+    const draft = {
+      model: 'SPL-2',
+      description: 'Wash',
+      category_id: 1,
+      images: [],
+      contents: [],
+      videos: [],
+      new: true,
+    }
+    assert.equal((await call('/catalog/products', { method: 'POST', body: draft })).status, 403)
+    assert.equal(
+      (await call('/catalog/products', { method: 'POST', body: draft, cookie: sellerCookie }))
+        .status,
+      403,
+    )
+    const created = await call('/catalog/products', {
+      method: 'POST',
+      body: draft,
+      cookie: adminCookie,
+    })
+    assert.equal(created.status, 201)
+    assert.equal(created.json.new, true)
+    assert.equal(
+      (await call('/catalog/products', { method: 'POST', body: draft, cookie: adminCookie }))
+        .status,
+      409,
+    )
+
+    const patched = await call('/catalog/products/2', {
+      method: 'PATCH',
+      body: { description: 'Wash v2' },
+      cookie: adminCookie,
+    })
+    assert.equal(patched.json.description, 'Wash v2')
+
+    const category = await call('/catalog/categories', {
+      method: 'POST',
+      body: { name: 'Temp' },
+      cookie: adminCookie,
+    })
+    assert.equal(category.status, 201)
+    assert.equal(
+      (
+        await call(`/catalog/categories/${category.json.id}`, {
+          method: 'DELETE',
+          cookie: adminCookie,
+        })
+      ).status,
+      204,
+    )
+    assert.equal(
+      (await call('/catalog/products/999', { method: 'PATCH', body: draft, cookie: adminCookie }))
+        .status,
+      404,
+    )
+  })
+
+  await t.test('site sections validate like save_site_section', async () => {
+    const hero = [
+      {
+        type: 'image',
+        src: 'https://example.com/a.webp',
+        title: 'T',
+        subtitle: '',
+        productRoute: '/productos',
+        new: false,
+      },
+    ]
+    assert.equal(
+      (
+        await call('/site-sections/hero', {
+          method: 'PUT',
+          body: { value: hero },
+          cookie: sellerCookie,
+        })
+      ).status,
+      403,
+    )
+    assert.equal(
+      (
+        await call('/site-sections/hero', {
+          method: 'PUT',
+          body: { value: [{ ...hero[0], src: 'notaurl' }] },
+          cookie: adminCookie,
+        })
+      ).status,
+      400,
+    )
+    assert.equal(
+      (
+        await call('/site-sections/hero', {
+          method: 'PUT',
+          body: { value: hero },
+          cookie: adminCookie,
+        })
+      ).status,
+      200,
+    )
+    assert.equal(
+      (
+        await call('/site-sections/bogus', {
+          method: 'PUT',
+          body: { value: [] },
+          cookie: adminCookie,
+        })
+      ).status,
+      400,
+    )
+    assert.equal(
+      (
+        await call('/site-sections/contact', {
+          method: 'PUT',
+          body: {
+            value: {
+              phone: 'abc',
+              phoneLabel: 'x',
+              email: 'a@b.co',
+              address: '',
+              city: '',
+              hours: '',
+              instagram: 'https://i.example/',
+              facebook: 'https://f.example/',
+            },
+          },
+          cookie: adminCookie,
+        })
+      ).status,
+      400,
+    )
+    assert.equal(
+      (
+        await call('/site-sections/clients_visible', {
+          method: 'PUT',
+          body: { value: 'yes' },
+          cookie: adminCookie,
+        })
+      ).status,
+      400,
+    )
+  })
+
+  await t.test('price-list items are admin-only and validated', async () => {
+    const valid = {
+      sector: 'Audio',
+      family: 'Beams',
+      name: 'Item B',
+      model: '',
+      price: 50,
+      price_per: '',
+      pack_type: '',
+      pack_qty: null,
+      pack_area: null,
+      is_new: false,
+      image: '',
+    }
+    assert.equal((await call('/price-list/items', { cookie: sellerCookie })).status, 403)
+    assert.equal((await call('/price-list/items', { cookie: adminCookie })).status, 200)
+    assert.equal(
+      (
+        await call('/price-list/items', {
+          method: 'POST',
+          body: { ...valid, price_per: 'pack' },
+          cookie: adminCookie,
+        })
+      ).status,
+      400,
+      'pack pricing needs a quantity',
+    )
+    const created = await call('/price-list/items', {
+      method: 'POST',
+      body: { ...valid, sort: 9 },
+      cookie: adminCookie,
+    })
+    assert.equal(created.status, 201)
+    assert.equal(
+      (
+        await call(`/price-list/items/${created.json.id}`, {
+          method: 'DELETE',
+          cookie: adminCookie,
+        })
+      ).status,
+      204,
+    )
+  })
+
+  await t.test(
+    'link rules: seller ownership, durations, daily limit, delete is admin-only',
+    async () => {
+      assert.equal(
+        (
+          await call('/price-list/links', {
+            method: 'POST',
+            body: { label: 'X', days: null },
+            cookie: sellerCookie,
+          })
+        ).status,
+        400,
+        'sellers cannot make never-expiring links',
+      )
+      assert.equal(
+        (await call('/price-list/links', { method: 'POST', body: { label: 'X', days: 7 } })).status,
+        401,
+      )
+
+      const created = await call('/price-list/links', {
+        method: 'POST',
+        body: { label: 'Cliente Uno', days: 7 },
+        cookie: sellerCookie,
+      })
+      assert.equal(created.status, 201)
+      sellerLink = created.json
+      assert.equal(sellerLink.seller, 'vendedor1')
+      assert.match(sellerLink.token, /^[A-Za-z0-9_-]{16}$/)
+
+      const adminCreated = await call('/price-list/links', {
+        method: 'POST',
+        body: { label: 'Admin link', days: null },
+        cookie: adminCookie,
+      })
+      assert.equal(adminCreated.status, 201)
+      assert.equal(adminCreated.json.expires_at, null)
+      adminLink = adminCreated.json
+
+      const sellerList = await call('/price-list/links', { cookie: sellerCookie })
+      assert.ok(sellerList.json.some((l) => l.id === sellerLink.id))
+      assert.ok(
+        !sellerList.json.some((l) => l.id === adminLink.id),
+        'sellers never see admin links',
+      )
+      const seller2List = await call('/price-list/links', { cookie: seller2Cookie })
+      assert.ok(
+        !seller2List.json.some((l) => l.id === sellerLink.id),
+        'sellers never see other sellers links',
+      )
+
+      assert.equal(
+        (
+          await call(`/price-list/links/${adminLink.id}/revoked`, {
+            method: 'PATCH',
+            body: { revoked: true },
+            cookie: sellerCookie,
+          })
+        ).status,
+        404,
+        'revoking another owners link reads as not found',
+      )
+      assert.equal(
+        (
+          await call(`/price-list/links/${sellerLink.id}`, {
+            method: 'DELETE',
+            cookie: sellerCookie,
+          })
+        ).status,
+        403,
+      )
+
+      const limitedCookie = (await login('vendedor3', 'seller-pass')).cookie
+      assert.equal(
+        (
+          await call('/price-list/links', {
+            method: 'POST',
+            body: { label: 'Uno mas', days: 7 },
+            cookie: limitedCookie,
+          })
+        ).status,
+        429,
+        '30 links a day per seller',
+      )
+    },
+  )
+
+  await t.test('public token reads, counting, and expiry', async () => {
+    assert.equal((await call('/price-list/expired-token')).status, 404)
+    assert.equal((await call('/price-list/no-such-token')).status, 404)
+    assert.equal((await call('/price-list/%ZZ')).status, 404)
+
+    const beforeCount = await eventCount()
+    const read = await call(`/price-list/${sellerLink.token}?session=visitor-1`)
+    assert.equal(read.status, 200)
+    assert.equal(read.json.updated_on, '2026-01-01')
+    assert.deepEqual(read.json.sectors, ['Audio'])
+    assert.equal(read.json.items[0].name, 'Item A')
+    assert.equal(await eventCount(), beforeCount + 1, 'a counted read records one price_list_view')
+
+    const botBefore = await eventCount()
+    await call(`/price-list/${sellerLink.token}?session=visitor-1`, { ua: BOT_UA })
+    assert.equal(await eventCount(), botBefore, 'bots are never counted')
+
+    const revoked = await call(`/price-list/links/${sellerLink.id}/revoked`, {
+      method: 'PATCH',
+      body: { revoked: true },
+      cookie: sellerCookie,
+    })
+    assert.equal(revoked.status, 200)
+    assert.equal((await call(`/price-list/${sellerLink.token}`)).status, 404)
+    const restored = await call(`/price-list/links/${sellerLink.id}/revoked`, {
+      method: 'PATCH',
+      body: { revoked: false },
+      cookie: sellerCookie,
+    })
+    assert.equal(restored.json.revoked_at, null)
+    assert.equal((await call(`/price-list/${sellerLink.token}`)).status, 200)
+  })
+
+  await t.test('tracking mirrors track_site_event', async () => {
+    const start = await eventCount()
+    assert.equal(
+      (await trackEvent({ kind: 'page_view', page: 'home', channel: 'google', session: 's1' }))
+        .status,
+      204,
+    )
+    assert.equal(await eventCount(), start + 1)
+    await trackEvent(
+      { kind: 'page_view', page: 'home', channel: 'google', session: 's1' },
+      { ua: BOT_UA },
+    )
+    await trackEvent({ kind: 'search', query: 'a', results: 1, session: 's1' })
+    await trackEvent({ kind: 'product_view', productId: 999, session: 's1' })
+    await trackEvent({ kind: 'price_item_view', itemId: 1, session: 's1' })
+    await trackEvent({ kind: 'bogus', session: 's1' })
+    assert.equal(
+      await eventCount(),
+      start + 1,
+      'bots, short searches, unknown products and tokenless price views are dropped',
+    )
+
+    await trackEvent({
+      kind: 'price_item_view',
+      itemId: 1,
+      session: 's1',
+      token: sellerLink.token,
+      source: 'price_list',
+    })
+    assert.equal(await eventCount(), start + 2)
+    const labelled = await db
+      .prepare(
+        "SELECT item_label, link_id FROM site_events WHERE kind = 'price_item_view' ORDER BY id DESC LIMIT 1",
+      )
+      .first()
+    assert.equal(labelled.item_label, 'Item A · SPL-1')
+    assert.equal(labelled.link_id, sellerLink.id)
+
+    // Panel activity without a client link is not recorded.
+    await trackEvent({ kind: 'page_view', page: 'home', session: 'panel' }, { cookie: adminCookie })
+    assert.equal(await eventCount(), start + 2)
+  })
+
+  await t.test('metrics endpoints enforce admin and seller scope', async () => {
+    assert.equal((await call('/metrics/site', { cookie: sellerCookie })).status, 403)
+    assert.equal((await call('/metrics/site')).status, 403)
+    const site = await call('/metrics/site?days=30', { cookie: adminCookie })
+    assert.equal(site.status, 200)
+    assert.ok(site.json.totals.page_views >= 1)
+    assert.ok(site.json.totals.price_item_views >= 1)
+    const buenosAiresToday = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date())
+    assert.equal(site.json.tracking_since, buenosAiresToday)
+
+    const adminLinks = await call('/metrics/links?days=30', { cookie: adminCookie })
+    assert.ok(adminLinks.json.some((l) => l.link_id === sellerLink.id && l.opens >= 1))
+    const sellerLinks = await call('/metrics/links?days=30', { cookie: sellerCookie })
+    assert.ok(sellerLinks.json.every((l) => l.link_id === sellerLink.id))
+    assert.equal((await call('/metrics/links')).status, 401)
+  })
+
+  await t.test('web vitals roll up by bucket and stay admin-readable', async () => {
+    const sample = {
+      metric: 'lcp',
+      value: 50,
+      route: '/',
+      release: 'test-release',
+      renderer: 'react-dom',
+      attribution: 'div#hero',
+    }
+    const vital = (body, opts = {}) =>
+      call('/tracking/web-vitals', { method: 'POST', body, ...opts })
+    assert.equal((await vital(sample)).status, 204)
+    await vital(sample, { ua: BOT_UA })
+    await vital({ ...sample, route: '/producto/SPL-1' })
+    await vital({ ...sample, metric: 'bogus' })
+    const row = await db
+      .prepare("SELECT samples, buckets FROM web_vitals_daily WHERE route = '/' AND metric = 'lcp'")
+      .first()
+    assert.equal(row.samples, 1, 'bot and untemplated samples are dropped')
+    assert.equal(JSON.parse(row.buckets)[0], 1)
+
+    assert.equal((await call('/metrics/web-vitals', { cookie: sellerCookie })).status, 403)
+    const report = await call('/metrics/web-vitals?days=30', { cookie: adminCookie })
+    assert.equal(report.json.rows[0].p75, 100)
+    assert.deepEqual(report.json.attribution, [
+      { metric: 'lcp', attribution: 'div#hero', samples: 1 },
+    ])
+  })
+
+  await t.test('seller accounts are admin-managed like panel-users', async () => {
+    assert.equal((await call('/sellers', { cookie: sellerCookie })).status, 403)
+    assert.equal(
+      (
+        await call('/sellers', {
+          method: 'POST',
+          body: { username: 'Bad Name' },
+          cookie: adminCookie,
+        })
+      ).status,
+      400,
+    )
+    const created = await call('/sellers', {
+      method: 'POST',
+      body: { username: 'Nuevo1' },
+      cookie: adminCookie,
+    })
+    assert.equal(created.status, 201)
+    assert.equal(created.json.seller.username, 'nuevo1')
+    assert.equal(created.json.seller.disabled, false)
+    assert.equal(
+      (
+        await call('/sellers', {
+          method: 'POST',
+          body: { username: 'nuevo1' },
+          cookie: adminCookie,
+        })
+      ).status,
+      409,
+    )
+
+    const newCookie = (await login('nuevo1', created.json.password)).cookie
+    assert.ok(newCookie)
+
+    const reset = await call('/sellers/nuevo1/reset', {
+      method: 'POST',
+      body: {},
+      cookie: adminCookie,
+    })
+    assert.equal(reset.status, 200)
+    assert.equal(
+      (
+        await call('/auth/login', {
+          method: 'POST',
+          body: { username: 'nuevo1', password: created.json.password },
+        })
+      ).status,
+      401,
+    )
+    await login('nuevo1', reset.json.password)
+
+    assert.equal(
+      (await call('/sellers/nuevo1/disable', { method: 'POST', body: {}, cookie: adminCookie }))
+        .status,
+      200,
+    )
+    assert.equal(
+      (
+        await call('/auth/login', {
+          method: 'POST',
+          body: { username: 'nuevo1', password: reset.json.password },
+        })
+      ).status,
+      401,
+    )
+    assert.equal(
+      (await call('/sellers/ghost/reset', { method: 'POST', body: {}, cookie: adminCookie }))
+        .status,
+      404,
+    )
+    assert.equal(
+      (await call('/sellers/nuevo1/enable', { method: 'POST', body: {}, cookie: adminCookie }))
+        .status,
+      200,
+    )
+    await login('nuevo1', reset.json.password)
+  })
+
+  await t.test(
+    'disabled sellers keep working links (links judge expiry, not the seller ban)',
+    async () => {
+      const created = await call('/price-list/links', {
+        method: 'POST',
+        body: { label: 'X', days: 7 },
+        cookie: seller2Cookie,
+      })
+      assert.equal(
+        (
+          await call(`/sellers/vendedor2/disable`, {
+            method: 'POST',
+            body: {},
+            cookie: adminCookie,
+          })
+        ).status,
+        200,
+      )
+      assert.equal(
+        (
+          await call('/auth/login', {
+            method: 'POST',
+            body: { username: 'vendedor2', password: 'seller-pass' },
+          })
+        ).status,
+        401,
+      )
+      assert.equal(
+        (await call(`/price-list/${created.json.token}`)).status,
+        200,
+        'existing links stay active until expiry',
+      )
+      assert.equal(
+        (await call('/auth/session', { cookie: seller2Cookie })).json.user,
+        null,
+        'the open session stops validating',
+      )
+    },
+  )
+
+  await t.test('publishing a new list invalidates outstanding links', async () => {
+    const before = await call(`/price-list/${adminLink.token}`)
+    assert.equal(before.status, 200)
+    const items = [
+      {
+        sector: 'Audio',
+        family: 'Beams',
+        name: 'Item A',
+        model: 'SPL-1',
+        price: 110,
+        price_per: '',
+        pack_type: '',
+        pack_qty: null,
+        pack_area: null,
+        is_new: true,
+        image: '',
+      },
+      {
+        sector: 'Video',
+        family: 'Screens',
+        name: 'Item C',
+        model: '',
+        price: null,
+        price_per: '',
+        pack_type: '',
+        pack_qty: null,
+        pack_area: null,
+        is_new: false,
+        image: '',
+      },
+    ]
+    assert.equal(
+      (
+        await call('/price-list', {
+          method: 'PUT',
+          body: { items, updated_on: '2026-02-01', sectors: ['Audio', 'Video'] },
+          cookie: sellerCookie,
+        })
+      ).status,
+      403,
+    )
+    const published = await call('/price-list', {
+      method: 'PUT',
+      body: { items, updated_on: '2026-02-01', sectors: ['Audio', 'Video'] },
+      cookie: adminCookie,
+    })
+    assert.deepEqual(published.json, { count: 2 })
+    assert.equal(
+      (await call(`/price-list/${adminLink.token}`)).status,
+      404,
+      'pre-publish links are invalidated',
+    )
+    assert.equal((await call(`/price-list/${sellerLink.token}`)).status, 404)
+
+    const settings = await call('/price-list/settings', { cookie: adminCookie })
+    assert.deepEqual(settings.json, { updated_on: '2026-02-01', sectors: ['Audio', 'Video'] })
+    const listed = await call('/price-list/items', { cookie: adminCookie })
+    assert.deepEqual(
+      listed.json.map((i) => i.name),
+      ['Item A', 'Item C'],
+    )
+  })
+
+  await t.test('media routes still behave alongside the API', async () => {
+    assert.equal((await call('/media/product-images/products/M/a.webp')).status, 404)
+    const write = await mf.dispatchFetch('http://api.test/media/product-images/products/M/a.webp', {
+      method: 'PUT',
+      body: 'x',
+    })
+    assert.equal(write.status, 401)
+  })
+})
