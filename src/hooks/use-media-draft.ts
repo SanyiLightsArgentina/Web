@@ -66,5 +66,5 @@ export function useMediaDraft() {
     return published
   }
 
-  return { isUploading: uploads > 0, isPublishing, upload, publish }
+  return { session, isUploading: uploads > 0, isPublishing, upload, publish }
 }

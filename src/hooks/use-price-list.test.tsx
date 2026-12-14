@@ -89,6 +89,23 @@ describe('Managing Price list media on admin edits', () => {
     expect(media.removed).toEqual([image])
   })
 
+  it('keeps the uploaded photo when the new item editor closes', async () => {
+    const media = inMemoryMediaPublication()
+    const session = media.start()
+    const addItem = vi.fn(async () => {})
+    const { result } = renderHook(() => usePriceListAdmin(), {
+      wrapper: wrapperWith({ media, priceList: { addItem } }),
+    })
+    const image = await session.upload(new File(['img'], 'photo.png'), { kind: 'price-list-image' })
+    const item = { ...draft(), image }
+    await act(async () => {
+      await result.current.addItem(session, item)
+    })
+    await session.discard()
+    expect(addItem).toHaveBeenCalledWith({ ...item, sort: 1_000_000 })
+    expect(media.removed).toEqual([])
+  })
+
   it('removes a replaced Price list item photo while keeping an unchanged photo', async () => {
     const oldImage = 'https://cdn.test/price-list/old.webp'
     const newImage = 'https://cdn.test/price-list/new.webp'
@@ -103,10 +120,10 @@ describe('Managing Price list media on admin edits', () => {
 
     const next = { ...draft(), id: 7, image: newImage }
     await act(async () => {
-      await result.current.saveItem(next, oldImage)
+      await result.current.saveItem(media.start(), next, oldImage)
     })
     await act(async () => {
-      await result.current.saveItem(next, newImage)
+      await result.current.saveItem(media.start(), next, newImage)
     })
 
     expect(saveItem).toHaveBeenCalledTimes(2)
