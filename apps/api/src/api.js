@@ -25,14 +25,13 @@ import {
   verifyPassword,
 } from './auth.js'
 import {
-  aggregateLinkMetrics,
-  aggregateSiteMetrics,
   aggregateWebVitals,
   bucketIndex,
   buenosAiresDay,
   clampDays,
   isAutomatedUserAgent,
 } from './metrics.js'
+import { linkMetricsJson, siteMetricsJson } from './metrics-sql.js'
 import {
   categories,
   priceListItems,
@@ -1105,47 +1104,15 @@ api.post('/tracking/web-vitals', async (c) => {
 
 // Metrics --------------------------------------------------------------------
 
-const eventRow = (row) => ({
-  ...row,
-  created_at: row.createdAt,
-  product_id: row.productId,
-  item_id: row.itemId,
-  item_label: row.itemLabel,
-  link_id: row.linkId,
-  session_id: row.sessionId,
-  from_panel: row.fromPanel,
-})
-
-const aggregateProduct = (row) => ({ id: row.id, model: row.model, category_id: row.categoryId })
-
-async function eventsSince(db, days) {
-  const since = new Date(Date.now() - clampDays(days) * DAY_MS).toISOString()
-  const rows = await db.select().from(siteEvents).where(gte(siteEvents.createdAt, since))
-  return rows.map(eventRow)
-}
+const metricsSince = (c) =>
+  new Date(Date.now() - clampDays(c.req.query('days')) * DAY_MS).toISOString()
+const jsonText = (c, text) => c.body(text, 200, { 'Content-Type': 'application/json' })
 
 api.get('/metrics/site', async (c) => {
   if (!(await adminUser(c))) {
     return fail(c, 403, 'Admin session required')
   }
-  const db = dbOf(c)
-  const days = c.req.query('days')
-  const events = await eventsSince(db, days)
-  const productRows = await db.select().from(products)
-  const categoryRows = await db.select().from(categories)
-  const [earliest] = await db
-    .select({ createdAt: siteEvents.createdAt })
-    .from(siteEvents)
-    .orderBy(asc(siteEvents.createdAt))
-    .limit(1)
-  return c.json(
-    aggregateSiteMetrics(events, {
-      products: productRows.map(aggregateProduct),
-      categories: categoryRows,
-      links: aggregateLinkMetrics(events, { products: productRows.map(aggregateProduct) }),
-      trackingSince: earliest ? buenosAiresDay(earliest.createdAt) : null,
-    }),
-  )
+  return jsonText(c, await siteMetricsJson(c.env.DB, metricsSince(c)))
 })
 
 api.get('/metrics/links', async (c) => {
@@ -1153,20 +1120,8 @@ api.get('/metrics/links', async (c) => {
   if (!user) {
     return fail(c, 401, 'Panel session required')
   }
-  const db = dbOf(c)
-  const events = await eventsSince(db, c.req.query('days'))
-  const productRows = await db.select().from(products)
-  let visibleLinkIds = null
-  if (user.role === 'seller') {
-    const own = await db
-      .select({ id: priceListLinks.id })
-      .from(priceListLinks)
-      .where(eq(priceListLinks.createdBy, user.id))
-    visibleLinkIds = new Set(own.map((row) => row.id))
-  }
-  return c.json(
-    aggregateLinkMetrics(events, { products: productRows.map(aggregateProduct), visibleLinkIds }),
-  )
+  const ownerId = user.role === 'admin' ? null : user.id
+  return jsonText(c, await linkMetricsJson(c.env.DB, metricsSince(c), ownerId))
 })
 
 api.get('/metrics/web-vitals', async (c) => {

@@ -15,16 +15,13 @@ let adapter
 
 /** Browsers send Content-Length for a File, which R2 requires; dispatchFetch does not. */
 async function fetchImpl(url, { body, headers, ...init } = {}) {
-  const file = typeof body?.arrayBuffer === 'function' ? await body.arrayBuffer() : null
-  return mf.dispatchFetch(url, {
-    ...init,
-    body: file ?? body,
-    headers: {
-      'User-Agent': USER_AGENT,
-      ...headers,
-      ...(file ? { 'Content-Length': String(file.byteLength) } : {}),
-    },
-  })
+  const sent = { 'User-Agent': USER_AGENT, ...headers }
+  let content = body
+  if (typeof body?.arrayBuffer === 'function') {
+    content = await body.arrayBuffer()
+    sent['Content-Length'] = String(content.byteLength)
+  }
+  return mf.dispatchFetch(url, { ...init, body: content, headers: sent })
 }
 
 /** One browser: its own token storage, visitor and price-link memory. */

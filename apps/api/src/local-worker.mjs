@@ -1,5 +1,4 @@
-// The real Worker on a local workerd with an empty, migrated D1 and R2. Used by
-// the integration tests and by `scripts/supabase-to-d1.mjs --env local`.
+// The real Worker on a local workerd with an empty, migrated D1 and R2.
 import { readdirSync, readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { Miniflare } from 'miniflare'
