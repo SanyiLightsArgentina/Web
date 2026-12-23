@@ -3,13 +3,9 @@
 // drizzle migration applied, seeded panel users and catalog rows. Proves
 // every authorization boundary the Supabase RLS/RPC rules enforced.
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { build } from 'esbuild'
-import { Miniflare } from 'miniflare'
 import { after, before, test } from 'node:test'
 import { hashPassword } from './auth.js'
+import { startWorker } from './local-worker.mjs'
 
 const BROWSER_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'
 const BOT_UA = 'Googlebot/2.1 (+http://www.google.com/bot.html)'
@@ -35,44 +31,7 @@ async function seedUser(id, username, password, role, disabled = false) {
 }
 
 before(async () => {
-  // Miniflare does not bundle npm dependencies; esbuild does what Wrangler
-  // does at deploy time. The bundle is throwaway test collateral in tmp.
-  const bundleDir = mkdtempSync(join(tmpdir(), 'sanyi-api-test-'))
-  const bundlePath = join(bundleDir, 'worker.mjs')
-  await build({
-    entryPoints: [new URL('./worker.js', import.meta.url).pathname],
-    bundle: true,
-    format: 'esm',
-    platform: 'neutral',
-    conditions: ['workerd'],
-    outfile: bundlePath,
-    logLevel: 'silent',
-  })
-  mf = new Miniflare({
-    script: readFileSync(bundlePath, 'utf8'),
-    modules: true,
-    compatibilityDate: '2025-01-01',
-    d1Databases: ['DB'],
-    r2Buckets: ['MEDIA'],
-    bindings: {
-      SESSION_SECRET: 'integration-secret',
-      SUPABASE_URL: 'https://proj.supabase.co',
-      SUPABASE_ANON_KEY: 'anon-key',
-    },
-  })
-  db = await mf.getD1Database('DB')
-  const migrationsDir = new URL('../migrations/', import.meta.url).pathname
-  const sql = readdirSync(migrationsDir)
-    .filter((name) => name.endsWith('.sql'))
-    .sort()
-    .map((name) => readFileSync(`${migrationsDir}${name}`, 'utf8'))
-    .join('\n')
-  for (const statement of sql.split('--> statement-breakpoint')) {
-    const trimmed = statement.trim()
-    if (trimmed) {
-      await db.prepare(trimmed).run()
-    }
-  }
+  ;({ mf, db } = await startWorker())
   await seedUser('admin-1', 'admin', 'admin-pass', 'admin')
   await seedUser('seller-1', 'vendedor1', 'seller-pass', 'seller')
   await seedUser('seller-2', 'vendedor2', 'seller-pass', 'seller')

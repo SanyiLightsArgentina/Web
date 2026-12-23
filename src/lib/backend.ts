@@ -3,6 +3,7 @@ import { createSupabaseAdminAuth } from './auth'
 import type { AdminAuthStore } from './auth'
 import { createSupabaseCatalogStore } from './catalog-store'
 import type { CatalogReadStore } from './catalog-store'
+import { createCloudflareBackend } from './cloudflare-backend'
 import { createSupabaseCatalogWrites } from './catalog-writes'
 import type { CatalogWriteStore } from './catalog-writes'
 import { createR2MediaStore, createSupabaseMediaStore } from './media'
@@ -75,13 +76,26 @@ export function createSupabaseBackend(
   }
 }
 
-let supabaseBackend: Backend | undefined
+export function createBackendFor(
+  env: Pick<ImportMetaEnv, 'VITE_BACKEND' | 'VITE_MEDIA_ORIGIN' | 'VITE_PUBLIC_SUPABASE_URL'>,
+): Backend {
+  if (env.VITE_BACKEND === 'cloudflare') {
+    if (!env.VITE_MEDIA_ORIGIN) {
+      throw new Error('VITE_BACKEND=cloudflare necesita VITE_MEDIA_ORIGIN (el origen del Worker).')
+    }
+    return createCloudflareBackend(env.VITE_MEDIA_ORIGIN)
+  }
+  return createSupabaseBackend(supabase, new URL(env.VITE_PUBLIC_SUPABASE_URL).origin)
+}
 
-/** The production Backend: Supabase for data, Storage, auth and references. Created on first use. */
-export function getSupabaseBackend(): Backend {
-  supabaseBackend ??= createSupabaseBackend(
-    supabase,
-    new URL(import.meta.env.VITE_PUBLIC_SUPABASE_URL).origin,
-  )
-  return supabaseBackend
+let productionBackend: Backend | undefined
+
+/**
+ * The Backend this build runs on, created on first use: Supabase, or the
+ * Cloudflare Worker with VITE_BACKEND=cloudflare. Going back is a redeploy
+ * without the variable.
+ */
+export function getProductionBackend(): Backend {
+  productionBackend ??= createBackendFor(import.meta.env)
+  return productionBackend
 }

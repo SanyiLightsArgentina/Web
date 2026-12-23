@@ -863,9 +863,10 @@ api.get('/price-list/:token', async (c) => {
   if (!link) {
     return fail(c, 404, 'No se pudo cargar la lista de precios')
   }
-  const session = c.req.query('session') || c.req.header('x-tracking-session') || null
+  // '' is a visitor whose browser has no storage: counted, without an id.
+  const session = c.req.query('session')
   if (
-    session &&
+    session !== undefined &&
     !isAutomatedUserAgent(c.req.header('User-Agent')) &&
     (await hourlyEventCount(db)) < 5000
   ) {

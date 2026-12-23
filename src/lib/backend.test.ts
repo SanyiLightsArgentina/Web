@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'bun:test'
-import { createSupabaseBackend } from './backend'
+import { createBackendFor, createSupabaseBackend } from './backend'
 import { createMemoryTrackingSession } from './site-metrics'
 
 it('credits subsequent Site metrics to the Price-list link a client opened in the same session', async () => {
@@ -62,4 +62,11 @@ it('writes media to the Cloudflare origin when a media origin is configured (#10
   } finally {
     fetchSpy.mockRestore()
   }
+})
+
+it('refuses a Cloudflare build that does not know its Worker (#104)', () => {
+  const VITE_PUBLIC_SUPABASE_URL = 'https://proj.supabase.co'
+  expect(() => createBackendFor({ VITE_BACKEND: 'cloudflare', VITE_PUBLIC_SUPABASE_URL })).toThrow(
+    'VITE_MEDIA_ORIGIN',
+  )
 })

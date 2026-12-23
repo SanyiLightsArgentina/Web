@@ -10,6 +10,8 @@ import {
   verifySession,
 } from './auth.js'
 
+const token = (headers) => bearerToken(new Request('https://api.test', { headers }))
+
 describe('panel password hashing (#103)', () => {
   it('verifies the right password and rejects wrong or malformed hashes', async () => {
     const stored = await hashPassword('correct horse battery staple')
@@ -50,7 +52,6 @@ describe('signed panel sessions (#103)', () => {
   })
 
   it('reads the session out of the Authorization header only', () => {
-    const token = (headers) => bearerToken(new Request('https://api.test', { headers }))
     expect(token({ Authorization: 'Bearer v1.x.y.z' })).toBe('v1.x.y.z')
     expect(token({ Authorization: 'Basic abc' })).toBeNull()
     expect(token({})).toBeNull()
