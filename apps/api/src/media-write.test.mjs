@@ -273,5 +273,6 @@ describe('worker media write routes', () => {
     const preflight = await app.fetch(request, { MEDIA: createBucket() })
     expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('https://sanyilights.com.ar')
     expect(preflight.headers.get('Access-Control-Allow-Methods')).toContain('PUT')
+    expect(preflight.headers.get('Access-Control-Allow-Headers')).toContain('X-Cache-Control')
   })
 })

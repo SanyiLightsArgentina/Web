@@ -20,10 +20,6 @@ app.get('/health', (c) => {
   return c.json({ ok: true }, 200, { 'Cache-Control': 'no-store' })
 })
 
-// D1-backed API (#103): auth, catalog, price list, metrics, sellers.
-// Media reads/writes below keep their own routes and transition auth.
-app.route('/', api)
-
 app.all('/media', (c) => c.notFound())
 app.use('/media/*', async (c, next) => {
   await next()
@@ -74,5 +70,10 @@ app.all(
       headers: { Allow: mediaMethods.join(', '), 'Cache-Control': 'no-store' },
     }),
 )
+
+// D1-backed API (#103): auth, catalog, price list, metrics, sellers. Mounted
+// after the media routes: its CORS middleware matches every path, and would
+// answer their preflights without the headers uploads send.
+app.route('/', api)
 
 export default app
