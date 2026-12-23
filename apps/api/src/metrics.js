@@ -29,16 +29,13 @@ export function bucketUpper(metric, bucket) {
   return bucketUpperBounds(metric)[bucket - 1]
 }
 
-const buenosAiresDayFormat = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'America/Argentina/Buenos_Aires',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
+// Argentina has been UTC-3 all year since 2009. Metrics call this once per
+// event, and Intl formatting alone would spend the 10 ms Workers Free allows.
+const BUENOS_AIRES_OFFSET_MS = 3 * 3_600_000
 
 /** The Buenos Aires calendar day (YYYY-MM-DD) an instant falls on. */
 export function buenosAiresDay(instant) {
-  return buenosAiresDayFormat.format(new Date(instant))
+  return new Date(new Date(instant).getTime() - BUENOS_AIRES_OFFSET_MS).toISOString().slice(0, 10)
 }
 
 export function clampDays(days) {

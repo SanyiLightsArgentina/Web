@@ -10,18 +10,16 @@
 //   price-list activity without a valid link.
 // The frontend adapter that consumes this API is #104; nothing here flips
 // production traffic.
-import { and, asc, desc, eq, gte, lt } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, lt, notExists, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import {
   PANEL_USERNAME,
-  clearSessionCookie,
   generatePassword,
   hashPassword,
   normalizePanelUsername,
   panelUserFromRequest,
-  sessionCookie,
   signSession,
   toPanelUser,
   verifyPassword,
@@ -60,9 +58,11 @@ api.use(
   '*',
   cors({
     origin: (origin) => (storefrontOrigin.test(origin) ? origin : undefined),
-    credentials: true,
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization'],
+    // Every tracking call preflights; caching it halves the requests that count
+    // toward the Workers Free daily limit.
+    maxAge: 86_400,
   }),
 )
 
@@ -158,11 +158,11 @@ async function validLink(db, token) {
 
 async function hourlyEventCount(db) {
   const since = new Date(Date.now() - 3_600_000).toISOString()
-  const rows = await db
-    .select({ id: siteEvents.id })
+  const [row] = await db
+    .select({ n: count() })
     .from(siteEvents)
     .where(gte(siteEvents.createdAt, since))
-  return rows.length
+  return row.n
 }
 
 // Auth ---------------------------------------------------------------------
@@ -183,16 +183,13 @@ api.post('/auth/login', async (c) => {
     return fail(c, 401, 'Credenciales incorrectas')
   }
   await db.update(users).set({ lastSignInAt: nowIso() }).where(eq(users.id, row.id))
-  c.header('Set-Cookie', sessionCookie(await signSession(row.id, c.env.SESSION_SECRET)))
-  return c.json(toPanelUser(row))
+  return c.json({
+    user: toPanelUser(row),
+    token: await signSession(row.id, c.env.SESSION_SECRET),
+  })
 })
 
 api.get('/auth/session', async (c) => c.json({ user: await panelUser(c) }))
-
-api.post('/auth/logout', (c) => {
-  c.header('Set-Cookie', clearSessionCookie())
-  return c.json({ ok: true })
-})
 
 // Catalog ------------------------------------------------------------------
 
@@ -225,33 +222,6 @@ api.get('/catalog/site-settings', async (c) => {
   const db = dbOf(c)
   const rows = await db.select().from(siteSettings)
   return c.json(rows.map((row) => ({ key: row.key, value: row.value })))
-})
-
-api.get('/catalog/referenced-media-urls', async (c) => {
-  if (!(await panelUser(c))) {
-    return fail(c, 401, 'Panel session required')
-  }
-  const db = dbOf(c)
-  const productRows = await db.select().from(products)
-  const urls = productRows.flatMap((row) => [
-    ...(row.images ?? []),
-    ...(row.contents ?? []),
-    ...(row.videos ?? []),
-  ])
-  const settings = await db.select().from(siteSettings)
-  for (const setting of settings) {
-    const value = setting.value
-    if (setting.key === 'hero' && Array.isArray(value)) {
-      urls.push(...value.map((slide) => slide?.src).filter((src) => typeof src === 'string'))
-    }
-    if (setting.key === 'videos' && isRecord(value) && Array.isArray(value.items)) {
-      urls.push(...value.items.map((item) => item?.url).filter((url) => typeof url === 'string'))
-    }
-    if (setting.key === 'clients' && Array.isArray(value)) {
-      urls.push(...value.map((client) => client?.logo).filter((logo) => typeof logo === 'string'))
-    }
-  }
-  return c.json(urls)
 })
 
 function productFields(body, { partial = false } = {}) {
@@ -405,12 +375,18 @@ api.delete('/catalog/categories/:id', async (c) => {
   }
   const id = Number(c.req.param('id'))
   const db = dbOf(c)
+  // Postgres enforced this with a foreign key: a category in use stays.
   const [row] = await db
     .delete(categories)
-    .where(eq(categories.id, id))
+    .where(
+      and(
+        eq(categories.id, id),
+        notExists(db.select({ id: products.id }).from(products).where(eq(products.categoryId, id))),
+      ),
+    )
     .returning({ id: categories.id })
   if (!row) {
-    return fail(c, 404, 'Category not found')
+    return fail(c, 409, 'La categoría no existe o tiene productos.')
   }
   return c.body(null, 204)
 })
@@ -720,7 +696,7 @@ api.put('/price-list', async (c) => {
     if (error) {
       return fail(c, 400, error)
     }
-    drafts.push({ draft, sort: index + 1 })
+    drafts.push({ ...draft, sort: index + 1 })
   }
   const updatedOn =
     typeof body.updated_on === 'string' && body.updated_on
@@ -731,11 +707,16 @@ api.put('/price-list', async (c) => {
     : undefined
   const db = dbOf(c)
   const ts = nowIso()
-  const statements = [db.delete(priceListItems)]
-  for (const { draft, sort } of drafts) {
-    statements.push(db.insert(priceListItems).values(itemValues(draft, { sort, updatedAt: ts })))
-  }
-  statements.push(
+  // One batch is one transaction, so a failure leaves the current list intact.
+  // json_each keeps it at four statements whatever the list size.
+  await db.batch([
+    db.delete(priceListItems),
+    // Columns follow the order of priceListItems in schema.js; a null id autoincrements.
+    db.insert(priceListItems).select(sql`
+      select null, value->>'sort', value->>'sector', value->>'family', value->>'name',
+        value->>'model', value->>'price', value->>'isNew', value->>'image', ${ts},
+        value->>'pricePer', value->>'packType', value->>'packQty', value->>'packArea'
+      from json_each(${JSON.stringify(drafts)})`),
     db
       .insert(priceListSettings)
       .values({ id: 1, updatedOn, sectors: sectors ?? [] })
@@ -743,25 +724,17 @@ api.put('/price-list', async (c) => {
         target: priceListSettings.id,
         set: sectors === undefined ? { updatedOn } : { updatedOn, sectors },
       }),
-  )
-  // Publishing a new list invalidates every outstanding link (replace_price_list):
-  // unexpired links also get revoked_at stamped; expired ones keep theirs.
-  const outstanding = await db
-    .select()
-    .from(priceListLinks)
-    .where(eq(priceListLinks.invalidated, false))
-  for (const link of outstanding) {
-    const stillValid = !link.expiresAt || Date.parse(link.expiresAt) > Date.now()
-    statements.push(
-      db
-        .update(priceListLinks)
-        .set({ invalidated: true, revokedAt: stillValid ? (link.revokedAt ?? ts) : link.revokedAt })
-        .where(eq(priceListLinks.id, link.id)),
-    )
-  }
-  for (let i = 0; i < statements.length; i += 100) {
-    await db.batch(statements.slice(i, i + 100))
-  }
+    // Publishing a new list invalidates every outstanding link (replace_price_list):
+    // unexpired links also get revoked_at stamped; expired ones keep theirs.
+    db
+      .update(priceListLinks)
+      .set({
+        invalidated: true,
+        revokedAt: sql`case when expires_at is null or expires_at > ${ts}
+          then coalesce(revoked_at, ${ts}) else revoked_at end`,
+      })
+      .where(eq(priceListLinks.invalidated, false)),
+  ])
   return c.json({ count: drafts.length })
 })
 
@@ -871,10 +844,12 @@ api.delete('/price-list/links/:id', async (c) => {
     return fail(c, 403, 'Admin session required')
   }
   const db = dbOf(c)
-  const [row] = await db
-    .delete(priceListLinks)
-    .where(eq(priceListLinks.id, c.req.param('id')))
-    .returning({ id: priceListLinks.id })
+  const id = c.req.param('id')
+  // The recorded activity outlives the link, as `on delete set null` did.
+  const [, [row]] = await db.batch([
+    db.update(siteEvents).set({ linkId: null }).where(eq(siteEvents.linkId, id)),
+    db.delete(priceListLinks).where(eq(priceListLinks.id, id)).returning({ id: priceListLinks.id }),
+  ])
   if (!row) {
     return fail(c, 404, 'Link not found')
   }

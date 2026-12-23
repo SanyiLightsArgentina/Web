@@ -1,7 +1,7 @@
 // Transition auth for media writes (#102): the panel still signs in through
 // Supabase Auth, so the Worker validates the caller's Supabase access token
-// against Supabase Auth itself and requires an admin panel user. At the
-// #105 cutover this is replaced by the Worker's own panel session.
+// against Supabase Auth itself and requires an admin panel user. The Worker's own
+// panel session is accepted too (worker.js); this half goes away in #109.
 
 export async function supabaseAdminFromRequest(
   request,

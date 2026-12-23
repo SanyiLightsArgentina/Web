@@ -1,6 +1,8 @@
+import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { api } from './api.js'
+import { panelUserFromRequest } from './auth.js'
 import { supabaseAdminFromRequest } from './media-auth.js'
 import { handleMediaWrite } from './media-write.js'
 import { serveMedia } from './media.js'
@@ -49,11 +51,18 @@ app.get('/media/*', (c) => {
 })
 const writeMedia = (c) =>
   handleMediaWrite(c.req.raw, c.env.MEDIA, {
-    authorize: (request) =>
-      supabaseAdminFromRequest(request, {
+    // Both logins may write until Supabase is retired (#109), so flipping
+    // VITE_BACKEND in either direction needs no Worker deploy.
+    authorize: async (request) => {
+      const user = await panelUserFromRequest(request, c.env, drizzle(c.env.DB))
+      if (user) {
+        return user.role === 'admin' ? user : null
+      }
+      return supabaseAdminFromRequest(request, {
         supabaseUrl: c.env.SUPABASE_URL,
         anonKey: c.env.SUPABASE_ANON_KEY,
-      }),
+      })
+    },
   })
 app.put('/media/*', writeMedia)
 app.delete('/media/*', writeMedia)
