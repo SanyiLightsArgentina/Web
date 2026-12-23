@@ -118,6 +118,18 @@ const itemRow = (row) => ({
   image: row.image,
 })
 
+// D1 builds the list as JSON: mapping hundreds of rows here took up to 17 ms of
+// CPU on a client's visit, over the 10 ms Workers Free allows.
+const PRICE_ITEMS_JSON = `(
+  select json_group_array(json_object(
+    'id', id, 'sector', sector, 'family', family, 'name', name, 'model', model, 'price', price,
+    'price_per', price_per, 'pack_type', pack_type, 'pack_qty', pack_qty, 'pack_area', pack_area,
+    'is_new', json(iif(is_new, 'true', 'false')), 'image', image
+  ) order by sort, id) from price_list_items
+)`
+
+const jsonText = (c, text) => c.body(text, 200, { 'Content-Type': 'application/json' })
+
 const linkRow = (row) => ({
   id: row.id,
   token: row.token,
@@ -602,12 +614,7 @@ api.get('/price-list/items', async (c) => {
   if (!(await adminUser(c))) {
     return fail(c, 403, 'Admin session required')
   }
-  const db = dbOf(c)
-  const rows = await db
-    .select()
-    .from(priceListItems)
-    .orderBy(asc(priceListItems.sort), asc(priceListItems.id))
-  return c.json(rows.map(itemRow))
+  return jsonText(c, await c.env.DB.prepare(`select ${PRICE_ITEMS_JSON} as list`).first('list'))
 })
 
 api.get('/price-list/settings', async (c) => {
@@ -879,20 +886,14 @@ api.get('/price-list/:token', async (c) => {
       fromPanel: user !== null,
     })
   }
-  const [settings] = await db
-    .select()
-    .from(priceListSettings)
-    .where(eq(priceListSettings.id, 1))
-    .limit(1)
-  const items = await db
-    .select()
-    .from(priceListItems)
-    .orderBy(asc(priceListItems.sort), asc(priceListItems.id))
-  return c.json({
-    updated_on: settings?.updatedOn ?? null,
-    sectors: settings?.sectors ?? [],
-    items: items.map(itemRow),
-  })
+  const list = await c.env.DB.prepare(
+    `select json_object(
+      'updated_on', (select updated_on from price_list_settings where id = 1),
+      'sectors', json(coalesce((select sectors from price_list_settings where id = 1), '[]')),
+      'items', ${PRICE_ITEMS_JSON}
+    ) as list`,
+  ).first('list')
+  return jsonText(c, list)
 })
 
 // Tracking -------------------------------------------------------------------
@@ -1106,7 +1107,6 @@ api.post('/tracking/web-vitals', async (c) => {
 
 const metricsSince = (c) =>
   new Date(Date.now() - clampDays(c.req.query('days')) * DAY_MS).toISOString()
-const jsonText = (c, text) => c.body(text, 200, { 'Content-Type': 'application/json' })
 
 api.get('/metrics/site', async (c) => {
   if (!(await adminUser(c))) {
