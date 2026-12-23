@@ -528,11 +528,11 @@ export function normalizeSearch(query: string): string | null {
   return chars.length >= 2 ? text : null
 }
 
-function isSiteMetrics(value: unknown): value is SiteMetrics {
+export function isSiteMetrics(value: unknown): value is SiteMetrics {
   return typeof value === 'object' && value !== null && 'totals' in value && 'daily' in value
 }
 
-function isLinkMetricsList(value: unknown): value is Array<LinkMetrics> {
+export function isLinkMetricsList(value: unknown): value is Array<LinkMetrics> {
   return (
     Array.isArray(value) &&
     value.every(
@@ -541,7 +541,7 @@ function isLinkMetricsList(value: unknown): value is Array<LinkMetrics> {
   )
 }
 
-function isWebVitalsReport(value: unknown): value is WebVitalsReport {
+export function isWebVitalsReport(value: unknown): value is WebVitalsReport {
   return (
     typeof value === 'object' &&
     value !== null &&

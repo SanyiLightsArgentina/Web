@@ -25,7 +25,7 @@ export default defineConfig({
       },
     ],
     // Enforce the Backend composition root mechanically: only src/lib/backend.ts
-    // may touch the Supabase singleton, and only App / useBackend may call getSupabaseBackend.
+    // may touch the Supabase singleton, and only App / useBackend may call getProductionBackend.
     'no-restricted-imports': [
       'error',
       {
@@ -54,8 +54,8 @@ export default defineConfig({
               '**/lib/backend',
               '**/lib/backend.ts',
             ],
-            importNames: ['getSupabaseBackend'],
-            message: 'Use useBackend() instead of getSupabaseBackend() outside src/App.tsx.',
+            importNames: ['getProductionBackend'],
+            message: 'Use useBackend() instead of getProductionBackend() outside src/App.tsx.',
           },
         ],
       },
@@ -90,8 +90,8 @@ export default defineConfig({
                   '**/lib/backend',
                   '**/lib/backend.ts',
                 ],
-                importNames: ['getSupabaseBackend'],
-                message: 'Use useBackend() instead of getSupabaseBackend().',
+                importNames: ['getProductionBackend'],
+                message: 'Use useBackend() instead of getProductionBackend().',
               },
             ],
           },

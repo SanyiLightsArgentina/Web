@@ -67,4 +67,4 @@ A disabled seller's links stay active until they expire; switch them off from Li
 
 ## Limits
 
-The project is on the free tier: no automatic backups, and Storage is the tight limit.
+The Free plan allows 500 MB of database, 1 GB of Storage and 5 GB of egress a month, and has no automatic backups. On 2026-12-23 the database was 18 MB and Storage 136 MB, with public media already served from Cloudflare R2.

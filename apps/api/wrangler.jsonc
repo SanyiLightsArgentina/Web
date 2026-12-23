@@ -4,6 +4,7 @@
   "compatibility_date": "2026-12-07",
   "workers_dev": true,
   "preview_urls": false,
+  "observability": { "enabled": true },
   "env": {
     "staging": {
       "vars": { "SUPABASE_URL": "https://yxldaywdnpzpfeftctpr.supabase.co" },

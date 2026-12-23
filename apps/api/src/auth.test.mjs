@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import {
   PANEL_USERNAME,
-  cookieValue,
+  bearerToken,
   generatePassword,
   hashPassword,
   normalizePanelUsername,
@@ -10,10 +10,12 @@ import {
   verifySession,
 } from './auth.js'
 
+const token = (headers) => bearerToken(new Request('https://api.test', { headers }))
+
 describe('panel password hashing (#103)', () => {
   it('verifies the right password and rejects wrong or malformed hashes', async () => {
     const stored = await hashPassword('correct horse battery staple')
-    expect(stored.startsWith('pbkdf2-sha256$100000$')).toBe(true)
+    expect(stored.startsWith('pbkdf2-sha256$10000$')).toBe(true)
     expect(await verifyPassword('correct horse battery staple', stored)).toBe(true)
     expect(await verifyPassword('wrong', stored)).toBe(false)
     expect(await verifyPassword('correct horse battery staple', 'not-a-hash')).toBe(false)
@@ -49,11 +51,10 @@ describe('signed panel sessions (#103)', () => {
     expect(await verifySession(null, 'test-secret', now)).toBeNull()
   })
 
-  it('reads cookie values out of a Cookie header', () => {
-    expect(cookieValue('a=1; sanyi_session=v1.x.y.z; b=2', 'sanyi_session')).toBe('v1.x.y.z')
-    expect(cookieValue('a=1', 'sanyi_session')).toBeNull()
-    expect(cookieValue(null, 'sanyi_session')).toBeNull()
-    expect(cookieValue('sanyi_session=', 'sanyi_session')).toBeNull()
+  it('reads the session out of the Authorization header only', () => {
+    expect(token({ Authorization: 'Bearer v1.x.y.z' })).toBe('v1.x.y.z')
+    expect(token({ Authorization: 'Basic abc' })).toBeNull()
+    expect(token({})).toBeNull()
   })
 })
 

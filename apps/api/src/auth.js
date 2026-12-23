@@ -1,5 +1,7 @@
 // Panel authentication (#103): PBKDF2-SHA256 password hashes and signed
-// HttpOnly session cookies. Username/role rules mirror src/lib/auth.ts
+// session tokens the panel sends as `Authorization: Bearer`. The Worker lives
+// on workers.dev, another site than sanyilights.com.ar, so a session cookie
+// would be third-party and Safari drops those. Username/role rules mirror src/lib/auth.ts
 // (PANEL_USERNAME, roles admin/seller); disabled accounts cannot sign in
 // and their sessions stop validating, while their price-list links keep
 // working until expiry — same as the Supabase ban behaviour.
@@ -14,9 +16,12 @@ export function normalizePanelUsername(raw) {
     .trim()
     .toLowerCase()
 }
-export const SESSION_COOKIE = 'sanyi_session'
 const SESSION_SECONDS = 7 * 24 * 60 * 60
-const PBKDF2_ITERATIONS = 100_000
+// Workers Free allows 10 ms of CPU per request, which 100k iterations exceed.
+// Panel passwords are always generated (generatePassword: 96 random bits), so
+// guessing one is infeasible whatever the iteration count. Raise this before
+// ever letting people choose their own password; stored hashes carry their count.
+const PBKDF2_ITERATIONS = 10_000
 
 const encoder = new TextEncoder()
 
@@ -128,33 +133,13 @@ export async function verifySession(value, secret, nowSeconds = Math.floor(Date.
   }
 }
 
-export function sessionCookie(value) {
-  return `${SESSION_COOKIE}=${value}; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=${SESSION_SECONDS}`
-}
-
-export function clearSessionCookie() {
-  return `${SESSION_COOKIE}=; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=0`
-}
-
-export function cookieValue(header, name) {
-  if (!header) {
-    return null
-  }
-  for (const part of header.split(';')) {
-    const [key, ...rest] = part.trim().split('=')
-    if (key === name) {
-      return rest.join('=') || null
-    }
-  }
-  return null
+export function bearerToken(request) {
+  return /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1] ?? null
 }
 
 /** The signed-in panel user for a request, or null. Disabled accounts never resolve. */
 export async function panelUserFromRequest(request, env, db) {
-  const userId = await verifySession(
-    cookieValue(request.headers.get('Cookie'), SESSION_COOKIE),
-    env.SESSION_SECRET,
-  )
+  const userId = await verifySession(bearerToken(request), env.SESSION_SECRET)
   if (!userId) {
     return null
   }

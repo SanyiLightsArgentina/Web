@@ -33,7 +33,7 @@ function text(raw: unknown, key: string): string | null {
   return typeof value === 'string' ? value : null
 }
 
-function parseSeller(raw: unknown): SellerAccount | null {
+export function parseSeller(raw: unknown): SellerAccount | null {
   const id = text(raw, 'id')
   const username = text(raw, 'username')
   const created = text(raw, 'created_at')
@@ -50,7 +50,7 @@ function parseSeller(raw: unknown): SellerAccount | null {
   }
 }
 
-function parsePassword(raw: unknown): string {
+export function parsePassword(raw: unknown): string {
   const password = text(raw, 'password')
   if (!password) {
     throw new Error('No se pudo completar la acción.')

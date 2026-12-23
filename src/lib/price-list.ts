@@ -775,7 +775,7 @@ function toStringOrEmpty(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-function parsePriceListItem(raw: unknown): PriceListItem | null {
+export function parsePriceListItem(raw: unknown): PriceListItem | null {
   if (!isRawPriceListItem(raw)) {
     return null
   }
@@ -801,7 +801,7 @@ function parsePriceListItem(raw: unknown): PriceListItem | null {
   }
 }
 
-function parsePriceListLink(raw: unknown): PriceListLink | null {
+export function parsePriceListLink(raw: unknown): PriceListLink | null {
   if (!raw || typeof raw !== 'object') {
     return null
   }
@@ -828,7 +828,7 @@ function parsePriceListLink(raw: unknown): PriceListLink | null {
   }
 }
 
-function parsePriceListPayload(raw: unknown): PriceList | null {
+export function parsePriceListPayload(raw: unknown): PriceList | null {
   if (!raw || typeof raw !== 'object') {
     return null
   }

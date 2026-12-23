@@ -45,7 +45,7 @@ Then deploy the frontend with `VITE_MEDIA_ORIGIN` set and verify storefront medi
 
 ## D1 API and panel auth (#103)
 
-`src/api.js` serves every `Backend` contract over D1 (`src/schema.js` via Drizzle): public catalog and site-settings reads, admin catalog/site-section/price-list writes, panel link management with seller ownership and the 30-links/day limit, anonymous tracking and web-vitals rollups, admin metrics, seller account management, and `POST /auth/login` issuing a signed `HttpOnly` session cookie (PBKDF2-SHA256 password hashes in the `users` table). The authorization rules mirror the Supabase RLS/RPC rules in `supabase/migrations/`; `src/api.integration.mjs` proves each boundary against a real local D1 through Miniflare (`bun run test:api`).
+`src/api.js` serves every `Backend` contract over D1 (`src/schema.js` via Drizzle): public catalog and site-settings reads, admin catalog/site-section/price-list writes, panel link management with seller ownership and the 30-links/day limit, anonymous tracking and web-vitals rollups, admin metrics, seller account management, and `POST /auth/login` returning a signed session token that the panel sends as `Authorization: Bearer` (PBKDF2-SHA256 password hashes in the `users` table). It is not a cookie because `workers.dev` is another site than the storefront and Safari drops third-party cookies. The authorization rules mirror the Supabase RLS/RPC rules in `supabase/migrations/`; `src/*.integration.mjs` prove each boundary, and the frontend adapter, against the real Worker on a local D1 through Miniflare (`bun run test:api`).
 
 Schema changes go through Drizzle like Supabase migrations go through `supabase migration new`: edit `src/schema.js`, run `bunx drizzle-kit generate` from `apps/api`, commit the generated SQL, and apply with Wrangler per environment:
 
@@ -56,4 +56,25 @@ npx --yes wrangler@4.171.1 d1 migrations apply sanyi-db-staging --env staging
 npx --yes wrangler@4.171.1 d1 migrations apply sanyi-db --env production
 ```
 
-Without `SESSION_SECRET` the auth endpoints fail closed (503). Panel passwords are not migrated from Supabase Auth (its password hashes cannot become PBKDF2 hashes); #104/#105 re-issue panel passwords at cutover. The frontend still talks to Supabase until the `createCloudflareBackend` adapter (#104) exists.
+Without `SESSION_SECRET` the auth endpoints fail closed (503).
+
+Workers Free allows 10 ms of CPU per request. Heavy counting belongs in SQL (`src/metrics-sql.js`), because D1 query time is not Worker CPU.
+
+## Cutover from Supabase (#104, #105)
+
+The frontend picks its backend at build time: `VITE_BACKEND=cloudflare` with `VITE_MEDIA_ORIGIN=<worker origin>`, or Supabase without `VITE_BACKEND`. Run everything on staging first (`--env staging`, a Vercel preview with the staging origin), then on production:
+
+1. Apply the D1 migrations, set `SESSION_SECRET` (`openssl rand -base64 32`) and deploy the Worker with the commands above.
+2. Ask panel users to stop editing. From the repo root, with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CLOUDFLARE_API_TOKEN` (D1 edit) and `CLOUDFLARE_ACCOUNT_ID` set:
+
+   ```sh
+   node scripts/supabase-to-d1.mjs --env production --dry-run
+   node scripts/supabase-to-d1.mjs --env production --passwords-out <file outside the repo>
+   ```
+
+   It copies the nine tables, compares every row, and exits 1 on any drift. Supabase Auth hashes cannot be reused, so each account gets a new password in that file (mode 600): send them privately and delete it. A rerun refreshes the data and keeps the passwords. It refuses a D1 that already recorded visits.
+
+3. Set `VITE_BACKEND=cloudflare` for Production in Vercel and redeploy. Check `/`, a `/lista/:token`, `/admin` and `/vendedores`, and the Worker's error rate.
+4. **Rollback:** remove `VITE_BACKEND` and redeploy. Supabase still has the data as of step 2, so edits, links and visits made on Cloudflare since then do not come back with it.
+
+`node scripts/d1-panel-user.mjs --env production create|reset|disable|enable|list` manages accounts in D1, including admins.

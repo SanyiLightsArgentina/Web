@@ -3,13 +3,9 @@
 // drizzle migration applied, seeded panel users and catalog rows. Proves
 // every authorization boundary the Supabase RLS/RPC rules enforced.
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { build } from 'esbuild'
-import { Miniflare } from 'miniflare'
 import { after, before, test } from 'node:test'
 import { hashPassword } from './auth.js'
+import { startWorker } from './local-worker.mjs'
 
 const BROWSER_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'
 const BOT_UA = 'Googlebot/2.1 (+http://www.google.com/bot.html)'
@@ -35,44 +31,7 @@ async function seedUser(id, username, password, role, disabled = false) {
 }
 
 before(async () => {
-  // Miniflare does not bundle npm dependencies; esbuild does what Wrangler
-  // does at deploy time. The bundle is throwaway test collateral in tmp.
-  const bundleDir = mkdtempSync(join(tmpdir(), 'sanyi-api-test-'))
-  const bundlePath = join(bundleDir, 'worker.mjs')
-  await build({
-    entryPoints: [new URL('./worker.js', import.meta.url).pathname],
-    bundle: true,
-    format: 'esm',
-    platform: 'neutral',
-    conditions: ['workerd'],
-    outfile: bundlePath,
-    logLevel: 'silent',
-  })
-  mf = new Miniflare({
-    script: readFileSync(bundlePath, 'utf8'),
-    modules: true,
-    compatibilityDate: '2025-01-01',
-    d1Databases: ['DB'],
-    r2Buckets: ['MEDIA'],
-    bindings: {
-      SESSION_SECRET: 'integration-secret',
-      SUPABASE_URL: 'https://proj.supabase.co',
-      SUPABASE_ANON_KEY: 'anon-key',
-    },
-  })
-  db = await mf.getD1Database('DB')
-  const migrationsDir = new URL('../migrations/', import.meta.url).pathname
-  const sql = readdirSync(migrationsDir)
-    .filter((name) => name.endsWith('.sql'))
-    .sort()
-    .map((name) => readFileSync(`${migrationsDir}${name}`, 'utf8'))
-    .join('\n')
-  for (const statement of sql.split('--> statement-breakpoint')) {
-    const trimmed = statement.trim()
-    if (trimmed) {
-      await db.prepare(trimmed).run()
-    }
-  }
+  ;({ mf, db } = await startWorker())
   await seedUser('admin-1', 'admin', 'admin-pass', 'admin')
   await seedUser('seller-1', 'vendedor1', 'seller-pass', 'seller')
   await seedUser('seller-2', 'vendedor2', 'seller-pass', 'seller')
@@ -134,13 +93,13 @@ function parseJson(text) {
   }
 }
 
-async function call(path, { method = 'GET', body, cookie, ua = BROWSER_UA, headers = {} } = {}) {
+async function call(path, { method = 'GET', body, token, ua = BROWSER_UA, headers = {} } = {}) {
   const requestHeaders = { 'User-Agent': ua, ...headers }
   if (body !== undefined) {
     requestHeaders['Content-Type'] = 'application/json'
   }
-  if (cookie) {
-    requestHeaders.Cookie = cookie
+  if (token) {
+    requestHeaders.Authorization = `Bearer ${token}`
   }
   const res = await mf.dispatchFetch(`http://api.test${path}`, {
     method,
@@ -155,10 +114,8 @@ async function call(path, { method = 'GET', body, cookie, ua = BROWSER_UA, heade
 async function login(username, password) {
   const res = await call('/auth/login', { method: 'POST', body: { username, password } })
   assert.equal(res.status, 200, `login ${username}: ${res.text}`)
-  const setCookie = res.headers.get('set-cookie')
-  assert.ok(setCookie?.startsWith('sanyi_session='), 'session cookie set')
-  assert.match(setCookie, /HttpOnly/)
-  return { cookie: setCookie.split(';')[0], user: res.json }
+  assert.equal(res.headers.get('set-cookie'), null, 'sessions never depend on a cookie')
+  return res.json
 }
 
 async function trackEvent(body, opts = {}) {
@@ -171,9 +128,9 @@ async function eventCount() {
 }
 
 void test('D1 Worker API (#103)', async (t) => {
-  let adminCookie
-  let sellerCookie
-  let seller2Cookie
+  let adminToken
+  let sellerToken
+  let seller2Token
   let sellerLink
   let adminLink
 
@@ -229,23 +186,17 @@ void test('D1 Worker API (#103)', async (t) => {
     )
 
     const admin = await login('admin', 'admin-pass')
-    adminCookie = admin.cookie
+    adminToken = admin.token
     assert.deepEqual(admin.user, { id: 'admin-1', username: 'admin', role: 'admin' })
-    sellerCookie = (await login('vendedor1', 'seller-pass')).cookie
-    seller2Cookie = (await login('vendedor2', 'seller-pass')).cookie
+    sellerToken = (await login('vendedor1', 'seller-pass')).token
+    seller2Token = (await login('vendedor2', 'seller-pass')).token
 
-    const session = await call('/auth/session', { cookie: sellerCookie })
+    const session = await call('/auth/session', { token: sellerToken })
     assert.deepEqual(session.json.user, { id: 'seller-1', username: 'vendedor1', role: 'seller' })
     const anonymous = await call('/auth/session')
     assert.equal(anonymous.json.user, null)
-    const tampered = await call('/auth/session', { cookie: `${sellerCookie}x` })
+    const tampered = await call('/auth/session', { token: `${sellerToken}x` })
     assert.equal(tampered.json.user, null)
-
-    const referenced = await call('/catalog/referenced-media-urls')
-    assert.equal(referenced.status, 401, 'referenced urls need a panel session')
-    const referencedOk = await call('/catalog/referenced-media-urls', { cookie: sellerCookie })
-    assert.equal(referencedOk.status, 200)
-    assert.ok(referencedOk.json.some((url) => url.includes('/product-images/')))
   })
 
   await t.test('catalog writes are admin-only', async () => {
@@ -260,47 +211,50 @@ void test('D1 Worker API (#103)', async (t) => {
     }
     assert.equal((await call('/catalog/products', { method: 'POST', body: draft })).status, 403)
     assert.equal(
-      (await call('/catalog/products', { method: 'POST', body: draft, cookie: sellerCookie }))
-        .status,
+      (await call('/catalog/products', { method: 'POST', body: draft, token: sellerToken })).status,
       403,
     )
     const created = await call('/catalog/products', {
       method: 'POST',
       body: draft,
-      cookie: adminCookie,
+      token: adminToken,
     })
     assert.equal(created.status, 201)
     assert.equal(created.json.new, true)
     assert.equal(
-      (await call('/catalog/products', { method: 'POST', body: draft, cookie: adminCookie }))
-        .status,
+      (await call('/catalog/products', { method: 'POST', body: draft, token: adminToken })).status,
       409,
     )
 
     const patched = await call('/catalog/products/2', {
       method: 'PATCH',
       body: { description: 'Wash v2' },
-      cookie: adminCookie,
+      token: adminToken,
     })
     assert.equal(patched.json.description, 'Wash v2')
 
     const category = await call('/catalog/categories', {
       method: 'POST',
       body: { name: 'Temp' },
-      cookie: adminCookie,
+      token: adminToken,
     })
     assert.equal(category.status, 201)
     assert.equal(
       (
         await call(`/catalog/categories/${category.json.id}`, {
           method: 'DELETE',
-          cookie: adminCookie,
+          token: adminToken,
         })
       ).status,
       204,
     )
     assert.equal(
-      (await call('/catalog/products/999', { method: 'PATCH', body: draft, cookie: adminCookie }))
+      (await call('/catalog/categories/1', { method: 'DELETE', token: adminToken })).status,
+      409,
+      'a category with products stays',
+    )
+    assert.equal(
+      (await call('/catalog/products/999', { method: 'PATCH', body: draft, token: adminToken }))
         .status,
       404,
     )
@@ -322,7 +276,7 @@ void test('D1 Worker API (#103)', async (t) => {
         await call('/site-sections/hero', {
           method: 'PUT',
           body: { value: hero },
-          cookie: sellerCookie,
+          token: sellerToken,
         })
       ).status,
       403,
@@ -332,7 +286,7 @@ void test('D1 Worker API (#103)', async (t) => {
         await call('/site-sections/hero', {
           method: 'PUT',
           body: { value: [{ ...hero[0], src: 'notaurl' }] },
-          cookie: adminCookie,
+          token: adminToken,
         })
       ).status,
       400,
@@ -342,7 +296,7 @@ void test('D1 Worker API (#103)', async (t) => {
         await call('/site-sections/hero', {
           method: 'PUT',
           body: { value: hero },
-          cookie: adminCookie,
+          token: adminToken,
         })
       ).status,
       200,
@@ -352,7 +306,7 @@ void test('D1 Worker API (#103)', async (t) => {
         await call('/site-sections/bogus', {
           method: 'PUT',
           body: { value: [] },
-          cookie: adminCookie,
+          token: adminToken,
         })
       ).status,
       400,
@@ -373,7 +327,7 @@ void test('D1 Worker API (#103)', async (t) => {
               facebook: 'https://f.example/',
             },
           },
-          cookie: adminCookie,
+          token: adminToken,
         })
       ).status,
       400,
@@ -383,7 +337,7 @@ void test('D1 Worker API (#103)', async (t) => {
         await call('/site-sections/clients_visible', {
           method: 'PUT',
           body: { value: 'yes' },
-          cookie: adminCookie,
+          token: adminToken,
         })
       ).status,
       400,
@@ -404,14 +358,14 @@ void test('D1 Worker API (#103)', async (t) => {
       is_new: false,
       image: '',
     }
-    assert.equal((await call('/price-list/items', { cookie: sellerCookie })).status, 403)
-    assert.equal((await call('/price-list/items', { cookie: adminCookie })).status, 200)
+    assert.equal((await call('/price-list/items', { token: sellerToken })).status, 403)
+    assert.equal((await call('/price-list/items', { token: adminToken })).status, 200)
     assert.equal(
       (
         await call('/price-list/items', {
           method: 'POST',
           body: { ...valid, price_per: 'pack' },
-          cookie: adminCookie,
+          token: adminToken,
         })
       ).status,
       400,
@@ -420,14 +374,14 @@ void test('D1 Worker API (#103)', async (t) => {
     const created = await call('/price-list/items', {
       method: 'POST',
       body: { ...valid, sort: 9 },
-      cookie: adminCookie,
+      token: adminToken,
     })
     assert.equal(created.status, 201)
     assert.equal(
       (
         await call(`/price-list/items/${created.json.id}`, {
           method: 'DELETE',
-          cookie: adminCookie,
+          token: adminToken,
         })
       ).status,
       204,
@@ -442,7 +396,7 @@ void test('D1 Worker API (#103)', async (t) => {
           await call('/price-list/links', {
             method: 'POST',
             body: { label: 'X', days: null },
-            cookie: sellerCookie,
+            token: sellerToken,
           })
         ).status,
         400,
@@ -456,7 +410,7 @@ void test('D1 Worker API (#103)', async (t) => {
       const created = await call('/price-list/links', {
         method: 'POST',
         body: { label: 'Cliente Uno', days: 7 },
-        cookie: sellerCookie,
+        token: sellerToken,
       })
       assert.equal(created.status, 201)
       sellerLink = created.json
@@ -466,19 +420,19 @@ void test('D1 Worker API (#103)', async (t) => {
       const adminCreated = await call('/price-list/links', {
         method: 'POST',
         body: { label: 'Admin link', days: null },
-        cookie: adminCookie,
+        token: adminToken,
       })
       assert.equal(adminCreated.status, 201)
       assert.equal(adminCreated.json.expires_at, null)
       adminLink = adminCreated.json
 
-      const sellerList = await call('/price-list/links', { cookie: sellerCookie })
+      const sellerList = await call('/price-list/links', { token: sellerToken })
       assert.ok(sellerList.json.some((l) => l.id === sellerLink.id))
       assert.ok(
         !sellerList.json.some((l) => l.id === adminLink.id),
         'sellers never see admin links',
       )
-      const seller2List = await call('/price-list/links', { cookie: seller2Cookie })
+      const seller2List = await call('/price-list/links', { token: seller2Token })
       assert.ok(
         !seller2List.json.some((l) => l.id === sellerLink.id),
         'sellers never see other sellers links',
@@ -489,7 +443,7 @@ void test('D1 Worker API (#103)', async (t) => {
           await call(`/price-list/links/${adminLink.id}/revoked`, {
             method: 'PATCH',
             body: { revoked: true },
-            cookie: sellerCookie,
+            token: sellerToken,
           })
         ).status,
         404,
@@ -499,19 +453,19 @@ void test('D1 Worker API (#103)', async (t) => {
         (
           await call(`/price-list/links/${sellerLink.id}`, {
             method: 'DELETE',
-            cookie: sellerCookie,
+            token: sellerToken,
           })
         ).status,
         403,
       )
 
-      const limitedCookie = (await login('vendedor3', 'seller-pass')).cookie
+      const limitedToken = (await login('vendedor3', 'seller-pass')).token
       assert.equal(
         (
           await call('/price-list/links', {
             method: 'POST',
             body: { label: 'Uno mas', days: 7 },
-            cookie: limitedCookie,
+            token: limitedToken,
           })
         ).status,
         429,
@@ -540,14 +494,14 @@ void test('D1 Worker API (#103)', async (t) => {
     const revoked = await call(`/price-list/links/${sellerLink.id}/revoked`, {
       method: 'PATCH',
       body: { revoked: true },
-      cookie: sellerCookie,
+      token: sellerToken,
     })
     assert.equal(revoked.status, 200)
     assert.equal((await call(`/price-list/${sellerLink.token}`)).status, 404)
     const restored = await call(`/price-list/links/${sellerLink.id}/revoked`, {
       method: 'PATCH',
       body: { revoked: false },
-      cookie: sellerCookie,
+      token: sellerToken,
     })
     assert.equal(restored.json.revoked_at, null)
     assert.equal((await call(`/price-list/${sellerLink.token}`)).status, 200)
@@ -592,14 +546,14 @@ void test('D1 Worker API (#103)', async (t) => {
     assert.equal(labelled.link_id, sellerLink.id)
 
     // Panel activity without a client link is not recorded.
-    await trackEvent({ kind: 'page_view', page: 'home', session: 'panel' }, { cookie: adminCookie })
+    await trackEvent({ kind: 'page_view', page: 'home', session: 'panel' }, { token: adminToken })
     assert.equal(await eventCount(), start + 2)
   })
 
   await t.test('metrics endpoints enforce admin and seller scope', async () => {
-    assert.equal((await call('/metrics/site', { cookie: sellerCookie })).status, 403)
+    assert.equal((await call('/metrics/site', { token: sellerToken })).status, 403)
     assert.equal((await call('/metrics/site')).status, 403)
-    const site = await call('/metrics/site?days=30', { cookie: adminCookie })
+    const site = await call('/metrics/site?days=30', { token: adminToken })
     assert.equal(site.status, 200)
     assert.ok(site.json.totals.page_views >= 1)
     assert.ok(site.json.totals.price_item_views >= 1)
@@ -611,9 +565,9 @@ void test('D1 Worker API (#103)', async (t) => {
     }).format(new Date())
     assert.equal(site.json.tracking_since, buenosAiresToday)
 
-    const adminLinks = await call('/metrics/links?days=30', { cookie: adminCookie })
+    const adminLinks = await call('/metrics/links?days=30', { token: adminToken })
     assert.ok(adminLinks.json.some((l) => l.link_id === sellerLink.id && l.opens >= 1))
-    const sellerLinks = await call('/metrics/links?days=30', { cookie: sellerCookie })
+    const sellerLinks = await call('/metrics/links?days=30', { token: sellerToken })
     assert.ok(sellerLinks.json.every((l) => l.link_id === sellerLink.id))
     assert.equal((await call('/metrics/links')).status, 401)
   })
@@ -639,8 +593,8 @@ void test('D1 Worker API (#103)', async (t) => {
     assert.equal(row.samples, 1, 'bot and untemplated samples are dropped')
     assert.equal(JSON.parse(row.buckets)[0], 1)
 
-    assert.equal((await call('/metrics/web-vitals', { cookie: sellerCookie })).status, 403)
-    const report = await call('/metrics/web-vitals?days=30', { cookie: adminCookie })
+    assert.equal((await call('/metrics/web-vitals', { token: sellerToken })).status, 403)
+    const report = await call('/metrics/web-vitals?days=30', { token: adminToken })
     assert.equal(report.json.rows[0].p75, 100)
     assert.deepEqual(report.json.attribution, [
       { metric: 'lcp', attribution: 'div#hero', samples: 1 },
@@ -648,13 +602,13 @@ void test('D1 Worker API (#103)', async (t) => {
   })
 
   await t.test('seller accounts are admin-managed like panel-users', async () => {
-    assert.equal((await call('/sellers', { cookie: sellerCookie })).status, 403)
+    assert.equal((await call('/sellers', { token: sellerToken })).status, 403)
     assert.equal(
       (
         await call('/sellers', {
           method: 'POST',
           body: { username: 'Bad Name' },
-          cookie: adminCookie,
+          token: adminToken,
         })
       ).status,
       400,
@@ -662,7 +616,7 @@ void test('D1 Worker API (#103)', async (t) => {
     const created = await call('/sellers', {
       method: 'POST',
       body: { username: 'Nuevo1' },
-      cookie: adminCookie,
+      token: adminToken,
     })
     assert.equal(created.status, 201)
     assert.equal(created.json.seller.username, 'nuevo1')
@@ -672,19 +626,19 @@ void test('D1 Worker API (#103)', async (t) => {
         await call('/sellers', {
           method: 'POST',
           body: { username: 'nuevo1' },
-          cookie: adminCookie,
+          token: adminToken,
         })
       ).status,
       409,
     )
 
-    const newCookie = (await login('nuevo1', created.json.password)).cookie
-    assert.ok(newCookie)
+    const newToken = (await login('nuevo1', created.json.password)).token
+    assert.ok(newToken)
 
     const reset = await call('/sellers/nuevo1/reset', {
       method: 'POST',
       body: {},
-      cookie: adminCookie,
+      token: adminToken,
     })
     assert.equal(reset.status, 200)
     assert.equal(
@@ -699,7 +653,7 @@ void test('D1 Worker API (#103)', async (t) => {
     await login('nuevo1', reset.json.password)
 
     assert.equal(
-      (await call('/sellers/nuevo1/disable', { method: 'POST', body: {}, cookie: adminCookie }))
+      (await call('/sellers/nuevo1/disable', { method: 'POST', body: {}, token: adminToken }))
         .status,
       200,
     )
@@ -713,12 +667,11 @@ void test('D1 Worker API (#103)', async (t) => {
       401,
     )
     assert.equal(
-      (await call('/sellers/ghost/reset', { method: 'POST', body: {}, cookie: adminCookie }))
-        .status,
+      (await call('/sellers/ghost/reset', { method: 'POST', body: {}, token: adminToken })).status,
       404,
     )
     assert.equal(
-      (await call('/sellers/nuevo1/enable', { method: 'POST', body: {}, cookie: adminCookie }))
+      (await call('/sellers/nuevo1/enable', { method: 'POST', body: {}, token: adminToken }))
         .status,
       200,
     )
@@ -731,14 +684,14 @@ void test('D1 Worker API (#103)', async (t) => {
       const created = await call('/price-list/links', {
         method: 'POST',
         body: { label: 'X', days: 7 },
-        cookie: seller2Cookie,
+        token: seller2Token,
       })
       assert.equal(
         (
           await call(`/sellers/vendedor2/disable`, {
             method: 'POST',
             body: {},
-            cookie: adminCookie,
+            token: adminToken,
           })
         ).status,
         200,
@@ -758,7 +711,7 @@ void test('D1 Worker API (#103)', async (t) => {
         'existing links stay active until expiry',
       )
       assert.equal(
-        (await call('/auth/session', { cookie: seller2Cookie })).json.user,
+        (await call('/auth/session', { token: seller2Token })).json.user,
         null,
         'the open session stops validating',
       )
@@ -801,7 +754,7 @@ void test('D1 Worker API (#103)', async (t) => {
         await call('/price-list', {
           method: 'PUT',
           body: { items, updated_on: '2026-02-01', sectors: ['Audio', 'Video'] },
-          cookie: sellerCookie,
+          token: sellerToken,
         })
       ).status,
       403,
@@ -809,7 +762,7 @@ void test('D1 Worker API (#103)', async (t) => {
     const published = await call('/price-list', {
       method: 'PUT',
       body: { items, updated_on: '2026-02-01', sectors: ['Audio', 'Video'] },
-      cookie: adminCookie,
+      token: adminToken,
     })
     assert.deepEqual(published.json, { count: 2 })
     assert.equal(
@@ -819,13 +772,58 @@ void test('D1 Worker API (#103)', async (t) => {
     )
     assert.equal((await call(`/price-list/${sellerLink.token}`)).status, 404)
 
-    const settings = await call('/price-list/settings', { cookie: adminCookie })
+    const settings = await call('/price-list/settings', { token: adminToken })
     assert.deepEqual(settings.json, { updated_on: '2026-02-01', sectors: ['Audio', 'Video'] })
-    const listed = await call('/price-list/items', { cookie: adminCookie })
+    const listed = await call('/price-list/items', { token: adminToken })
     assert.deepEqual(
       listed.json.map((i) => i.name),
       ['Item A', 'Item C'],
     )
+  })
+
+  await t.test('a full-size list publishes at once and keeps every field', async () => {
+    const items = Array.from({ length: 2000 }, (_, i) => ({
+      sector: 'Audio',
+      family: 'Beams',
+      name: `Item "${i}" ñ`,
+      model: `M-${i}`,
+      price: i % 2 ? 10.5 : null,
+      price_per: 'pack',
+      pack_type: 'Caja',
+      pack_qty: 4,
+      pack_area: 2.25,
+      is_new: i % 2 === 1,
+      image: 'https://example.com/a.webp',
+    }))
+    const published = await call('/price-list', {
+      method: 'PUT',
+      body: { items, updated_on: '2026-03-01', sectors: ['Audio'] },
+      token: adminToken,
+    })
+    assert.deepEqual(published.json, { count: 2000 })
+    const listed = await call('/price-list/items', { token: adminToken })
+    assert.deepEqual(
+      listed.json.map(({ id: _id, ...item }) => item),
+      items,
+    )
+  })
+
+  await t.test('deleting a link keeps its activity, unlinked', async () => {
+    const link = await call('/price-list/links', {
+      method: 'POST',
+      body: { label: 'Borrar', days: 7 },
+      token: adminToken,
+    })
+    await call(`/price-list/${link.json.token}?session=visitor-9`)
+    const events = await eventCount()
+    assert.equal(
+      (await call(`/price-list/links/${link.json.id}`, { method: 'DELETE', token: adminToken }))
+        .status,
+      204,
+    )
+    assert.equal(await eventCount(), events)
+    const metrics = await call('/metrics/links', { token: adminToken })
+    assert.ok(!metrics.json.some((entry) => entry.link_id === link.json.id))
   })
 
   await t.test('media routes still behave alongside the API', async () => {
@@ -835,5 +833,18 @@ void test('D1 Worker API (#103)', async (t) => {
       body: 'x',
     })
     assert.equal(write.status, 401)
+    const upload = (token) =>
+      mf.dispatchFetch('http://api.test/media/product-images/products/M/a.webp', {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'image/webp',
+          'Content-Length': '1',
+        },
+        body: 'x',
+      })
+    assert.equal((await upload(sellerToken)).status, 401, 'sellers cannot upload')
+    assert.equal((await upload(adminToken)).status, 201, 'the panel session authorizes uploads')
+    assert.equal((await call('/media/product-images/products/M/a.webp')).text, 'x')
   })
 })

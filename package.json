@@ -21,7 +21,7 @@
     "react-doctor": "react-doctor",
     "test:record-timings": "bun scripts/ci/record-timings.mjs",
     "verify": "bun check && bun lint && bun fmt:check && bun test && bun run test:api && bun run build",
-    "test:api": "node --test apps/api/src/api.integration.mjs"
+    "test:api": "node --test apps/api/src/*.integration.mjs"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.14",

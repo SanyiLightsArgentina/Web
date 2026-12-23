@@ -10,12 +10,12 @@ import { BackendProvider } from '@/hooks/use-backend'
 import { WhatsAppIcon } from '@/components/ui/whatsapp-icon'
 import { useTrackPageViews } from '@/hooks/use-track'
 import { isPanelPath } from '@/lib/auth'
-import { getSupabaseBackend } from '@/lib/backend'
+import { getProductionBackend } from '@/lib/backend'
 import { queryClient } from '@/lib/queries'
 import { useWebVitals } from '@/lib/web-vitals'
 
 /** The production composition root: the router and App share one Backend and cache. */
-export const appContext = { backend: getSupabaseBackend(), queryClient }
+export const appContext = { backend: getProductionBackend(), queryClient }
 
 export function PageLoader() {
   return (
