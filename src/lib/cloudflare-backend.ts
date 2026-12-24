@@ -47,6 +47,8 @@ class ApiError extends Error {
 interface ApiRequest {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
+  /** Skip the browser cache, and refresh what it holds. */
+  fresh?: boolean
 }
 
 type Parse<T> = (raw: unknown) => T
@@ -195,7 +197,7 @@ export function createCloudflareBackend(
   const call = async <T>(
     path: string,
     parse: Parse<T>,
-    { method = 'GET', body }: ApiRequest = {},
+    { method = 'GET', body, fresh = false }: ApiRequest = {},
   ): Promise<T> => {
     const token = readToken()
     const headers: Record<string, string> = {}
@@ -208,6 +210,9 @@ export function createCloudflareBackend(
     const response = await fetchImpl(`${origin}${path}`, {
       method,
       headers,
+      // The Worker lets visitors reuse the catalog; the panel must see its own
+      // edits, and media cleanup must see every reference.
+      cache: method === 'GET' && (fresh || token) ? 'reload' : 'default',
       body: body === undefined ? undefined : JSON.stringify(body),
     })
     const data: unknown = response.status === 204 ? null : await response.json().catch(() => null)
@@ -257,9 +262,9 @@ export function createCloudflareBackend(
   }
 
   const catalog = {
-    loadProducts: () =>
+    loadProducts: ({ fresh }: { fresh?: boolean } = {}) =>
       orFail('No se pudieron cargar los productos', () =>
-        call('/catalog/products', listOf(parseProduct)),
+        call('/catalog/products', listOf(parseProduct), { fresh }),
       ),
     async loadProductDetail(model: string) {
       try {

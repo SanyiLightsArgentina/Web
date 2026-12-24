@@ -9,7 +9,7 @@
 // - tracking drops bots, panel activity without a client link, and
 //   price-list activity without a valid link.
 // src/lib/cloudflare-backend.ts is its only client.
-import { and, asc, count, desc, eq, gte, lt, notExists, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, getTableColumns, gte, lt, notExists, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
@@ -63,6 +63,15 @@ api.use(
     maxAge: 86_400,
   }),
 )
+
+// Visitors reuse the catalog between page loads: fresh for a minute, then shown
+// while the browser refetches it. The panel bypasses this (cloudflare-backend.ts).
+api.use('/catalog/*', async (c, next) => {
+  await next()
+  if (c.req.method === 'GET' && c.res.status === 200) {
+    c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=86400')
+  }
+})
 
 const dbOf = (c) => drizzle(c.env.DB)
 const fail = (c, status, error) => c.json({ error }, status)
@@ -148,8 +157,16 @@ const sellerRow = (row) => ({
   disabled: row.disabled,
 })
 
+const isLinkToken = (token) => typeof token === 'string' && token !== '' && token.length <= 64
+
+const isActiveLink = (row) =>
+  Boolean(row) &&
+  !row.revokedAt &&
+  !row.invalidated &&
+  !(row.expiresAt && Date.parse(row.expiresAt) <= Date.now())
+
 async function validLink(db, token) {
-  if (!token || typeof token !== 'string' || token.length > 64) {
+  if (!isLinkToken(token)) {
     return null
   }
   const [row] = await db
@@ -157,21 +174,19 @@ async function validLink(db, token) {
     .from(priceListLinks)
     .where(eq(priceListLinks.token, token))
     .limit(1)
-  if (!row || row.revokedAt || row.invalidated) {
-    return null
-  }
-  if (row.expiresAt && Date.parse(row.expiresAt) <= Date.now()) {
-    return null
-  }
-  return row
+  return isActiveLink(row) ? row : null
 }
 
-async function hourlyEventCount(db) {
-  const since = new Date(Date.now() - 3_600_000).toISOString()
-  const [row] = await db
+const HOURLY_EVENT_LIMIT = 5000
+
+const hourlyEvents = (db) =>
+  db
     .select({ n: count() })
     .from(siteEvents)
-    .where(gte(siteEvents.createdAt, since))
+    .where(gte(siteEvents.createdAt, new Date(Date.now() - 3_600_000).toISOString()))
+
+async function hourlyEventCount(db) {
+  const [row] = await hourlyEvents(db)
   return row.n
 }
 
@@ -864,35 +879,50 @@ api.delete('/price-list/links/:id', async (c) => {
 api.get('/price-list/:token', async (c) => {
   const db = dbOf(c)
   const token = c.req.param('token')
-  const link = await validLink(db, token)
-  if (!link) {
-    return fail(c, 404, 'No se pudo cargar la lista de precios')
+  const missing = () => fail(c, 404, 'No se pudo cargar la lista de precios')
+  if (!isLinkToken(token)) {
+    return missing()
   }
   // '' is a visitor whose browser has no storage: counted, without an id.
   const session = c.req.query('session')
-  if (
-    session !== undefined &&
-    !isAutomatedUserAgent(c.req.header('User-Agent')) &&
-    (await hourlyEventCount(db)) < 5000
-  ) {
-    const user = await panelUser(c)
-    await db.insert(siteEvents).values({
-      createdAt: nowIso(),
-      kind: 'price_list_view',
-      source: 'price_list',
-      linkId: link.id,
-      sessionId: session.slice(0, 64) || null,
-      fromPanel: user !== null,
-    })
+  const counted = session !== undefined && !isAutomatedUserAgent(c.req.header('User-Agent'))
+  // Each trip to D1 costs the client about 110 ms, so one batch reads everything.
+  // The list hangs off the link's row: an unknown token never reads the items.
+  const [[link], [events] = []] = await db.batch([
+    db
+      .select({
+        ...getTableColumns(priceListLinks),
+        list: sql`json_object(
+          'updated_on', (select updated_on from price_list_settings where id = 1),
+          'sectors', json(coalesce((select sectors from price_list_settings where id = 1), '[]')),
+          'items', ${sql.raw(PRICE_ITEMS_JSON)}
+        )`,
+      })
+      .from(priceListLinks)
+      .where(eq(priceListLinks.token, token))
+      .limit(1),
+    ...(counted ? [hourlyEvents(db)] : []),
+  ])
+  if (!isActiveLink(link)) {
+    return missing()
   }
-  const list = await c.env.DB.prepare(
-    `select json_object(
-      'updated_on', (select updated_on from price_list_settings where id = 1),
-      'sectors', json(coalesce((select sectors from price_list_settings where id = 1), '[]')),
-      'items', ${PRICE_ITEMS_JSON}
-    ) as list`,
-  ).first('list')
-  return jsonText(c, list)
+  if (counted && events.n < HOURLY_EVENT_LIMIT) {
+    const createdAt = nowIso()
+    const record = async () => {
+      const user = await panelUser(c)
+      await db.insert(siteEvents).values({
+        createdAt,
+        kind: 'price_list_view',
+        source: 'price_list',
+        linkId: link.id,
+        sessionId: session.slice(0, 64) || null,
+        fromPanel: user !== null,
+      })
+    }
+    // The client does not wait for the visit to be recorded.
+    c.executionCtx.waitUntil(record())
+  }
+  return jsonText(c, link.list)
 })
 
 // Tracking -------------------------------------------------------------------
@@ -995,7 +1025,7 @@ api.post('/tracking/events', async (c) => {
       ? Math.max(0, Math.min(10_000, Math.trunc(body.results)))
       : null
   }
-  if ((await hourlyEventCount(db)) >= 5000) {
+  if ((await hourlyEventCount(db)) >= HOURLY_EVENT_LIMIT) {
     return dropped()
   }
   await db.insert(siteEvents).values({

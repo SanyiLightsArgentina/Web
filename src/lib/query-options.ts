@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import type { Backend } from '@/lib/backend'
+import { findProductByModel, joinCatalog } from '@/lib/catalog'
 import {
   queryKeys,
   SITE_SETTINGS_STALE_TIME_MS,
@@ -55,6 +56,21 @@ export function ensureCatalog(queryClient: QueryClient, backend: Backend) {
     queryClient.ensureQueryData(categoriesQueryOptions(backend)),
     queryClient.ensureQueryData(siteSettingsQueryOptions(backend)),
   ])
+}
+
+/**
+ * The catalog for one Product page. A returning visitor's browser may hold a
+ * catalog older than the link they opened, so a missing model is read again.
+ */
+export async function ensureProduct(queryClient: QueryClient, backend: Backend, model: string) {
+  const [products] = await ensureCatalog(queryClient, backend)
+  if (findProductByModel(joinCatalog(products, []), model)) {
+    return
+  }
+  const fresh = await backend.catalog.loadProducts({ fresh: true }).catch(() => null)
+  if (fresh) {
+    queryClient.setQueryData(queryKeys.products, fresh)
+  }
 }
 
 /** Drops cached catalog failures so a route error's retry reads again from the Backend. */

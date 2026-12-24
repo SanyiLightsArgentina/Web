@@ -2,6 +2,7 @@
 // against the real Worker: both halves of the HTTP contract in one test.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { hashPassword } from './auth.js'
 import { startWorker } from './local-worker.mjs'
@@ -169,7 +170,12 @@ void test('Cloudflare Backend over the real Worker (#104)', async (t) => {
     assert.deepEqual(opened.items, [first])
     await client.metrics.track({ kind: 'whatsapp_click' })
     await client.metrics.track({ kind: 'search', query: '  BEAM ', results: 3 })
-    const [stats] = await admin.metrics.loadLinks(30)
+    // The visit is recorded after the list is served.
+    let [stats] = await admin.metrics.loadLinks(30)
+    for (let i = 0; i < 100 && !stats?.opens; i++) {
+      await setTimeout(20)
+      ;[stats] = await admin.metrics.loadLinks(30)
+    }
     assert.equal(stats.link_id, link.id)
     assert.deepEqual([stats.opens, stats.whatsapp_clicks], [1, 1])
     const site = await admin.metrics.load(30)
