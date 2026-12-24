@@ -10,7 +10,7 @@ import {
   formatPack,
   formatPricePer,
   comparePriceLists,
-  createSupabasePriceListStore,
+  parsePriceListPayload,
   describeExpiry,
   linkStatus,
   preparePriceListItem,
@@ -18,7 +18,6 @@ import {
   validatePriceListDraft,
 } from './price-list'
 import type { PriceListDraft, PriceListItem } from './price-list'
-import { createMemoryTrackingSession } from './site-metrics'
 
 const item = (id: number, fields: Partial<PriceListItem>): PriceListItem => ({
   id,
@@ -232,41 +231,6 @@ it('summarizes price changes, additions, and removals against the current Price 
   })
 })
 
-it('collects all Price list photo references across paginated queries and rejects truncated counts', async () => {
-  const rows = Array.from({ length: 1205 }, (_, i) => ({
-    image: i % 500 === 0 ? `https://cdn.example/p-${i}.webp` : '',
-  }))
-  const makeStore = (reportedCount: number) => {
-    const client: any = {
-      from: () => ({
-        select: () => ({
-          order: () => ({
-            range: (from: number, to: number) => {
-              const res = Promise.resolve({
-                data: rows.slice(from, to + 1),
-                count: reportedCount,
-                error: null,
-              })
-              return Object.assign(res, { returns: () => res })
-            },
-          }),
-        }),
-      }),
-    }
-    return createSupabasePriceListStore(client)
-  }
-
-  const complete = makeStore(1205)
-  await expect(complete.loadItemImages()).resolves.toEqual([
-    'https://cdn.example/p-0.webp',
-    'https://cdn.example/p-500.webp',
-    'https://cdn.example/p-1000.webp',
-  ])
-
-  const truncated = makeStore(1300)
-  await expect(truncated.loadItemImages()).rejects.toThrow('verificar los archivos')
-})
-
 describe('Price-list link expiration', () => {
   const now = new Date('2026-12-04T15:00:00Z').getTime()
   const at = (hours: number) => new Date(now + hours * 3_600_000).toISOString()
@@ -295,95 +259,40 @@ describe('Price-list link expiration', () => {
   })
 })
 
-const storeAnswering = (
-  response: { data: unknown; error: { code: string } | null },
-  session = createMemoryTrackingSession(),
-) => {
-  const calls: Array<[string, unknown]> = []
-  const client: any = {
-    rpc: async (name: string, args: unknown) => {
-      calls.push([name, args])
-      return response
-    },
-  }
-  return { store: createSupabasePriceListStore(client, session), calls, session }
-}
-
-describe('Opening a Price list via a private link', () => {
-  const list = { updated_on: '2026-12-01', sectors: ['Luces'], items: [] }
-
-  it('counts the visit for a real visitor and remembers the Price-list link for attribution', async () => {
-    const session = createMemoryTrackingSession({ visitorId: 'visitor-1' })
-    const { store, calls } = storeAnswering({ data: list, error: null }, session)
-
-    await expect(store.loadByToken('tok')).resolves.toEqual(list)
-
-    expect(calls).toEqual([['get_price_list', { p_token: 'tok', p_session: 'visitor-1' }]])
-    expect(session.rememberedPriceLink()).toBe('tok')
-  })
-
-  it('does not count a visit or remember the link for automated browsers', async () => {
-    const session = createMemoryTrackingSession({ visitorId: null })
-    const { store, calls } = storeAnswering({ data: list, error: null }, session)
-
-    await store.loadByToken('tok')
-
-    expect(calls).toEqual([['get_price_list', { p_token: 'tok', p_session: null }]])
-    expect(session.rememberedPriceLink()).toBeNull()
-  })
-
-  it('does not remember an unknown or revoked Price-list link', async () => {
-    const { store, session } = storeAnswering({ data: null, error: null })
-
-    await expect(store.loadByToken('nope')).resolves.toBeNull()
-
-    expect(session.rememberedPriceLink()).toBeNull()
-  })
-
-  it('surfaces an error and remembers nothing when loading the Price list fails', async () => {
-    const { store, session } = storeAnswering({ data: null, error: { code: 'offline' } })
-
-    await expect(store.loadByToken('tok')).rejects.toThrow('No se pudo cargar la lista de precios')
-
-    expect(session.rememberedPriceLink()).toBeNull()
-  })
-
-  it('keeps valid Price list rows in order and ignores malformed or inherited fields', async () => {
+describe('Reading a Price list response', () => {
+  it('keeps valid Price list rows in order and ignores malformed or inherited fields', () => {
     const inheritedId: unknown = Object.create({ id: 10 })
     const itemWithInheritedFields = Object.setPrototypeOf(
       { id: 2, price: '', price_per: 'invalid', pack_qty: '0', pack_area: 'bad', is_new: 1 },
       { sector: 'Inherited', family: 'Inherited', image: 'inherited.webp' },
     )
     Object.defineProperty(itemWithInheritedFields, 'model', { value: 'M2' })
-    const { store } = storeAnswering({
-      error: null,
-      data: {
-        updated_on: '2026-01-01',
-        sectors: ['Audio', null, 'Video'],
-        items: [
-          inheritedId,
-          {
-            id: 1,
-            sector: 'Audio',
-            family: 'Parlantes',
-            name: 'Equipo',
-            model: 42,
-            price: '12.5',
-            price_per: 'pack',
-            pack_type: 'Caja',
-            pack_qty: 2,
-            pack_area: null,
-            is_new: false,
-            image: '/equipo.webp',
-          },
-          null,
-          { id: '3' },
-          itemWithInheritedFields,
-        ],
-      },
-    })
+    const payload = {
+      updated_on: '2026-01-01',
+      sectors: ['Audio', null, 'Video'],
+      items: [
+        inheritedId,
+        {
+          id: 1,
+          sector: 'Audio',
+          family: 'Parlantes',
+          name: 'Equipo',
+          model: 42,
+          price: '12.5',
+          price_per: 'pack',
+          pack_type: 'Caja',
+          pack_qty: 2,
+          pack_area: null,
+          is_new: false,
+          image: '/equipo.webp',
+        },
+        null,
+        { id: '3' },
+        itemWithInheritedFields,
+      ],
+    }
 
-    await expect(store.loadByToken('tok')).resolves.toEqual({
+    expect(parsePriceListPayload(payload)).toEqual({
       updated_on: '2026-01-01',
       sectors: ['Audio', 'Video'],
       items: [
@@ -419,41 +328,17 @@ describe('Opening a Price list via a private link', () => {
     })
   })
 
-  it('applies safe defaults when Price list response fields are missing', async () => {
+  it('applies safe defaults when Price list response fields are missing', () => {
     const inheritedPayload: unknown = Object.create({
       updated_on: '2026-01-01',
       sectors: ['Audio'],
       items: [{ id: 1 }],
     })
-    const { store } = storeAnswering({ error: null, data: inheritedPayload })
-    await expect(store.loadByToken('tok')).resolves.toEqual({
+    expect(parsePriceListPayload(inheritedPayload)).toEqual({
       updated_on: null,
       sectors: [],
       items: [],
     })
-  })
-})
-
-describe('Creating a Price-list link', () => {
-  it('creates a Price-list link with a trimmed client label and chosen duration', async () => {
-    const link = {
-      id: 'l1',
-      token: 'tok',
-      label: 'Cliente',
-      created_at: '2026-12-04T15:00:00Z',
-      revoked_at: null,
-      invalidated: false,
-      expires_at: '2026-12-11T15:00:00Z',
-      seller: 'juan',
-    }
-    const { store, calls } = storeAnswering({ data: link, error: null })
-    await expect(store.createLink('  Cliente ', 7)).resolves.toEqual(link)
-    expect(calls).toEqual([['create_price_list_link', { p_label: 'Cliente', p_days: 7 }]])
-  })
-
-  it('explains the daily link creation limit when a Seller reaches it', async () => {
-    const { store } = storeAnswering({ data: null, error: { code: '54000' } })
-    await expect(store.createLink('Cliente', 7)).rejects.toThrow('límite de links')
   })
 })
 
@@ -574,6 +459,36 @@ describe('Validating Price list item edits', () => {
     ])
     expect(() => preparePriceListItem(draft({ sector: '' }))).toThrow(
       'sector, familia y nombre son obligatorios.',
+    )
+  })
+})
+
+describe('Limiting Price list spreadsheets', () => {
+  it('rejects oversized Price list spreadsheets client-side before sending a request', () => {
+    const header = 'sector;familia;nombre;modelo;precio;unidad;embalaje;nuevo;imagen'
+    const longName = 'x'.repeat(PRICE_LIST_LIMITS.name + 1)
+    const longSector = 's'.repeat(PRICE_LIST_LIMITS.sector + 1)
+    const oversized = parsePriceListCsv(`${header}\n${longSector};Beam;${longName};M1;100;u;c;;`)
+    expect(oversized.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(`sector supera los ${PRICE_LIST_LIMITS.sector}`),
+        expect.stringContaining(`nombre supera los ${PRICE_LIST_LIMITS.name}`),
+      ]),
+    )
+
+    // 60 supplementary Unicode code points count as 60 characters.
+    const emojiSector = '💡'.repeat(PRICE_LIST_LIMITS.sector)
+    expect(parsePriceListCsv(`${header}\n${emojiSector};Beam;Lamp;M1;100;;;;`).errors).toEqual([])
+
+    const tooManyRows = [
+      header,
+      ...Array.from(
+        { length: PRICE_LIST_LIMITS.maxItems + 1 },
+        (_, i) => `Ilum;Beam;Item ${i};M${i};100;;;;`,
+      ),
+    ].join('\n')
+    expect(parsePriceListCsv(tooManyRows).errors).toContain(
+      `La lista no puede tener más de ${PRICE_LIST_LIMITS.maxItems} equipos.`,
     )
   })
 })

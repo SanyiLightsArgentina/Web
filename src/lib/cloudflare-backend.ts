@@ -356,7 +356,7 @@ export function createCloudflareBackend(
         }
         throw new Error('No se pudo cargar la lista de precios', { cause: error })
       })
-      // Same rule as the Supabase store: only a counted read of a real link is credited.
+      // Only a counted read of a real link is credited.
       if (found && visitor !== null) {
         session.rememberPriceLink(token)
       }
@@ -519,9 +519,8 @@ export function createCloudflareBackend(
           method: 'PUT',
           body: { value: prepared.value },
         }).catch((error: unknown) => {
-          // The Worker rejects with the same texts save_site_section raised.
           const message = error instanceof ApiError ? error.message : ''
-          throw new Error(siteSectionSaveError({ message }), { cause: error })
+          throw new Error(siteSectionSaveError(message), { cause: error })
         })
         return prepared
       },

@@ -34,16 +34,22 @@ Vercel no puede usar canaries: el build image solo ofrece Bun estable `1.4.x`. P
 ### Probar sin tocar producción
 
 ```bash
-bun run dev:mock          # la app contra un Supabase falso local (scripts/dev-mock/)
+bun run dev:mock          # la app contra el Worker real, corriendo local (scripts/dev-mock/)
 bun run dev:mock --stop   # frena solo el mock de esta copia del repo
 node scripts/screenshot.mjs '/admin?tab=clients' --as admin --out /tmp/clientes.png
 ```
 
 - Usa los puertos 8080 (app) y 8081 (mock), u otros libres si están ocupados. Los URLs del que está corriendo quedan en `.dev-mock.json`.
 
-- `/admin` entra con cualquier usuario y contraseña. Los vendedores entran por `/vendedores`: un usuario que empieza con `vendedor` entra como vendedor.
-- La lista de precios, los links, las métricas y las fotos nuevas de la lista viven en memoria, con precios de ejemplo. La consola muestra el link de un cliente de prueba.
-- El catálogo se lee del proyecto real con la clave anónima (de `.env.local`; en un worktree, el de la copia principal): cualquier escritura ahí la rechaza Supabase.
+- `/admin` entra con `admin` y `/vendedores` con `vendedor`; la contraseña de los dos es `mock`.
+- Corre el Worker de `apps/api` con una base D1 y un R2 propios, que se borran al frenarlo: se puede editar, subir archivos y publicar listas sin riesgo.
+- El catálogo y la configuración se copian al arrancar de las lecturas públicas de producción; los precios y los links son de ejemplo. La consola muestra el link de un cliente de prueba.
+
+`bun run dev` y `bun run build` necesitan `VITE_MEDIA_ORIGIN`, el origen del Worker (la API y los archivos). Para usar staging, en `.env.local`:
+
+```bash
+VITE_MEDIA_ORIGIN=https://sanyi-api-staging.husseymarcos.workers.dev
+```
 
 ## 🧪 Tests y verificación
 
@@ -58,51 +64,50 @@ bun fmt                   # oxfmt (formatea en disco)
 bun fmt:check             # verifica formato sin modificar archivos
 bun run verify            # check, lint, fmt:check, test y build de producción
 bun run test:record-timings  # actualiza scripts/ci/test-timings.json para sharding en CI
-bun run test:sql          # aplica supabase/migrations/ sobre Postgres (Docker) y corre scripts/sql-test/*.test.sql
+bun run test:api          # el Worker real (apps/api) sobre D1 y R2 locales, con Miniflare
 ```
-
-Los tests de SQL viven en `scripts/sql-test/`: `stub.sql` imita lo mínimo de Supabase (roles, `auth.uid()`, `auth.jwt()`), `run.sh` aplica cada migración de `supabase/migrations/` en orden y después cada `*.test.sql`. CI los corre en el job `sql`.
 
 ### Cambiar el esquema
 
-El repositorio es la fuente de verdad del esquema. Producción solo cambia al mergear a `main`.
+La base es D1 y el esquema está en [apps/api/src/schema.js](apps/api/src/schema.js), con Drizzle:
 
 ```bash
-supabase migration new <nombre>   # crea supabase/migrations/<timestamp>_<nombre>.sql
-bun run test:sql                  # aplica todas las migraciones sobre Postgres y corre los tests
+cd apps/api && bunx drizzle-kit generate   # crea la migración en apps/api/migrations/
+bun run test:api                           # la aplica sobre un D1 local y corre los tests
 ```
 
-Nunca se edita una migración que ya está en `main`: el arreglo va en una migración nueva. Tampoco se corre SQL de esquema a mano: la integración de GitHub de Supabase aplica las pendientes al mergear en `main`.
+Nunca se edita una migración que ya está en `main`: el arreglo va en una migración nueva. Mergear no la aplica: se aplica y se despliega a mano, primero en staging ([apps/api/README.md](apps/api/README.md)).
 
 Los tests viven junto al código (`src/**/*.test.ts|tsx`). Los helpers puros del catálogo, medios, configuración y presentación se prueban directamente; los componentes se montan con React Testing Library.
 
 ## 📁 Estructura del Proyecto
 
 ```
+apps/api/                # Worker de Cloudflare: API sobre D1 y archivos en R2
 src/
 ├── data/products.ts     # Tipos de productos
 ├── assets/              # Logo, mapa e imágenes optimizadas
 ├── components/          # Componentes de React
 ├── hooks/               # Hooks de datos y UI
-├── lib/                 # Catálogo, medios y Supabase
+├── lib/                 # Catálogo, medios y cliente de la API
 ├── pages/               # Páginas del sitio
 └── test/                # Setup de tests (Bun + Happy DOM)
 ```
 
 ### Mapa de tareas
 
-| Si cambiás…                                                                          | Empezá por…                                                                                                                                                              | Verificá con…                                                                                                                      |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Filtros, URL o navegación de regreso en el catálogo                                  | [use-catalog.ts](src/hooks/use-catalog.ts), [catalog.ts](src/lib/catalog.ts)                                                                                             | [catalog.test.ts](src/lib/catalog.test.ts), [catalog-return.mjs](scripts/verification/catalog-return.mjs)                          |
-| Tarjetas, miniaturas o imágenes al compartir un producto                             | [product-presentation.ts](src/lib/product-presentation.ts), [product-images.ts](src/lib/product-images.ts)                                                               | [product-presentation.test.ts](src/lib/product-presentation.test.ts), [product-images.test.ts](src/lib/product-images.test.ts)     |
-| Carga, publicación, reintentos o limpieza de archivos de productos                   | [product-media.ts](src/lib/product-media.ts), [media.ts](src/lib/media.ts), [media-publication.ts](src/lib/media-publication.ts)                                         | [media-upload.test.ts](src/lib/media-upload.test.ts), [product-media.test.ts](src/lib/product-media.test.ts)                       |
-| Edición y guardado de secciones del sitio                                            | [site-settings.ts](src/lib/site-settings.ts), [site-section-store.ts](src/lib/site-section-store.ts), [supabase/migrations/](supabase/migrations/)                       | [site-section-rules.test.ts](src/lib/site-section-rules.test.ts), [site-section-store.test.ts](src/lib/site-section-store.test.ts) |
-| Lista de precios privada (`/lista/:token`), enlaces por cliente o métricas del panel | [price-list.ts](src/lib/price-list.ts), [site-metrics.ts](src/lib/site-metrics.ts), [web-vitals.ts](src/lib/web-vitals.ts), [supabase/migrations/](supabase/migrations/) | [price-list.test.ts](src/lib/price-list.test.ts), [web-vitals.test.ts](src/lib/web-vitals.test.ts)                                 |
-| Cuentas de vendedor y su pantalla de links                                           | [SellerWorkspace.tsx](src/components/admin/SellerWorkspace.tsx), [PriceListLinks.tsx](src/components/admin/PriceListLinks.tsx), [auth.ts](src/lib/auth.ts)               | [Sellers.test.tsx](src/pages/Sellers.test.tsx), `bun run test:sql`                                                                 |
+| Si cambiás…                                                                          | Empezá por…                                                                                                                                                | Verificá con…                                                                                                                  |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Filtros, URL o navegación de regreso en el catálogo                                  | [use-catalog.ts](src/hooks/use-catalog.ts), [catalog.ts](src/lib/catalog.ts)                                                                               | [catalog.test.ts](src/lib/catalog.test.ts), [catalog-return.mjs](scripts/verification/catalog-return.mjs)                      |
+| Tarjetas, miniaturas o imágenes al compartir un producto                             | [product-presentation.ts](src/lib/product-presentation.ts), [product-images.ts](src/lib/product-images.ts)                                                 | [product-presentation.test.ts](src/lib/product-presentation.test.ts), [product-images.test.ts](src/lib/product-images.test.ts) |
+| Carga, publicación, reintentos o limpieza de archivos de productos                   | [product-media.ts](src/lib/product-media.ts), [media.ts](src/lib/media.ts), [media-publication.ts](src/lib/media-publication.ts)                           | [media-upload.test.ts](src/lib/media-upload.test.ts), [product-media.test.ts](src/lib/product-media.test.ts)                   |
+| Edición y guardado de secciones del sitio                                            | [site-settings.ts](src/lib/site-settings.ts), [site-section-store.ts](src/lib/site-section-store.ts), [api.js](apps/api/src/api.js)                        | [site-section-rules.test.ts](src/lib/site-section-rules.test.ts), `bun run test:api`                                           |
+| Lista de precios privada (`/lista/:token`), enlaces por cliente o métricas del panel | [price-list.ts](src/lib/price-list.ts), [site-metrics.ts](src/lib/site-metrics.ts), [web-vitals.ts](src/lib/web-vitals.ts), [api.js](apps/api/src/api.js)  | [price-list.test.ts](src/lib/price-list.test.ts), [web-vitals.test.ts](src/lib/web-vitals.test.ts)                             |
+| Cuentas de vendedor y su pantalla de links                                           | [SellerWorkspace.tsx](src/components/admin/SellerWorkspace.tsx), [PriceListLinks.tsx](src/components/admin/PriceListLinks.tsx), [auth.ts](src/lib/auth.ts) | [Sellers.test.tsx](src/pages/Sellers.test.tsx), `bun run test:api`                                                             |
 
-Los precios viven solo en Supabase: este repositorio es público, así que nunca se suben precios al código. La lista se carga desde el panel (Lista de precios → Subir lista CSV). Las fotos de la lista están en Supabase Storage (`product-images/price-list/`) y se suben desde el modal de cada equipo.
+Los precios viven solo en la base de datos: este repositorio es público, así que nunca se suben precios al código. La lista se carga desde el panel (Lista de precios → Subir lista CSV). Las fotos de la lista están en R2 (`product-images/price-list/`) y se suben desde el modal de cada equipo.
 
-Los adaptadores de Supabase se conectan en [backend.ts](src/lib/backend.ts).
+La interfaz que usa la app está en [backend.ts](src/lib/backend.ts); [cloudflare-backend.ts](src/lib/cloudflare-backend.ts) la implementa contra el Worker.
 
 ### 📚 Recursos Adicionales
 
@@ -118,24 +123,20 @@ Este proyecto es software propietario. Todos los derechos reservados.
 
 ## Acceso al panel de administración
 
-El formulario usa usuario y contraseña con Supabase Auth. El usuario `admin` conserva su contraseña original; el identificador interno de Auth es `admin@panel.sanyilights.invalid`. Ese identificador no recibe correo ni se muestra en el formulario. El proveedor de email/contraseña debe estar habilitado y el registro público deshabilitado.
+El formulario usa usuario y contraseña. Las cuentas están en la tabla `users` de D1 con la contraseña hasheada; el Worker responde con una sesión firmada que dura 7 días. El usuario solo lleva letras minúsculas, números, guiones o guiones bajos.
 
-Las cuentas se crean desde un entorno de confianza con la API de administración de Auth; `scripts/panel-user.mjs` lo hace por vos (ver [docs/supabase-ops.md](docs/supabase-ops.md#cuentas-del-panel)). Para una cuenta adicional se usa `<usuario>@panel.sanyilights.invalid`, email confirmado y `app_metadata: { role: "admin", username: "<usuario>" }`. El usuario debe contener solo letras minúsculas, números, guiones o guiones bajos. La recuperación de contraseña se hace manualmente con la API de administración, sin envío de correo. Las claves de servicio nunca deben agregarse al frontend.
+Las cuentas de admin se crean y se resetean con `scripts/d1-panel-user.mjs` ([apps/api/README.md](apps/api/README.md#panel-accounts)). No hay recuperación por correo.
 
 ### Vendedores
 
-Una cuenta con `app_metadata: { role: "seller", username: "<usuario>" }` entra por su propio login en `/vendedores` y ve solo **Mis links** (si entra por `/admin`, lo manda a `/vendedores`; un admin que entra por `/vendedores` va a `/admin`): crea links de la lista de precios (vencen en 7, 15 o 30 días), los manda por WhatsApp, los desactiva y ve qué miró cada cliente. No ve los links de otros vendedores ni edita nada más: las políticas RLS de todas las tablas exigen `role = 'admin'`, y los links pasan por `create_price_list_link`, `set_price_list_link_revoked` y `price_list_link_metrics`. Un vendedor puede crear hasta 30 links por día. Al publicar una lista nueva (`replace_price_list`), se invalidan todos los links anteriores y la vista previa de la carga indica cuántos siguen activos antes de publicar. En el panel, el admin ve de qué vendedor es cada link. Lo que el admin o un vendedor hace desde un link de cliente cuenta para ese link (queda marcado `from_panel`), pero no entra en las métricas del sitio; sin un link, su navegación no se registra.
+Una cuenta con rol `seller` entra por su propio login en `/vendedores` y ve solo **Mis links** (si entra por `/admin`, lo manda a `/vendedores`; un admin que entra por `/vendedores` va a `/admin`): crea links de la lista de precios (vencen en 7, 15 o 30 días), los manda por WhatsApp, los desactiva y ve qué miró cada cliente. No ve los links de otros vendedores ni edita nada más: el Worker exige rol `admin` en todo lo demás. Un vendedor puede crear hasta 30 links por día. Al publicar una lista nueva, se invalidan todos los links anteriores y la vista previa de la carga indica cuántos siguen activos antes de publicar. En el panel, el admin ve de qué vendedor es cada link. Lo que el admin o un vendedor hace desde un link de cliente cuenta para ese link (queda marcado `from_panel`), pero no entra en las métricas del sitio; sin un link, su navegación no se registra.
 
-Las cuentas de vendedor se crean, se resetean y se desactivan desde **Vendedores** en el panel. Crear usuarios de Auth requiere la service-role key, así que el panel llama a la Edge Function `panel-users` ([supabase/functions/panel-users](supabase/functions/panel-users/index.ts)), que verifica que quien llama sea admin y solo toca cuentas de vendedor. Las cuentas de admin se siguen manejando con `scripts/panel-user.mjs`.
+Las cuentas de vendedor se crean, se resetean y se desactivan desde **Vendedores** en el panel.
 
-El catálogo se puede leer públicamente. Los cambios del catálogo, las categorías, los archivos y la configuración requieren una sesión con rol de administrador, validada mediante RLS. La tabla de usuarios del login anterior queda cerrada a la API pública y su contraseña original fue retirada.
-
-La migración que agregó Auth y las políticas RLS está en `supabase/migrations/`. El frontend que usa Auth debe publicarse junto con este cambio: una versión anterior del panel no puede usar las escrituras protegidas con sesión.
-
-La función `save_site_section`, la única vía de escritura de las secciones del sitio, tiene una sola definición: `supabase/migrations/`. Replica las reglas de `src/lib/site-settings.ts`; `src/lib/site-section-rules.test.ts` falla si se desalinean.
+El catálogo se puede leer públicamente. Los cambios del catálogo, las categorías, los archivos y la configuración requieren una sesión de admin, que el Worker verifica en cada pedido. El Worker valida las secciones del sitio con las mismas reglas que `src/lib/site-settings.ts`.
 
 La sección de clientes del inicio queda oculta hasta que un admin la activa con **Mostrar en el inicio** (pestaña Clientes), que guarda la clave `clients_visible`.
 
 ## Videos del admin
 
-Los archivos MP4 se suben al bucket `product-videos` y se guarda su URL pública, con un nombre único y tipo `video/mp4`. Si una subida falla, el formulario conserva los archivos y no guarda un producto incompleto. Las pestañas Hero y Videos también permiten subir archivos MP4/WebM; la página de videos los reproduce directamente. Los límites de tamaño de Supabase siguen aplicando y sus errores se muestran al usuario.
+Los archivos MP4 se suben a R2 (`product-videos/`) y se guarda su URL pública, con un nombre único y tipo `video/mp4`. Si una subida falla, el formulario conserva los archivos y no guarda un producto incompleto. Las pestañas Hero y Videos también permiten subir archivos MP4/WebM; la página de videos los reproduce directamente. Si el Worker rechaza un archivo, el error se muestra al usuario.

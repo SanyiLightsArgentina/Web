@@ -20,9 +20,9 @@ beforeEach(() => {
   insertProduct.mockReset().mockResolvedValue(savedProduct)
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview')
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  const origin = new URL(import.meta.env.VITE_PUBLIC_SUPABASE_URL).origin
+  const origin = new URL(import.meta.env.VITE_MEDIA_ORIGIN ?? '').origin
   store.upload.mockImplementation(
-    async (bucket: string, path: string) => `${origin}/storage/v1/object/public/${bucket}/${path}`,
+    async (bucket: string, path: string) => `${origin}/media/${bucket}/${path}`,
   )
 })
 afterEach(() => {
@@ -47,7 +47,7 @@ function Editor() {
 }
 
 async function submitProductWithFile() {
-  const origin = new URL(import.meta.env.VITE_PUBLIC_SUPABASE_URL).origin
+  const origin = new URL(import.meta.env.VITE_MEDIA_ORIGIN ?? '').origin
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const backend = testBackend({
     catalog: {

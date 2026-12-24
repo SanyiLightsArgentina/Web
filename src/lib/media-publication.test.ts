@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'bun:test'
 import { createMediaPublication } from './media-publication'
 import type { MediaStore } from './media'
 
-const ORIGIN = 'https://project.supabase.co'
+const ORIGIN = 'https://media.example.com'
 
 function memoryMediaStore() {
   const uploaded: Array<string> = []
@@ -10,7 +10,7 @@ function memoryMediaStore() {
   const store: MediaStore = {
     async upload(bucket, path) {
       uploaded.push(`${bucket}/${path}`)
-      return `${ORIGIN}/storage/v1/object/public/${bucket}/${path}`
+      return `${ORIGIN}/media/${bucket}/${path}`
     },
     async remove(bucket, path) {
       removed.push(`${bucket}/${path}`)
@@ -30,7 +30,7 @@ describe('Publishing and cleaning up Price list photos', () => {
 
     const url = await session.upload(jpeg(), { kind: 'price-list-image' })
     expect(url).toMatch(
-      /^https:\/\/project\.supabase\.co\/storage\/v1\/object\/public\/product-images\/price-list\/.+\.webp$/,
+      /^https:\/\/media\.example\.com\/media\/product-images\/price-list\/.+\.webp$/,
     )
     expect(fakeResize).toHaveBeenCalledWith(expect.any(File), 'card')
     expect(uploaded).toHaveLength(1)
@@ -41,7 +41,7 @@ describe('Publishing and cleaning up Price list photos', () => {
 
   it('removes replaced Price list photos once no item references them', async () => {
     const { store, removed } = memoryMediaStore()
-    const oldUrl = `${ORIGIN}/storage/v1/object/public/product-images/price-list/old.webp`
+    const oldUrl = `${ORIGIN}/media/product-images/price-list/old.webp`
     const pub = createMediaPublication(store, ORIGIN, async () => [], fakeResize)
     const session = pub.start()
 
@@ -75,7 +75,7 @@ describe('Publishing and cleaning up Price list photos', () => {
 
   it('keeps a replaced Price list photo while another item still uses it', async () => {
     const { store, removed } = memoryMediaStore()
-    const sharedUrl = `${ORIGIN}/storage/v1/object/public/product-images/price-list/shared.webp`
+    const sharedUrl = `${ORIGIN}/media/product-images/price-list/shared.webp`
     const pub = createMediaPublication(store, ORIGIN, async () => [sharedUrl], fakeResize)
     const session = pub.start()
 
@@ -128,7 +128,7 @@ describe('Publishing and cleaning up Price list photos', () => {
 })
 
 describe('Protecting managed storage files during cleanup', () => {
-  const publicObjects = `${ORIGIN}/storage/v1/object/public`
+  const publicObjects = `${ORIGIN}/media`
   const priceImages = `${publicObjects}/product-images/price-list`
 
   it('identifies managed files regardless of URL encoding, query strings, or fragments', async () => {
@@ -156,12 +156,12 @@ describe('Protecting managed storage files during cleanup', () => {
       [
         `${priceImages}/draft/%2e%2E/normalized.webp`,
         `${priceImages}/../manual.webp`,
-        `${publicObjects}/../public/product-images/price-list/dot.webp`,
+        `${publicObjects}/../media/product-images/price-list/dot.webp`,
         `${priceImages}/draft\\..\\backslash.webp`,
         `${priceImages}/trailing-space.webp `,
-        `${priceImages.replace(ORIGIN, 'HTTPS://PROJECT.SUPABASE.CO:443')}/uppercase.webp`,
+        `${priceImages.replace(ORIGIN, 'HTTPS://MEDIA.EXAMPLE.COM:443')}/uppercase.webp`,
         `${priceImages.replace(ORIGIN, `${ORIGIN}.example.org`)}/external.webp`,
-        `${priceImages.replace(ORIGIN, 'http://project.supabase.co')}/http.webp`,
+        `${priceImages.replace(ORIGIN, 'http://media.example.com')}/http.webp`,
       ],
       async () => {},
     )

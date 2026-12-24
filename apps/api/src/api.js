@@ -1,6 +1,6 @@
 // Worker HTTP API (#103): every Backend contract from src/lib/backend.ts
 // over D1, plus anonymous tracking and the public /lista/:token read.
-// Authorization mirrors the Supabase RLS/RPC rules exactly:
+// Who may do what:
 // - catalog, site settings, and price-list reads are public;
 // - catalog writes, site sections, price-list items/imports, metrics, and
 //   seller accounts are admin-only;
@@ -8,8 +8,7 @@
 //   with a 30/day limit and no never-expiring links; delete is admin-only);
 // - tracking drops bots, panel activity without a client link, and
 //   price-list activity without a valid link.
-// The frontend adapter that consumes this API is #104; nothing here flips
-// production traffic.
+// src/lib/cloudflare-backend.ts is its only client.
 import { and, asc, count, desc, eq, getTableColumns, gte, lt, notExists, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
@@ -429,7 +428,7 @@ const SITE_SECTION_KEYS = new Set([
 ])
 const WEB_URL = /^https?:\/\//
 
-/** Mirrors the save_site_section SQL checks (supabase/migrations). */
+/** Rejects a Site section the storefront could not render. */
 function siteSectionProblem(key, value) {
   if (!SITE_SECTION_KEYS.has(key)) {
     return 'Invalid setting'

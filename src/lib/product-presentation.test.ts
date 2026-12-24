@@ -4,8 +4,8 @@ import type { CatalogProduct, Category } from './catalog'
 import paths from './optimized-image-paths.json'
 import { presentProduct, summarizeCatalog } from './product-presentation'
 
-const origin = import.meta.env.VITE_PUBLIC_SUPABASE_URL
-const root = `${origin}/storage/v1/object/public/product-images/`
+const origin = import.meta.env.VITE_MEDIA_ORIGIN
+const root = `${origin}/media/product-images/`
 
 const row = (overrides: Partial<CatalogProduct> = {}): CatalogProduct => ({
   id: 7,

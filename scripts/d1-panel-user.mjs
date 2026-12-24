@@ -1,4 +1,4 @@
-// Manages panel accounts in D1, as scripts/panel-user.mjs does in Supabase Auth.
+// Manages panel accounts in D1.
 // The panel itself manages sellers; this is how an admin account is created or
 // gets a new password. Env: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
 //

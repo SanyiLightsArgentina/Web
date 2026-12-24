@@ -104,8 +104,8 @@ describe('Resolving Product media drafts', () => {
   })
 })
 
-const origin = 'https://project.supabase.co'
-const url = (bucket: string, path: string) => `${origin}/storage/v1/object/public/${bucket}/${path}`
+const origin = 'https://media.example.com'
+const url = (bucket: string, path: string) => `${origin}/media/${bucket}/${path}`
 const details = { model: 'Lamp', description: 'Light', category_id: 1, new: false }
 
 function publishing() {

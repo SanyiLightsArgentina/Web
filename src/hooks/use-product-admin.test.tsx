@@ -57,7 +57,7 @@ describe('Creating, editing, and deleting Products', () => {
   it('switches between creating and editing a Product and closes the editor only after saving', async () => {
     const store = { upload: vi.fn(), remove: vi.fn(async () => {}) }
     const { writes, wrapper } = harness(
-      createMediaPublication(store, 'https://project.supabase.co', async () => []),
+      createMediaPublication(store, 'https://media.example.com', async () => []),
     )
     const { result } = renderHook(useProductAdmin, { wrapper })
     act(() => result.current.onEditProduct(product))
@@ -83,7 +83,7 @@ describe('Creating, editing, and deleting Products', () => {
   it('keeps a failed Product deletion open for retry and cancels without deleting', async () => {
     const store = { upload: vi.fn(), remove: vi.fn(async () => {}) }
     const { writes, wrapper } = harness(
-      createMediaPublication(store, 'https://project.supabase.co', async () => []),
+      createMediaPublication(store, 'https://media.example.com', async () => []),
     )
     const { result } = renderHook(useProductAdmin, { wrapper })
     act(() => result.current.onDeleteProduct(product))
@@ -106,8 +106,8 @@ describe('Creating, editing, and deleting Products', () => {
 
 describe('Retiring replaced Product media', () => {
   it('removes a replaced Product image only after the Product edit saves', async () => {
-    const origin = 'https://project.supabase.co'
-    const old = `${origin}/storage/v1/object/public/product-content/products/Lamp/manual.pdf`
+    const origin = 'https://media.example.com'
+    const old = `${origin}/media/product-content/products/Lamp/manual.pdf`
     const store = { upload: vi.fn(), remove: vi.fn(async () => {}) }
     const { writes, wrapper } = harness(createMediaPublication(store, origin, async () => []))
     const { result } = renderHook(useProductAdmin, { wrapper })

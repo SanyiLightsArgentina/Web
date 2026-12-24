@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'bun:test'
-import { supabaseAdminFromRequest } from './media-auth.js'
 import { handleMediaWrite, isManagedMediaKey, parseMediaWriteTarget } from './media-write.js'
 
 const admin = { id: 'u1', username: 'admin', role: 'admin' }
@@ -9,22 +8,6 @@ function createBucket() {
 }
 
 const authorizeAdmin = async () => admin
-
-function sellerTokenFetch() {
-  return Response.json({ id: 'u2', app_metadata: { role: 'seller', username: 'juan' } })
-}
-
-function unauthorizedFetch() {
-  return new Response('bad', { status: 401 })
-}
-
-function mediaWriteRequest(headers = {}) {
-  return new Request('https://api.example.com/media/product-images/products/M/a.webp', {
-    method: 'PUT',
-    headers: { Authorization: 'Bearer user-token', ...headers },
-    body: 'x',
-  })
-}
 
 function writeRequest(method, path, { headers = {}, body } = {}) {
   return new Request(`https://api.example.com${path}`, {
@@ -158,104 +141,19 @@ describe('handleMediaWrite', () => {
   })
 })
 
-describe('supabaseAdminFromRequest', () => {
-  const config = { supabaseUrl: 'https://proj.supabase.co/', anonKey: 'anon-key' }
-
-  it('accepts only tokens Supabase Auth resolves to an admin panel user', async () => {
-    const fetchImpl = vi.fn(async (url, init) => {
-      expect(url).toBe('https://proj.supabase.co/auth/v1/user')
-      expect(init.headers).toEqual({ apikey: 'anon-key', Authorization: 'Bearer user-token' })
-      return Response.json({
-        id: 'u1',
-        app_metadata: { role: 'admin', username: 'marcos' },
-      })
-    })
-    expect(await supabaseAdminFromRequest(mediaWriteRequest(), { ...config, fetchImpl })).toEqual({
-      id: 'u1',
-      username: 'marcos',
-      role: 'admin',
-    })
-  })
-
-  it('rejects sellers, unknown tokens, missing headers and unconfigured workers', async () => {
-    expect(
-      await supabaseAdminFromRequest(mediaWriteRequest(), {
-        ...config,
-        fetchImpl: sellerTokenFetch,
-      }),
-    ).toBeNull()
-    expect(
-      await supabaseAdminFromRequest(mediaWriteRequest(), {
-        ...config,
-        fetchImpl: unauthorizedFetch,
-      }),
-    ).toBeNull()
-    expect(
-      await supabaseAdminFromRequest(mediaWriteRequest({ Authorization: '' }), {
-        ...config,
-        fetchImpl: sellerTokenFetch,
-      }),
-    ).toBeNull()
-    expect(
-      await supabaseAdminFromRequest(mediaWriteRequest(), {
-        anonKey: 'anon-key',
-        fetchImpl: sellerTokenFetch,
-      }),
-    ).toBeNull()
-    expect(
-      await supabaseAdminFromRequest(mediaWriteRequest(), {
-        supabaseUrl: 'https://proj.supabase.co',
-        fetchImpl: sellerTokenFetch,
-      }),
-    ).toBeNull()
-  })
-})
-
 describe('worker media write routes', () => {
-  it('rejects unauthenticated writes and accepts admin-token writes end to end', async () => {
+  it('rejects writes without a panel session', async () => {
     const { default: app } = await import('./worker.js')
     const bucket = createBucket()
-    const env = {
-      MEDIA: bucket,
-      SUPABASE_URL: 'https://proj.supabase.co',
-      SUPABASE_ANON_KEY: 'anon-key',
-    }
-    const path = '/media/product-images/products/M/a.webp'
-    const anonymous = await app.fetch(
-      new Request(`https://api.example.com${path}`, { method: 'PUT', body: 'x' }),
-      env,
+    const response = await app.fetch(
+      new Request('https://api.example.com/media/product-images/products/M/a.webp', {
+        method: 'PUT',
+        body: 'x',
+      }),
+      { MEDIA: bucket, SESSION_SECRET: 'secret' },
     )
-    expect(anonymous.status).toBe(401)
-
-    const authSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation(async () =>
-        Response.json({ id: 'u1', app_metadata: { role: 'admin', username: 'admin' } }),
-      )
-    try {
-      const upload = await app.fetch(
-        new Request(`https://api.example.com${path}`, {
-          method: 'PUT',
-          headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'image/webp' },
-          body: new Blob(['webp']),
-        }),
-        env,
-      )
-      expect(upload.status).toBe(201)
-      expect(bucket.put).toHaveBeenCalledTimes(1)
-
-      const remove = await app.fetch(
-        new Request(`https://api.example.com${path}`, {
-          method: 'DELETE',
-          headers: { Authorization: 'Bearer admin-token' },
-        }),
-        env,
-      )
-      expect(remove.status).toBe(204)
-      expect(bucket.delete).toHaveBeenCalledTimes(1)
-    } finally {
-      authSpy.mockRestore()
-    }
+    expect(response.status).toBe(401)
+    expect(bucket.put).not.toHaveBeenCalled()
   })
 
   it('answers CORS preflight for authenticated writes from the storefront origin', async () => {

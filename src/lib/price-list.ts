@@ -1,8 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import { browserTrackingSession } from './site-metrics'
-import type { TrackingSession } from './site-metrics'
-
-/** Limits mirrored by supabase/migrations (price_list_items and replace_price_list). */
+/** Limits the Worker (apps/api) enforces too. */
 export const PRICE_LIST_LIMITS = {
   maxItems: 2000,
   sector: 60,
@@ -730,7 +726,7 @@ export interface PriceListStore {
     updatedOn: string,
     sectors: Array<string>,
   ): Promise<number>
-  /** Every link for admins; only their own for sellers (row-level security decides). */
+  /** Every link for admins; only their own for sellers (the Worker decides). */
   loadLinks(): Promise<Array<PriceListLink>>
   /** `days` null makes a link that never expires (admins only). */
   createLink(label: string, days: number | null): Promise<PriceListLink>
@@ -739,18 +735,8 @@ export interface PriceListStore {
   loadItemImages(): Promise<Array<string>>
 }
 
-function fail(message: string): never {
-  throw new Error(message)
-}
-
-const LINK_COLUMNS = 'id, token, label, created_at, revoked_at, expires_at, seller, invalidated'
-const ITEM_COLUMNS =
-  'id, sector, family, name, model, price, price_per, pack_type, pack_qty, pack_area, is_new, image'
-
 const toNumber = (value: unknown): number | null =>
   value === null || value === undefined || value === '' ? null : Number(value)
-
-const toPricePer = (value: unknown): PricePer => PRICE_PER.find((entry) => entry === value) ?? ''
 
 interface RawPriceListItem {
   id?: unknown
@@ -779,7 +765,7 @@ export function parsePriceListItem(raw: unknown): PriceListItem | null {
   if (!isRawPriceListItem(raw)) {
     return null
   }
-  // RPC rows are decoded JSON. Fixed property names let these reads specialize.
+  // Rows are decoded JSON. Fixed property names let these reads specialize.
   const id = Object.hasOwn(raw, 'id') ? raw.id : undefined
   if (typeof id !== 'number') {
     return null
@@ -854,173 +840,4 @@ export function parsePriceListPayload(raw: unknown): PriceList | null {
     }
   }
   return { updated_on, sectors, items }
-}
-
-export function createSupabasePriceListStore(
-  client: SupabaseClient,
-  session: TrackingSession = browserTrackingSession,
-) {
-  return {
-    async loadByToken(token) {
-      const visitor = session.countedVisitorId()
-      const response = await client.rpc('get_price_list', { p_token: token, p_session: visitor })
-      if (response.error) {
-        fail('No se pudo cargar la lista de precios')
-      }
-      const raw: unknown = response.data
-      const list = parsePriceListPayload(raw)
-      // Only a counted read of a real link is attributed: a revoked link or an
-      // automated browser must not credit later activity to this token.
-      if (list && visitor !== null) {
-        session.rememberPriceLink(token)
-      }
-      return list
-    },
-
-    async loadItems() {
-      const { data, error } = await client
-        .from('price_list_items')
-        .select(ITEM_COLUMNS)
-        .order('sort')
-        .order('id')
-        .returns<Array<PriceListItem>>()
-      if (error) {
-        fail('No se pudo cargar la lista de precios')
-      }
-      return (data ?? []).map((item) => ({
-        ...item,
-        price: toNumber(item.price),
-        price_per: toPricePer(item.price_per),
-        pack_qty: toNumber(item.pack_qty),
-        pack_area: toNumber(item.pack_area),
-      }))
-    },
-
-    async loadSettings() {
-      const { data, error } = await client
-        .from('price_list_settings')
-        .select('updated_on, sectors')
-        .eq('id', 1)
-        .maybeSingle<{ updated_on: string; sectors: Array<string> }>()
-      if (error) {
-        fail('No se pudo cargar la lista de precios')
-      }
-      return {
-        updated_on: data?.updated_on ?? new Date().toISOString().slice(0, 10),
-        sectors: data?.sectors ?? [],
-      }
-    },
-
-    async saveItem({ id, ...fields }) {
-      const item = preparePriceListItem(fields)
-      const { error } = await client
-        .from('price_list_items')
-        .update({ ...item, updated_at: new Date().toISOString() })
-        .eq('id', id)
-      if (error) {
-        fail('No se pudo guardar el equipo')
-      }
-    },
-
-    async addItem(item) {
-      const { sort, ...fields } = item
-      const { error } = await client
-        .from('price_list_items')
-        .insert({ ...preparePriceListItem(fields), sort })
-      if (error) {
-        fail('No se pudo agregar el equipo')
-      }
-    },
-
-    async deleteItem(id) {
-      const { error } = await client.from('price_list_items').delete().eq('id', id)
-      if (error) {
-        fail('No se pudo eliminar el equipo')
-      }
-    },
-
-    async replaceAll(items, updatedOn, sectors) {
-      const { data, error } = await client
-        .rpc('replace_price_list', { p_items: items, p_updated_on: updatedOn, p_sectors: sectors })
-        .returns<number>()
-      if (error) {
-        fail('No se pudo importar la lista. No se modificó nada.')
-      }
-      return Number(data)
-    },
-
-    async loadLinks() {
-      const { data, error } = await client
-        .from('price_list_links')
-        .select(LINK_COLUMNS)
-        .order('created_at', { ascending: false })
-      if (error) {
-        fail('No se pudieron cargar los enlaces')
-      }
-      return data ?? []
-    },
-
-    async createLink(label, days) {
-      const response = await client.rpc('create_price_list_link', {
-        p_label: label.trim(),
-        p_days: days,
-      })
-      if (response.error?.code === '54000') {
-        fail('Llegaste al límite de links por hoy. Probá mañana o pedíselo a un administrador.')
-      }
-      const raw: unknown = response.data
-      const link = response.error ? null : parsePriceListLink(raw)
-      return link ?? fail('No se pudo crear el enlace')
-    },
-
-    async setLinkRevoked(id, revoked) {
-      const { error } = await client.rpc('set_price_list_link_revoked', {
-        p_id: id,
-        p_revoked: revoked,
-      })
-      if (error) {
-        fail('No se pudo actualizar el enlace')
-      }
-    },
-
-    async deleteLink(id) {
-      const { error } = await client.from('price_list_links').delete().eq('id', id)
-      if (error) {
-        fail('No se pudo borrar el enlace')
-      }
-    },
-
-    /** Every image URL referenced by price-list items, paged for safe media retirement. */
-    async loadItemImages(): Promise<Array<string>> {
-      const PAGE_SIZE = 1000
-      const urls: Array<string> = []
-      let total: number | null = null
-      let loaded = 0
-      for (let from = 0; ; from += PAGE_SIZE) {
-        const { data, count, error } = await client
-          .from('price_list_items')
-          .select('image', { count: 'exact' })
-          .order('id', { ascending: true })
-          .range(from, from + PAGE_SIZE - 1)
-          .returns<Array<{ image: string }>>()
-        if (error || !data || count === null || count === undefined) {
-          fail('No se pudieron verificar los archivos en uso')
-        }
-        total ??= count
-        for (const row of data) {
-          if (row.image) {
-            urls.push(row.image)
-          }
-        }
-        loaded += data.length
-        if (loaded >= total || data.length === 0) {
-          break
-        }
-      }
-      if (loaded !== total) {
-        fail('No se pudieron verificar los archivos en uso')
-      }
-      return urls
-    },
-  } satisfies PriceListStore & { loadItemImages(): Promise<Array<string>> }
 }

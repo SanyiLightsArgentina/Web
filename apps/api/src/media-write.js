@@ -1,7 +1,6 @@
 // Authenticated media writes (#102). Public reads stay in media.js under
 // GET /media/<bucket>/<path>; PUT and DELETE on the same shape write to R2
-// and require an authorized panel admin (see media-auth.js during the
-// Supabase transition). Only objects in the namespaces the panel uploads to
+// and require an authorized panel admin. Only objects in the namespaces the panel uploads to
 // (mediaDestination in src/lib/media.ts) may be written or retired.
 
 export const MEDIA_BUCKETS = ['product-images', 'product-videos', 'product-content']

@@ -7,13 +7,7 @@ export default defineConfig({
     ...cloudflare.env,
     browser: true,
   },
-  // supabase/functions runs on Deno with npm: imports this project cannot type; deno checks it.
-  ignorePatterns: [
-    ...(cloudflare.ignorePatterns ?? []),
-    'dist/**',
-    'supabase/functions/**',
-    'src/routeTree.gen.ts',
-  ],
+  ignorePatterns: [...(cloudflare.ignorePatterns ?? []), 'dist/**', 'src/routeTree.gen.ts'],
   rules: {
     'no-unused-vars': [
       'error',
@@ -24,25 +18,11 @@ export default defineConfig({
         ignoreRestSiblings: true,
       },
     ],
-    // Enforce the Backend composition root mechanically: only src/lib/backend.ts
-    // may touch the Supabase singleton, and only App / useBackend may call getProductionBackend.
+    // Only App / useBackend may call getProductionBackend; everything else uses useBackend().
     'no-restricted-imports': [
       'error',
       {
         patterns: [
-          {
-            group: [
-              '@/lib/supabase',
-              '@/lib/supabase.ts',
-              './supabase',
-              './supabase.ts',
-              '../**/supabase',
-              '../**/supabase.ts',
-              '**/lib/supabase',
-              '**/lib/supabase.ts',
-            ],
-            message: 'Use useBackend() instead of importing the Supabase singleton directly.',
-          },
           {
             group: [
               '@/lib/backend',
@@ -73,54 +53,9 @@ export default defineConfig({
       },
     },
     {
-      files: ['src/lib/backend.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              {
-                group: [
-                  '@/lib/backend',
-                  '@/lib/backend.ts',
-                  './backend',
-                  './backend.ts',
-                  '../**/backend',
-                  '../**/backend.ts',
-                  '**/lib/backend',
-                  '**/lib/backend.ts',
-                ],
-                importNames: ['getProductionBackend'],
-                message: 'Use useBackend() instead of getProductionBackend().',
-              },
-            ],
-          },
-        ],
-      },
-    },
-    {
       files: ['src/App.tsx', 'src/hooks/use-backend.tsx'],
       rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              {
-                group: [
-                  '@/lib/supabase',
-                  '@/lib/supabase.ts',
-                  './supabase',
-                  './supabase.ts',
-                  '../**/supabase',
-                  '../**/supabase.ts',
-                  '**/lib/supabase',
-                  '**/lib/supabase.ts',
-                ],
-                message: 'Use useBackend() instead of importing the Supabase singleton directly.',
-              },
-            ],
-          },
-        ],
+        'no-restricted-imports': 'off',
       },
     },
     {
@@ -132,8 +67,7 @@ export default defineConfig({
       },
     },
     {
-      // CLI and browser verification scripts log output; ego-browser injects `taskSpace`
-      // and imports `/src/lib/supabase.ts` in page.evaluate to reset test sessions.
+      // CLI and browser verification scripts log output.
       files: ['scripts/**'],
       rules: {
         'no-console': 'off',

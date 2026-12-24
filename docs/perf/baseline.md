@@ -23,8 +23,7 @@ issue #20). Later issues compare against these numbers; none of them fail CI yet
 The numbers below come from a production build served locally against
 `dev:mock` data, plus a direct run against the deployed site. `bun install` does
 not download a browser; install Chromium once. The mock reads the catalog from
-the real project, so `.env.local` (or `SUPABASE_UPSTREAM_URL` +
-`SUPABASE_UPSTREAM_ANON_KEY`) must be present.
+the production Worker's public endpoints.
 
 ```bash
 bun install
@@ -39,13 +38,12 @@ For the local table, build against the mock, serve that build with
 `vite preview`, and pass the token the mock prints:
 
 ```bash
-VITE_PUBLIC_SUPABASE_URL=http://127.0.0.1:8091 \
-  VITE_PUBLIC_SUPABASE_ANON_KEY=mock-anon-key bun run build
+VITE_MEDIA_ORIGIN=http://localhost:8091 bun run build
 DEV_MOCK_PORT=8091 DEV_MOCK_VITE_PORT=8090 \
   node scripts/dev-mock/server.mjs                       # prints "Price list: .../lista/<token>"
 npx vite preview --port 8090 --strictPort                # in another terminal
 PRICE_LIST_TOKEN=...                                     # copy it from the mock output
-PERF_BASE_URL=http://127.0.0.1:8090 \
+PERF_BASE_URL=http://localhost:8090 \
   PERF_PRICE_LIST_TOKEN="$PRICE_LIST_TOKEN" bun run perf:scenarios
 ```
 

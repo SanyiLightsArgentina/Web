@@ -107,7 +107,7 @@ try {
   const signIn = await browser.newContext({ viewport: desktopViewport })
   const page = await signIn.newPage()
   await page.goto(`${vite}/admin`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
-  await page.fill('#username', 'test-admin')
+  await page.fill('#username', 'admin')
   await page.fill('#password', 'mock')
   await page.click('button[type=submit]')
   await page.locator('#password').waitFor({ state: 'detached' })

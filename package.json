@@ -7,7 +7,6 @@
   "scripts": {
     "dev": "vite",
     "dev:mock": "node scripts/dev-mock/server.mjs --vite",
-    "test:sql": "sh scripts/sql-test/run.sh",
     "build": "VITE_RELEASE=\"${VITE_RELEASE:-${VERCEL_GIT_COMMIT_SHA:-dev}}\" vite build",
     "build:dev": "vite build --mode development",
     "check": "tsc -p tsconfig.app.json --noEmit",
@@ -34,7 +33,6 @@
     "@radix-ui/react-switch": "^1.2.5",
     "@radix-ui/react-tabs": "^1.1.12",
     "@radix-ui/react-toast": "^1.2.14",
-    "@supabase/supabase-js": "^2.55.0",
     "@tanstack/react-query": "^5.83.0",
     "@tanstack/react-router": "1.170.46",
     "@vercel/analytics": "^1.6.1",

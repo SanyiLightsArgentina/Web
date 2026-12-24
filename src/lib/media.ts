@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { DIRECT_VIDEO_FILE } from './video-source'
 import {
   IMAGE_SIZES,
@@ -174,15 +173,12 @@ export function contentTypeFor(file: File): string {
   return file.type || 'application/octet-stream'
 }
 
-const PUBLIC_OBJECT_MARKER = '/storage/v1/object/public/'
-const R2_MEDIA_BUCKETS = new Set(['product-images', 'product-videos', 'product-content'])
-const R2_PUBLIC_PREFIX = '/media/'
+const MEDIA_BUCKETS = new Set(['product-images', 'product-videos', 'product-content'])
+const PUBLIC_PREFIX = '/media/'
 
 /**
- * The storage objects behind one public media URL, in either public form:
- * Supabase Storage (`/storage/v1/object/public/<bucket>/<path>`) or the
- * Cloudflare Worker media origin (`/media/<bucket>/<path>`, #102). Product
- * images also own their optimized variants, including the original an
+ * The storage objects behind one public media URL (`/media/<bucket>/<path>`
+ * on the Cloudflare Worker). Product images also own their optimized variants, including the original an
  * optimized URL came from (legacy uploads stored it; new uploads store
  * only the variants).
  */
@@ -193,27 +189,17 @@ export function mediaObjectPaths(url: string): Array<MediaObject> {
   } catch {
     return []
   }
-  const markerAt = parsed.pathname.indexOf(PUBLIC_OBJECT_MARKER)
-  const publicPathPattern =
-    markerAt !== -1
-      ? parsed.pathname.slice(markerAt + PUBLIC_OBJECT_MARKER.length)
-      : parsed.pathname.startsWith(R2_PUBLIC_PREFIX)
-        ? parsed.pathname.slice(R2_PUBLIC_PREFIX.length)
-        : null
-  if (publicPathPattern === null) {
+  if (!parsed.pathname.startsWith(PUBLIC_PREFIX)) {
     return []
   }
   let publicPath: string
   try {
-    publicPath = decodeURIComponent(publicPathPattern)
+    publicPath = decodeURIComponent(parsed.pathname.slice(PUBLIC_PREFIX.length))
   } catch {
     return []
   }
   const [bucket, ...segments] = publicPath.split('/')
-  if (!bucket || segments.length === 0) {
-    return []
-  }
-  if (markerAt === -1 && !R2_MEDIA_BUCKETS.has(bucket)) {
+  if (!MEDIA_BUCKETS.has(bucket) || segments.length === 0) {
     return []
   }
   const path = segments.join('/')
@@ -344,10 +330,9 @@ export function createMediaUploadSession(
 }
 
 /**
- * Media writes through the Cloudflare Worker (#102): PUT/DELETE
+ * Media writes through the Cloudflare Worker: PUT/DELETE
  * `/media/<bucket>/<path>` on the public media origin, authorized with the
- * signed-in panel admin's access token. Public reads and URLs keep the
- * Supabase bucket names, so stored URLs only change origin.
+ * signed-in admin's session token.
  */
 export type MediaFetch = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -387,31 +372,6 @@ export function createR2MediaStore(
       })
       if (!response.ok && response.status !== 404) {
         throw new Error(`No se pudo borrar el archivo (${response.status}).`)
-      }
-    },
-  }
-}
-
-export function createSupabaseMediaStore(client: SupabaseClient): MediaStore {
-  return {
-    async upload(bucket, path, file, cacheControl) {
-      const { error } = await client.storage.from(bucket).upload(path, file, {
-        cacheControl,
-        contentType: contentTypeFor(file),
-        upsert: false,
-      })
-      if (error) {
-        throw new Error(error.message)
-      }
-
-      const { data } = client.storage.from(bucket).getPublicUrl(path)
-      return data.publicUrl
-    },
-
-    async remove(bucket, path) {
-      const { error } = await client.storage.from(bucket).remove([path])
-      if (error) {
-        throw new Error(error.message)
       }
     },
   }

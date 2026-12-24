@@ -39,9 +39,8 @@ export interface SiteSettings {
   category_order: Array<number>
 }
 /**
- * Limits every Site section save must respect. save_site_section
- * (supabase/migrations) enforces the same values server-side;
- * site-section-rules.test.ts fails when the two drift apart.
+ * Limits every Site section save must respect. The Worker (apps/api) enforces
+ * the same values.
  */
 export const SITE_SECTION_LIMITS = {
   maxClients: 100,

@@ -109,8 +109,8 @@ export async function startLocalServer({ port, timeoutMs = 120_000 } = {}) {
     if (!token || !ready.test(output)) {
       throw new Error(`Timed out waiting for dev:mock on port ${vitePort}.\n${output}`)
     }
-    await waitForHttp(`http://127.0.0.1:${vitePort}`, 10_000)
-    return { baseUrl: `http://127.0.0.1:${vitePort}`, token, stop, log: () => output }
+    await waitForHttp(`http://localhost:${vitePort}`, 10_000)
+    return { baseUrl: `http://localhost:${vitePort}`, token, stop, log: () => output }
   } catch (error) {
     stop()
     throw error

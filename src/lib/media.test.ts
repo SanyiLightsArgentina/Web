@@ -14,7 +14,7 @@ const fakeFile = (name: string, type: string, size: number): File => {
   return file
 }
 const publicUrl = (bucket: string, path: string) =>
-  `https://project.supabase.co/storage/v1/object/public/${bucket}/${path}`
+  `https://media.example.com/media/${bucket}/${path}`
 
 const image = fakeFile('Studio Shot.PNG', 'image/png', 1200)
 const pdf = fakeFile('manual técnico.pdf', 'application/pdf', 1200)
@@ -128,15 +128,7 @@ describe('Resolving files to delete during cleanup', () => {
     expect(mediaObjectPaths('not a url')).toEqual([])
   })
 
-  it('resolves Cloudflare media URLs to the same objects as Supabase URLs (#102)', () => {
-    const detail =
-      'https://sanyi-api.workers.dev/media/product-images/products/A/id_shot.png/optimized-v1/detail.webp'
-    expect(mediaObjectPaths(detail)).toEqual([
-      { bucket: 'product-images', path: 'products/A/id_shot.png' },
-      { bucket: 'product-images', path: 'products/A/id_shot.png/optimized-v1/thumb.webp' },
-      { bucket: 'product-images', path: 'products/A/id_shot.png/optimized-v1/card.webp' },
-      { bucket: 'product-images', path: 'products/A/id_shot.png/optimized-v1/detail.webp' },
-    ])
+  it('ignores unknown buckets and paths outside /media/', () => {
     expect(
       mediaObjectPaths('https://sanyi-api.workers.dev/media/product-videos/site/hero/x.mp4'),
     ).toEqual([{ bucket: 'product-videos', path: 'site/hero/x.mp4' }])

@@ -17,12 +17,7 @@ const GLOBAL_TRIGGER_EXACT = new Set([
   'vite.config.ts',
 ])
 
-const GLOBAL_TRIGGER_PREFIXES = [
-  'src/test/',
-  'scripts/ci/',
-  '.github/workflows/',
-  'supabase/migrations/',
-]
+const GLOBAL_TRIGGER_PREFIXES = ['src/test/', 'scripts/ci/', '.github/workflows/']
 
 const SPECIFIER_RE =
   /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g
