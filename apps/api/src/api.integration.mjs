@@ -4,6 +4,8 @@
 // every authorization boundary the Supabase RLS/RPC rules enforced.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
+import { api } from './api.js'
 import { hashPassword } from './auth.js'
 import { startWorker } from './local-worker.mjs'
 
@@ -125,6 +127,45 @@ async function trackEvent(body, opts = {}) {
 async function eventCount() {
   const row = await db.prepare('SELECT COUNT(*) AS n FROM site_events').first()
   return row.n
+}
+
+/** A price-list visit is recorded after its response, so give it a moment. */
+async function eventCountReaches(expected, message) {
+  for (let i = 0; i < 100 && (await eventCount()) < expected; i++) {
+    await setTimeout(20)
+  }
+  assert.equal(await eventCount(), expected, message)
+}
+
+async function policy(path, options) {
+  return (await call(path, options)).headers.get('cache-control')
+}
+
+/** The same D1, counting how many times something waits on it. */
+function countingDb() {
+  const trips = { n: 0 }
+  const originals = new WeakMap()
+  const statement = (original) => {
+    const wrapped = {
+      bind: (...args) => statement(original.bind(...args)),
+    }
+    for (const method of ['all', 'first', 'raw', 'run']) {
+      wrapped[method] = (...args) => {
+        trips.n++
+        return original[method](...args)
+      }
+    }
+    originals.set(wrapped, original)
+    return wrapped
+  }
+  const DB = {
+    prepare: (query) => statement(db.prepare(query)),
+    batch(statements) {
+      trips.n++
+      return db.batch(statements.map((wrapped) => originals.get(wrapped)))
+    },
+  }
+  return { DB, trips }
 }
 
 void test('D1 Worker API (#103)', async (t) => {
@@ -485,11 +526,24 @@ void test('D1 Worker API (#103)', async (t) => {
     assert.equal(read.json.updated_on, '2026-01-01')
     assert.deepEqual(read.json.sectors, ['Audio'])
     assert.equal(read.json.items[0].name, 'Item A')
-    assert.equal(await eventCount(), beforeCount + 1, 'a counted read records one price_list_view')
+    await eventCountReaches(beforeCount + 1, 'a counted read records one price_list_view')
 
     const botBefore = await eventCount()
     await call(`/price-list/${sellerLink.token}?session=visitor-1`, { ua: BOT_UA })
     assert.equal(await eventCount(), botBefore, 'bots are never counted')
+
+    const { DB, trips } = countingDb()
+    const later = []
+    const opened = await api.request(
+      `/price-list/${sellerLink.token}?session=visitor-1`,
+      { headers: { 'User-Agent': BROWSER_UA } },
+      { DB },
+      { waitUntil: (work) => later.push(work), passThroughOnException() {} },
+    )
+    assert.equal(opened.status, 200)
+    assert.equal(later.length, 1, 'the visit is recorded after the response')
+    await Promise.all(later)
+    assert.equal(trips.n, 2, 'one batch before the response, one insert after it')
 
     const revoked = await call(`/price-list/links/${sellerLink.id}/revoked`, {
       method: 'PATCH',
@@ -814,8 +868,9 @@ void test('D1 Worker API (#103)', async (t) => {
       body: { label: 'Borrar', days: 7 },
       token: adminToken,
     })
+    const events = (await eventCount()) + 1
     await call(`/price-list/${link.json.token}?session=visitor-9`)
-    const events = await eventCount()
+    await eventCountReaches(events)
     assert.equal(
       (await call(`/price-list/links/${link.json.id}`, { method: 'DELETE', token: adminToken }))
         .status,
@@ -846,5 +901,26 @@ void test('D1 Worker API (#103)', async (t) => {
     assert.equal((await upload(sellerToken)).status, 401, 'sellers cannot upload')
     assert.equal((await upload(adminToken)).status, 201, 'the panel session authorizes uploads')
     assert.equal((await call('/media/product-images/products/M/a.webp')).text, 'x')
+  })
+
+  await t.test('a Range request leaves the whole video in the edge cache', async () => {
+    const bucket = await mf.getR2Bucket('MEDIA')
+    const key = 'product-videos/site/hero/a.mp4'
+    await bucket.put(key, '0123456789')
+    const range = () => call(`/media/${key}`, { headers: { Range: 'bytes=2-5' } })
+    assert.equal((await range()).text, '2345')
+    await setTimeout(300)
+    await bucket.delete(key)
+    const cached = await range()
+    assert.deepEqual([cached.status, cached.text], [206, '2345'])
+    assert.equal(cached.headers.get('content-range'), 'bytes 2-5/10')
+  })
+
+  await t.test('visitors may reuse catalog reads, never errors or writes', async () => {
+    for (const path of ['products', 'categories', 'site-settings']) {
+      assert.match(await policy(`/catalog/${path}`), /max-age=60, stale-while-revalidate=86400/)
+    }
+    assert.equal(await policy('/catalog/products/nope'), null)
+    assert.equal(await policy('/catalog/products', { method: 'POST', body: {} }), null)
   })
 })
