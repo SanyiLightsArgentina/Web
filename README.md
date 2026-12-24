@@ -17,19 +17,17 @@ bun run build
 
 ### Versión de Bun
 
-El proyecto fija `bun@1.4.5-canary.20261204.1` en `package.json` (`packageManager`). No existe una versión publicada llamada solo `1.4.5-canary`: el canary exacto es el build fechado. `oven-sh/setup-bun` no puede descargar canaries fechados (GitHub solo publica el tag móvil `canary`), así que CI lo instala desde npm con `scripts/ci/install-bun.sh`.
+El proyecto fija `bun@1.5.0` en `package.json` (`packageManager`). CI y Cloudflare Workers Builds usan esa versión.
 
 ```bash
-# Instala el canary fijado en ~/.bun-pinned y agrega el binario al PATH
+# Instala la versión fijada en ~/.bun-pinned y agrega el binario al PATH
 eval "$(./scripts/ci/install-bun.sh)"
 bun ci
 ```
 
-`bun test` corta con un error si lo corre otro Bun: el estable se cuelga en `PriceListTab.test.tsx`.
+`bun test` corta con un error si lo corre otra versión: Bun 1.4.5 se cuelga en `PriceListTab.test.tsx`.
 
-El build de npm `1.4.5-canary.20261204.1` se identifica internamente como `1.4.6-canary.1` (revisión `97931a5cd`); el pin reproducible es la versión npm.
-
-Vercel no puede usar canaries: el build image solo ofrece Bun estable `1.4.x`. Por eso `vercel.json` fija `bunVersion: "1.4.x"` y usa `bun ci` para instalar. Esa es la única diferencia deliberada entre CI/local y Vercel.
+Vercel usa la versión de `bunVersion` en `vercel.json` (`1.4.x`) para instalar y construir; no corre los tests.
 
 ### Probar sin tocar producción
 
