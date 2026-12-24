@@ -12,8 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from './select'
-import type { Product } from '@/data/products'
-import type { Category } from '@/lib/catalog'
+import type { Product, Category } from '@sanyi/core/catalog'
 import { useProductTechnicalDescription } from '@/hooks/use-catalog'
 import { toast } from '@/hooks/use-toast'
 import { productMedia, productMediaFields } from '@/lib/product-media'

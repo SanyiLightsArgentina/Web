@@ -6,10 +6,10 @@ import { Label } from './label'
 import { Dialog, DialogContent, DialogTitle } from './dialog'
 import { ResponsiveDeleteModal } from './responsive-delete-modal'
 import { toast } from '@/hooks/use-toast'
+import { parseVideoSource } from '@sanyi/core/video-source'
 import { validateMedia } from '@/lib/media'
 import { productImageUrl } from '@/lib/product-images'
 import type { MediaItem, ProductMedia } from '@/lib/product-media'
-import { parseVideoSource } from '@/lib/video-source'
 
 // Keep the existing field-specific visual design; behavior is shared.
 const fields = {

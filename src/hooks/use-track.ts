@@ -8,8 +8,9 @@ import {
   siteMetricsQueryOptions,
   webVitalsQueryOptions,
 } from '@/lib/query-options'
-import { channelFor, normalizeSearch, pageFor } from '@/lib/site-metrics'
-import type { EventSource, SiteEvent } from '@/lib/site-metrics'
+import { normalizeSearch } from '@sanyi/core/metrics'
+import type { EventSource, SiteEvent } from '@sanyi/core/metrics'
+import { channelFor, pageFor } from '@/lib/site-metrics'
 
 /** Records a site event without waiting for it; tracking never blocks or breaks a page. */
 export function useTrack(): (event: SiteEvent) => void {

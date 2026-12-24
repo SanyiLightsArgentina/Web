@@ -8,7 +8,8 @@
 //
 // create and reset print a new random password once; send it to the person privately.
 import crypto from 'node:crypto'
-import { PANEL_USERNAME, generatePassword, hashPassword } from '../apps/api/src/auth.js'
+import { PANEL_USERNAME } from '@sanyi/core/auth'
+import { generatePassword, hashPassword } from '../apps/api/src/auth.js'
 import { d1Query } from './d1.mjs'
 
 const [, env, command, username, role] = process.argv.slice(2)

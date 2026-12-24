@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useBackend } from '@/hooks/use-backend'
 import { toast } from '@/hooks/use-toast'
-import type { PanelUser } from '@/lib/auth'
+import type { PanelUser } from '@sanyi/core/auth'
 import { clearPanelQueries } from '@/lib/queries'
 import { errorMessage } from '@/lib/utils'
 

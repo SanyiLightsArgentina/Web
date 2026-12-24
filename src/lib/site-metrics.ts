@@ -1,61 +1,15 @@
+import { isAutomatedUserAgent } from '@sanyi/core/metrics'
+import type {
+  Channel,
+  LinkMetrics,
+  SiteEvent,
+  SiteMetrics,
+  SitePage,
+  WebVitalMetric,
+  WebVitalSample,
+  WebVitalsReport,
+} from '@sanyi/core/metrics'
 import { isPanelPath } from './auth'
-
-/** Where an event happened: the public site or a client's price list. */
-export const SITE_EVENT_SOURCES = ['site', 'price_list'] as const
-export type EventSource = (typeof SITE_EVENT_SOURCES)[number]
-
-/** Event kinds accepted by track_site_event (price_list_view is recorded by get_price_list). */
-export const TRACKED_EVENT_KINDS = [
-  'page_view',
-  'product_view',
-  'price_item_view',
-  'search',
-  'whatsapp_click',
-  'quote_add',
-] as const
-export const SITE_EVENT_KINDS = [...TRACKED_EVENT_KINDS, 'price_list_view'] as const
-
-/** What the public site records. Price-list opens are recorded by get_price_list itself. */
-export type SiteEvent = { source?: EventSource } & (
-  | { kind: 'page_view'; page: SitePage; channel: Channel | null }
-  | { kind: 'product_view'; productId: number }
-  | { kind: 'quote_add'; productId: number }
-  | { kind: 'price_item_view'; itemId: number }
-  | { kind: 'search'; query: string; results: number }
-  | { kind: 'whatsapp_click' }
-)
-
-interface Ranked {
-  label: string
-  views: number
-}
-
-/** The site's sections, as the panel groups them. Product pages count as one section. */
-export const SITE_PAGES = [
-  'home',
-  'catalog',
-  'product',
-  'about',
-  'videos',
-  'support',
-  'price_list',
-  'other',
-] as const
-export type SitePage = (typeof SITE_PAGES)[number]
-
-/** Where a visit came from, recorded on its first page only. */
-export const CHANNELS = [
-  'direct',
-  'google',
-  'search',
-  'instagram',
-  'facebook',
-  'whatsapp',
-  'youtube',
-  'price_list',
-  'other',
-] as const
-export type Channel = (typeof CHANNELS)[number]
 
 const PAGES: Array<[RegExp, SitePage]> = [
   [/^\/$/, 'home'],
@@ -161,44 +115,6 @@ export function channelFor({
   return CHANNEL_PATTERNS.find(([pattern]) => pattern.test(host))?.[1] ?? 'other'
 }
 
-export interface SiteMetrics {
-  totals: {
-    product_views: number
-    price_item_views: number
-    searches: number
-    price_list_views: number
-    whatsapp_clicks: number
-    quote_adds: number
-    page_views: number
-    visits: number
-    visitors: number
-  }
-  daily: Array<{ day: string; views: number; visitors: number }>
-  /** First day anything was recorded (YYYY-MM-DD, Buenos Aires), whatever the period. */
-  tracking_since?: string | null
-  pages: Array<{ page: SitePage; views: number }>
-  channels: Array<{ channel: Channel; visits: number }>
-  top_categories: Array<Ranked>
-  top_products: Array<Ranked & { quote_adds: number }>
-  top_price_items: Array<Ranked>
-  top_searches: Array<{ query: string; count: number; results: number | null }>
-  empty_searches: Array<{ query: string; count: number }>
-  links: Array<LinkMetrics>
-}
-
-/** What one client did through their price-list link. */
-export interface LinkMetrics {
-  link_id: string
-  opens: number
-  visitors: number
-  item_views: number
-  product_views: number
-  whatsapp_clicks: number
-  last_seen: string
-  top_items?: Array<{ label: string; source: 'lista' | 'web'; views: number }>
-  searches?: Array<{ query: string; count: number }>
-}
-
 export interface SiteMetricsStore {
   track(event: SiteEvent): Promise<void>
   load(days: number): Promise<SiteMetrics>
@@ -212,51 +128,6 @@ export interface SiteMetricsStore {
   recordWebVital(sample: WebVitalSample): Promise<void>
   /** p75 per route template, release and renderer for the panel. */
   loadWebVitals(days: number): Promise<WebVitalsReport>
-}
-
-/** The metrics kept in the daily rollup. `nav` is cached navigation to visible content. */
-const WEB_VITAL_METRICS = ['lcp', 'inp', 'cls', 'ttfb', 'nav'] as const
-export type WebVitalMetric = (typeof WEB_VITAL_METRICS)[number]
-
-const WEB_VITAL_RENDERERS = ['react-dom', 'redact'] as const
-export type WebVitalRenderer = (typeof WEB_VITAL_RENDERERS)[number]
-
-/** One measurement, already stripped of URLs, tokens and personal data by the reporter. */
-export interface WebVitalSample {
-  metric: WebVitalMetric
-  value: number
-  /** Template such as `/producto/$model`, never a real model or token. */
-  route: string
-  /** Commit SHA from the build, or 'dev'. */
-  release: string
-  renderer: WebVitalRenderer
-  /** Coarse element label (tag#id / tag.class) or ''. */
-  attribution: string
-}
-
-/** A p75 cell of the report: one metric for one route, release and renderer. */
-interface WebVitalRow {
-  route: string
-  release: string
-  renderer: WebVitalRenderer
-  metric: WebVitalMetric
-  samples: number
-  /** Upper bound of the bucket that contains the 75th percentile. */
-  p75: number
-}
-
-/** Frequent element labels, so the panel can point at the slow element without showing the URL. */
-interface WebVitalAttribution {
-  metric: WebVitalMetric
-  attribution: string
-  samples: number
-}
-
-export interface WebVitalsReport {
-  /** First day with samples in the requested period, or null. */
-  since: string | null
-  rows: Array<WebVitalRow>
-  attribution: Array<WebVitalAttribution>
 }
 
 /**
@@ -296,10 +167,6 @@ function visitorId(): string {
   }, '')
 }
 
-/** User agents of crawlers and headless or test browsers; mirrors is_automated_request in SQL. */
-const AUTOMATED_AGENT =
-  /compatible;[^)]*(bot|crawl|spider)|[a-z]bot\/|crawl|spider|slurp|\+https?:\/\/|headless|lighthouse|pagespeed|playwright|puppeteer|selenium|webdriver|phantomjs|cypress/i
-
 const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)$/
 
 /**
@@ -315,7 +182,7 @@ export function isAutomatedVisit({
   webdriver: boolean
   hostname: string
 }): boolean {
-  return webdriver || AUTOMATED_AGENT.test(userAgent) || LOCAL_HOST.test(hostname)
+  return webdriver || isAutomatedUserAgent(userAgent) || LOCAL_HOST.test(hostname)
 }
 
 function isAutomatedBrowser(): boolean {
@@ -382,8 +249,6 @@ export function createMemoryTrackingSession({
     },
   }
 }
-
-export const MAX_QUERY_LENGTH = 80
 
 /** Derived totals and merged search ranking shown on the admin metrics board. */
 export function summarizeMetrics(data: SiteMetrics) {
@@ -518,35 +383,4 @@ export function periodDays(
     })
   }
   return { rows, since, historyDays: since === null ? null : (end - toTime(since)) / DAY_MS + 1 }
-}
-
-/** The search worth recording: trimmed, lowercase, at least two characters; otherwise null. */
-export function normalizeSearch(query: string): string | null {
-  const chars = Array.from(query.trim().toLowerCase().replaceAll(/\s+/g, ' '))
-  const text = chars.slice(0, MAX_QUERY_LENGTH).join('')
-  return chars.length >= 2 ? text : null
-}
-
-export function isSiteMetrics(value: unknown): value is SiteMetrics {
-  return typeof value === 'object' && value !== null && 'totals' in value && 'daily' in value
-}
-
-export function isLinkMetricsList(value: unknown): value is Array<LinkMetrics> {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (entry: unknown) => typeof entry === 'object' && entry !== null && 'link_id' in entry,
-    )
-  )
-}
-
-export function isWebVitalsReport(value: unknown): value is WebVitalsReport {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'rows' in value &&
-    Array.isArray(value.rows) &&
-    'attribution' in value &&
-    Array.isArray(value.attribution)
-  )
 }

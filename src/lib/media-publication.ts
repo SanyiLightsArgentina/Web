@@ -1,5 +1,7 @@
-import { createMediaUploadSession, isManagedMediaObject, mediaObjectKey } from './media'
-import type { MediaObject, MediaStore, MediaTarget } from './media'
+import { isManagedMediaObject } from '@sanyi/core/media'
+import type { MediaObject } from '@sanyi/core/media'
+import { createMediaUploadSession, mediaObjectKey } from './media'
+import type { MediaStore, MediaTarget } from './media'
 import { IMAGE_SIZES, PRODUCT_IMAGE_BUCKET, originalOfVariant, variantPath } from './product-images'
 
 const PUBLIC_OBJECT_MARKER = '/storage/v1/object/public/'

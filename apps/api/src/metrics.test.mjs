@@ -1,3 +1,4 @@
+import { isAutomatedUserAgent } from '@sanyi/core/metrics'
 import { describe, expect, it } from 'bun:test'
 import {
   aggregateWebVitals,
@@ -5,7 +6,6 @@ import {
   bucketUpper,
   buenosAiresDay,
   clampDays,
-  isAutomatedUserAgent,
 } from './metrics.js'
 
 describe('tracking filters (#103)', () => {

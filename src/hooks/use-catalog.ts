@@ -8,9 +8,9 @@ import {
   categoriesQueryOptions,
 } from '@/lib/query-options'
 import { useSiteSettings } from '@/hooks/use-site-settings'
+import type { Category, Product } from '@sanyi/core/catalog'
 import { joinCatalog, orderCategories } from '@/lib/catalog'
-import type { CatalogProduct, Category } from '@/lib/catalog'
-import type { Product } from '@/data/products'
+import type { CatalogProduct } from '@/lib/catalog'
 
 interface Catalog {
   products: Array<CatalogProduct>

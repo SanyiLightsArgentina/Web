@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { defaultSettings, prepareSiteSection } from './site-settings'
+import { defaultSettings, prepareSiteSection } from '@sanyi/core/site-settings'
 
 describe('Validating Site section content', () => {
   it('accepts default Site sections and empty optional Videos or Clients lists', () => {

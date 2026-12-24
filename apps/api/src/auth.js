@@ -1,21 +1,12 @@
 // Panel authentication (#103): PBKDF2-SHA256 password hashes and signed
 // session tokens the panel sends as `Authorization: Bearer`. The Worker lives
 // on workers.dev, another site than sanyilights.com.ar, so a session cookie
-// would be third-party and Safari drops those. Username/role rules mirror src/lib/auth.ts
-// (PANEL_USERNAME, roles admin/seller); disabled accounts cannot sign in
-// and their sessions stop validating, while their price-list links keep
+// would be third-party and Safari drops those. The username rule is in
+// packages/core; disabled accounts cannot sign in and their sessions stop validating, while their price-list links keep
 // working until expiry.
 import { eq } from 'drizzle-orm'
 import { users } from './schema.js'
 
-export const PANEL_USERNAME = /^[a-z0-9_-]{2,40}$/
-
-/** Trims and lowercases what someone typed, before either validating or sending it. */
-export function normalizePanelUsername(raw) {
-  return String(raw ?? '')
-    .trim()
-    .toLowerCase()
-}
 const SESSION_SECONDS = 7 * 24 * 60 * 60
 // Workers Free allows 10 ms of CPU per request, which 100k iterations exceed.
 // Panel passwords are always generated (generatePassword: 96 random bits), so
@@ -92,7 +83,7 @@ export async function verifyPassword(password, stored) {
   }
 }
 
-/** A one-time panel password, same shape the panel-users Edge Function issued. */
+/** A one-time panel password. */
 export function generatePassword() {
   return base64Url(crypto.getRandomValues(new Uint8Array(12)))
 }

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useBackend } from '@/hooks/use-backend'
-import { parseSiteSettings } from '@/lib/site-settings'
-import type { SiteSectionUpdate } from '@/lib/site-settings'
+import { parseSiteSettings } from '@sanyi/core/site-settings'
+import type { SiteSectionUpdate } from '@sanyi/core/site-settings'
 import { siteSettingsQueryOptions } from '@/lib/query-options'
 import { useAdminWrite } from '@/hooks/use-admin-write'
 

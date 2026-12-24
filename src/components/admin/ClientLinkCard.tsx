@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
-import type { LinkMetrics } from '@/lib/site-metrics'
+import type { LinkMetrics } from '@sanyi/core/metrics'
 
 const number = new Intl.NumberFormat('es-AR')
 

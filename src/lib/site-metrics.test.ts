@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
+import { normalizeSearch } from '@sanyi/core/metrics'
+import type { SiteMetrics, WebVitalsReport } from '@sanyi/core/metrics'
 import {
   channelFor,
   isAutomatedVisit,
-  normalizeSearch,
   pageFor,
   periodDays,
   routeTemplateFor,
@@ -11,7 +12,6 @@ import {
   todayInBuenosAires,
   topAttribution,
 } from './site-metrics'
-import type { SiteMetrics, WebVitalsReport } from './site-metrics'
 
 describe('Classifying visited pages for Site metrics', () => {
   it('maps public site URLs to their corresponding metric page sections', () => {

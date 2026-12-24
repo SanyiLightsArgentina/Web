@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { siteSectionSaveError } from './site-section-store'
-import { parseSiteSettings, prepareSiteSection, SITE_SECTION_LIMITS } from './site-settings'
+import {
+  defaultSettings,
+  parseSiteSettings,
+  prepareSiteSection,
+  SITE_SECTION_LIMITS,
+  siteSectionProblem,
+} from './site-settings.ts'
 
 const makeClient = (id: string, company = 'Co') => ({ id, company, logo: '', link: '' })
 
@@ -45,24 +50,29 @@ describe('Validating Site sections before saving', () => {
     expect(() => prepareSiteSection({ key: 'clients', value: [makeClient('')] })).toThrow()
   })
 
-  it('explains every rejection the Worker can send', () => {
-    const session = siteSectionSaveError('Admin session required')
-    expect(siteSectionSaveError('')).toBe(session)
-    for (const message of [
-      'Too many clients',
-      'Duplicate client IDs',
-      'Content too large',
-      'Expected array',
-      'Expected object',
-      'Invalid setting',
-      'Invalid hero slides',
-      'Invalid videos',
-      'Invalid contact settings',
-      'Invalid category IDs',
-      'Invalid clients',
-      'Invalid clients visibility',
-    ]) {
-      expect(siteSectionSaveError(message), message).not.toBe(session)
+  it('rejects anything that is not a Site section, whoever sends it', () => {
+    const broken: Array<[string, unknown]> = [
+      ['unknown', {}],
+      ['hero', []],
+      ['hero', [{ type: 'image', src: 'notaurl', title: 'A', productRoute: '/productos' }]],
+      ['videos', null],
+      [
+        'videos',
+        { channelUrl: 'https://youtube.com', items: [{ title: 'A', url: 'https://x.y' }] },
+      ],
+      ['contact', { phone: '123' }],
+      ['category_order', { 0: 1 }],
+      ['category_order', [1, 1]],
+      ['clients', 'no'],
+      ['clients', [null]],
+      ['clients_visible', 'yes'],
+      ['clients', [makeClient('1', 'x'.repeat(SITE_SECTION_LIMITS.maxSectionBytes))]],
+    ]
+    for (const [key, value] of broken) {
+      expect(siteSectionProblem(key, value), key).toBeString()
+    }
+    for (const [key, value] of Object.entries(defaultSettings)) {
+      expect(siteSectionProblem(key, value), key).toBeNull()
     }
   })
 })

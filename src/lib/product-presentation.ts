@@ -1,6 +1,6 @@
-import type { Product } from '@/data/products'
+import type { Product, Category } from '@sanyi/core/catalog'
 import { UNCATEGORIZED_LABEL, productRoute } from '@/lib/catalog'
-import type { CatalogProduct, Category } from '@/lib/catalog'
+import type { CatalogProduct } from '@/lib/catalog'
 import { primaryProductImage } from '@/lib/product-images'
 
 /** Counts and flags derived from a Product row; the admin overview tallies these. */

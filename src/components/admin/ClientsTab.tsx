@@ -8,8 +8,8 @@ import { ClientLogo } from '@/components/ui/client-logo'
 import { Switch } from '@/components/ui/switch'
 import { useSaveSiteSection, useSiteSettings } from '@/hooks/use-site-settings'
 import { useSiteDraft } from '@/hooks/use-site-draft'
-import { SITE_SECTION_LIMITS } from '@/lib/site-settings'
-import type { SiteClient, SiteSettings } from '@/lib/site-settings'
+import { SITE_SECTION_LIMITS } from '@sanyi/core/site-settings'
+import type { SiteClient, SiteSettings } from '@sanyi/core/site-settings'
 
 export function ClientsTab() {
   const { settings, isLoading, isError, refetch } = useSiteSettings()

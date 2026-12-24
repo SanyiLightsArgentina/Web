@@ -6,7 +6,7 @@ import { BackendProvider } from '@/hooks/use-backend'
 import { ProductAdminProvider, useProductAdmin } from '@/hooks/use-product-admin'
 import { CatalogWriteError } from '@/lib/catalog-writes'
 import { createMediaPublication } from '@/lib/media-publication'
-import { defaultSettings } from '@/lib/site-settings'
+import { defaultSettings } from '@sanyi/core/site-settings'
 import { testBackend } from '@/test/backend'
 import { ProductForm } from './product-form'
 

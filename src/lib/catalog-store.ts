@@ -1,6 +1,5 @@
-import type { Product } from '@/data/products'
-import type { Category } from '@/lib/catalog'
-import type { SiteSettings } from '@/lib/site-settings'
+import type { Product, Category } from '@sanyi/core/catalog'
+import type { SiteSettings } from '@sanyi/core/site-settings'
 
 /** Everything the public site reads, behind one adapter seam. */
 export interface CatalogReadStore {

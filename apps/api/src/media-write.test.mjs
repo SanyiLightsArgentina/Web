@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'bun:test'
-import { handleMediaWrite, isManagedMediaKey, parseMediaWriteTarget } from './media-write.js'
+import { handleMediaWrite, parseMediaWriteTarget } from './media-write.js'
 
 const admin = { id: 'u1', username: 'admin', role: 'admin' }
 
@@ -44,17 +44,6 @@ describe('parseMediaWriteTarget', () => {
     ]) {
       expect(parseMediaWriteTarget(path)).toBeNull()
     }
-  })
-
-  it('only allows the namespaces the panel uploads to per bucket', () => {
-    expect(isManagedMediaKey('product-images', 'products/M/a.webp')).toBe(true)
-    expect(isManagedMediaKey('product-content', 'products/M/content/documents/a.pdf')).toBe(true)
-    expect(isManagedMediaKey('product-videos', 'site/videos/a.mp4')).toBe(true)
-    expect(isManagedMediaKey('product-images', 'clients/c1/a.png')).toBe(true)
-    expect(isManagedMediaKey('product-images', 'price-list/a.webp')).toBe(true)
-    expect(isManagedMediaKey('product-videos', 'clients/c1/a.png')).toBe(false)
-    expect(isManagedMediaKey('product-images', 'site/hero/a.mp4')).toBe(false)
-    expect(isManagedMediaKey('product-images', 'misc/a.webp')).toBe(false)
   })
 })
 

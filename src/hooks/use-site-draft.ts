@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { siteSectionMediaUrls } from '@/lib/site-settings'
-import type { SiteSectionUpdate, SiteSettings } from '@/lib/site-settings'
+import { siteSectionMediaUrls } from '@sanyi/core/site-settings'
+import type { SiteSectionUpdate, SiteSettings } from '@sanyi/core/site-settings'
 import { useMediaDraft } from './use-media-draft'
 import { useSaveSiteSection } from './use-site-settings'
 

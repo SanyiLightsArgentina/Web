@@ -1,0 +1,19 @@
+{
+  "name": "@sanyi/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:integration": "node --test src/*.integration.mjs"
+  },
+  "dependencies": {
+    "@sanyi/core": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "hono": "4.13.23"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
+    "miniflare": "^4.20251130.0"
+  }
+}

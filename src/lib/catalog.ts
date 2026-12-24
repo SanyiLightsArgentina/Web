@@ -1,14 +1,7 @@
-import type { Product } from '@/data/products'
+import type { Category, Product } from '@sanyi/core/catalog'
 import type { HistoryState } from '@tanstack/react-router'
 
 export const UNCATEGORIZED_LABEL = 'Sin categoría'
-
-export interface Category {
-  id: number
-  name: string
-  created_at?: string
-  updated_at?: string
-}
 
 export interface CatalogProduct extends Product {
   category_name: string

@@ -1,3 +1,4 @@
+import type { SiteSectionUpdate } from '@sanyi/core/site-settings'
 import type { AdminAuthStore } from './auth'
 import type { CatalogReadStore } from './catalog-store'
 import type { CatalogWriteStore } from './catalog-writes'
@@ -6,7 +7,6 @@ import type { MediaPublication } from './media-publication'
 import type { PriceListStore } from './price-list'
 import type { SellerAccountsStore } from './sellers'
 import type { SiteMetricsStore } from './site-metrics'
-import type { SiteSectionUpdate } from './site-settings'
 
 /**
  * Every adapter the app reads and writes through, chosen once at the

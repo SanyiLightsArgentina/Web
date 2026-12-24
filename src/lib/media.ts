@@ -1,4 +1,6 @@
-import { DIRECT_VIDEO_FILE } from './video-source'
+import { isMediaBucket } from '@sanyi/core/media'
+import type { MediaObject } from '@sanyi/core/media'
+import { DIRECT_VIDEO_FILE } from '@sanyi/core/video-source'
 import {
   IMAGE_SIZES,
   PRODUCT_IMAGE_BUCKET,
@@ -23,8 +25,6 @@ export interface MediaDestination {
   path: string
   cacheControl: string
 }
-
-export type MediaObject = Pick<MediaDestination, 'bucket' | 'path'>
 
 export const mediaObjectKey = ({ bucket, path }: MediaObject): string => `${bucket}/${path}`
 
@@ -145,27 +145,6 @@ export function mediaDestination(
   }
 }
 
-/**
- * Whether an object lives in a namespace this site uploads to (see
- * mediaDestination), so publication may retire it once nothing references it.
- * Anything else in the buckets was placed by hand and is never removed.
- */
-export function isManagedMediaObject({ bucket, path }: MediaObject): boolean {
-  if (path.startsWith('products/')) {
-    return ['product-images', 'product-content', 'product-videos'].includes(bucket)
-  }
-  if (path.startsWith('site/')) {
-    return bucket === 'product-videos'
-  }
-  if (path.startsWith('clients/')) {
-    return bucket === PRODUCT_IMAGE_BUCKET
-  }
-  if (path.startsWith('price-list/')) {
-    return bucket === PRODUCT_IMAGE_BUCKET
-  }
-  return false
-}
-
 export function contentTypeFor(file: File): string {
   if (file.name.toLowerCase().endsWith('.mp4')) {
     return 'video/mp4'
@@ -173,7 +152,6 @@ export function contentTypeFor(file: File): string {
   return file.type || 'application/octet-stream'
 }
 
-const MEDIA_BUCKETS = new Set(['product-images', 'product-videos', 'product-content'])
 const PUBLIC_PREFIX = '/media/'
 
 /**
@@ -199,7 +177,7 @@ export function mediaObjectPaths(url: string): Array<MediaObject> {
     return []
   }
   const [bucket, ...segments] = publicPath.split('/')
-  if (!MEDIA_BUCKETS.has(bucket) || segments.length === 0) {
+  if (!isMediaBucket(bucket) || segments.length === 0) {
     return []
   }
   const path = segments.join('/')

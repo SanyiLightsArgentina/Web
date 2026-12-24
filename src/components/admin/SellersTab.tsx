@@ -27,10 +27,10 @@ import {
 import { usePriceListLinks } from '@/hooks/use-price-list'
 import { useSellerAccounts } from '@/hooks/use-sellers'
 import { useToast } from '@/hooks/use-toast'
+import { PANEL_USERNAME } from '@sanyi/core/auth'
+import type { SellerAccount } from '@sanyi/core/sellers'
 import { linkStatus } from '@/lib/price-list'
 import { SELLER_PATH, SITE_ORIGIN } from '@/lib/auth'
-import { SELLER_USERNAME } from '@/lib/sellers'
-import type { SellerAccount } from '@/lib/sellers'
 
 const lastSeenFormat = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short' })
 const maxTimeout = 2 ** 31 - 1
@@ -290,7 +290,7 @@ function CreateSellerForm({
 }) {
   const [username, setUsername] = useState('')
   const normalized = username.trim().toLowerCase()
-  const valid = SELLER_USERNAME.test(normalized)
+  const valid = PANEL_USERNAME.test(normalized)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()

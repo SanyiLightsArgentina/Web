@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'bun:test'
 import { AdminWriteProvider } from '@/hooks/use-admin-write'
 import { createMediaPublication } from '@/lib/media-publication'
 import { productMedia } from '@/lib/product-media'
-import { defaultSettings } from '@/lib/site-settings'
+import { defaultSettings } from '@sanyi/core/site-settings'
 import { backendWrapper } from '@/test/backend'
 import { ProductAdminProvider, useProductAdmin } from './use-product-admin'
 

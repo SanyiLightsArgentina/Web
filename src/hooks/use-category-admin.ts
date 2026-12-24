@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { Category } from '@/lib/catalog'
-import type { SiteSectionUpdate } from '@/lib/site-settings'
+import type { Category } from '@sanyi/core/catalog'
+import type { SiteSectionUpdate } from '@sanyi/core/site-settings'
 import { useCatalog } from './use-catalog'
 import { useCatalogWrites } from './use-catalog-writes'
 import { useAdminWrite } from './use-admin-write'

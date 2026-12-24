@@ -3,24 +3,10 @@
 // and require an authorized panel admin. Only objects in the namespaces the panel uploads to
 // (mediaDestination in src/lib/media.ts) may be written or retired.
 
-export const MEDIA_BUCKETS = ['product-images', 'product-videos', 'product-content']
+import { isManagedMediaObject, isMediaBucket } from '@sanyi/core/media'
 
 function jsonError(status, error) {
   return Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } })
-}
-
-/** Whether an object lives in a namespace this site uploads to; mirrors isManagedMediaObject. */
-export function isManagedMediaKey(bucket, path) {
-  if (path.startsWith('products/')) {
-    return MEDIA_BUCKETS.includes(bucket)
-  }
-  if (path.startsWith('site/')) {
-    return bucket === 'product-videos'
-  }
-  if (path.startsWith('clients/') || path.startsWith('price-list/')) {
-    return bucket === 'product-images'
-  }
-  return false
 }
 
 /** Parse `/media/<bucket>/<path>` into an R2 key, or null when the shape is not writable media. */
@@ -41,7 +27,7 @@ export function parseMediaWriteTarget(pathname) {
   const bucket = decoded.slice(0, separator)
   const path = decoded.slice(separator + 1)
   if (
-    !MEDIA_BUCKETS.includes(bucket) ||
+    !isMediaBucket(bucket) ||
     !path ||
     path.includes('\\') ||
     path.split('/').some((segment) => segment === '' || segment === '.' || segment === '..')
@@ -63,7 +49,7 @@ export async function handleMediaWrite(request, bucketBinding, { authorize }) {
     return jsonError(401, 'Admin session required')
   }
   const target = parseMediaWriteTarget(new URL(request.url).pathname)
-  if (!target || !isManagedMediaKey(target.bucket, target.path)) {
+  if (!target || !isManagedMediaObject({ bucket: target.bucket, path: target.path })) {
     return jsonError(400, 'Invalid media path')
   }
   if (request.method === 'PUT') {

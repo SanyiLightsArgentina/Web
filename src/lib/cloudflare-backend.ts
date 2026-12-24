@@ -1,33 +1,32 @@
-import type { Product } from '@/data/products'
-import { PANEL_USERNAME, normalizePanelUsername } from './auth'
-import type { AdminAuthStore, PanelUser } from './auth'
-import type { Backend } from './backend'
-import type { Category } from './catalog'
-import { CatalogWriteError, productWritePayload } from './catalog-writes'
-import type { CatalogWriteStore } from './catalog-writes'
-import { createR2MediaStore } from './media'
-import type { MediaFetch } from './media'
-import { createMediaPublication } from './media-publication'
+import type { Product, Category } from '@sanyi/core/catalog'
+import { PANEL_USERNAME, normalizePanelUsername } from '@sanyi/core/auth'
+import type { PanelUser } from '@sanyi/core/auth'
 import {
   parsePriceListItem,
   parsePriceListLink,
   parsePriceListPayload,
   preparePriceListItem,
-} from './price-list'
-import type { PriceListStore } from './price-list'
-import { publishedProductMedia } from './product-media'
-import { parsePassword, parseSeller } from './sellers'
-import type { SellerAccountsStore } from './sellers'
+} from '@sanyi/core/price-list'
+import { parsePassword, parseSeller } from '@sanyi/core/sellers'
 import {
-  browserTrackingSession,
   isLinkMetricsList,
   isSiteMetrics,
   isWebVitalsReport,
   normalizeSearch,
-} from './site-metrics'
+} from '@sanyi/core/metrics'
+import { parseSiteSettings, prepareSiteSection, siteMediaUrls } from '@sanyi/core/site-settings'
+import type { AdminAuthStore } from './auth'
+import type { Backend } from './backend'
+import { CatalogWriteError, productWritePayload } from './catalog-writes'
+import type { CatalogWriteStore } from './catalog-writes'
+import { createR2MediaStore } from './media'
+import type { MediaFetch } from './media'
+import { createMediaPublication } from './media-publication'
+import type { PriceListStore } from './price-list'
+import { publishedProductMedia } from './product-media'
+import type { SellerAccountsStore } from './sellers'
+import { browserTrackingSession } from './site-metrics'
 import type { SiteMetricsStore, TrackingSession } from './site-metrics'
-import { siteSectionSaveError } from './site-section-store'
-import { parseSiteSettings, prepareSiteSection, siteMediaUrls } from './site-settings'
 
 const SESSION_KEY = 'sanyi_panel_session'
 
@@ -519,8 +518,12 @@ export function createCloudflareBackend(
           method: 'PUT',
           body: { value: prepared.value },
         }).catch((error: unknown) => {
-          const message = error instanceof ApiError ? error.message : ''
-          throw new Error(siteSectionSaveError(message), { cause: error })
+          // A 400 says which rule the section breaks (siteSectionProblem in @sanyi/core).
+          const message =
+            error instanceof ApiError && error.status === 400
+              ? error.message
+              : 'No se pudo guardar. Verificá tu sesión y volvé a intentar.'
+          throw new Error(message, { cause: error })
         })
         return prepared
       },
