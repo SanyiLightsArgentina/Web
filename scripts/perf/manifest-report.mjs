@@ -36,7 +36,7 @@ export const ROUTES = [
   },
 ]
 
-export function loadManifest(distDir = join(process.cwd(), 'dist')) {
+export function loadManifest(distDir = join(process.cwd(), 'apps', 'web', 'dist')) {
   const manifestPath = join(distDir, '.vite', 'manifest.json')
   if (!existsSync(manifestPath)) {
     throw new Error(
@@ -148,7 +148,7 @@ export function createSizeReader(distDir, { compression = true } = {}) {
 }
 
 export function buildByteReport({
-  distDir = join(process.cwd(), 'dist'),
+  distDir = join(process.cwd(), 'apps', 'web', 'dist'),
   routes = ROUTES,
   compression = true,
 } = {}) {

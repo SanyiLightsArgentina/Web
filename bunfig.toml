@@ -2,4 +2,8 @@
 linker = "hoisted"
 
 [test]
-preload = ["./src/test/bun-pin.ts", "./src/test/dom.ts", "./src/test/setup.ts"]
+preload = [
+  "./apps/web/src/test/bun-pin.ts",
+  "./apps/web/src/test/dom.ts",
+  "./apps/web/src/test/setup.ts",
+]

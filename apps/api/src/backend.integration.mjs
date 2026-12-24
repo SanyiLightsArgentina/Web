@@ -1,4 +1,4 @@
-// The frontend's Cloudflare Backend (src/lib/cloudflare-backend.ts, #104)
+// The frontend's Cloudflare Backend (apps/web/src/lib/cloudflare-backend.ts, #104)
 // against the real Worker: both halves of the HTTP contract in one test.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
@@ -43,9 +43,9 @@ before(async () => {
     stdin: {
       contents: `export { createCloudflareBackend } from '@/lib/cloudflare-backend'
         export { createMemoryTrackingSession } from '@/lib/site-metrics'`,
-      resolveDir: new URL('../../../src', import.meta.url).pathname,
+      resolveDir: new URL('../../web/src', import.meta.url).pathname,
     },
-    alias: { '@': new URL('../../../src', import.meta.url).pathname },
+    alias: { '@': new URL('../../web/src', import.meta.url).pathname },
     bundle: true,
     format: 'esm',
     platform: 'browser',

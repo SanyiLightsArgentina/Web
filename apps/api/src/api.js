@@ -1,4 +1,4 @@
-// Worker HTTP API (#103): every Backend contract from src/lib/backend.ts
+// Worker HTTP API (#103): every Backend contract from apps/web/src/lib/backend.ts
 // over D1, plus anonymous tracking and the public /lista/:token read.
 // Who may do what:
 // - catalog, site settings, and price-list reads are public;
@@ -8,7 +8,7 @@
 //   with a 30/day limit and no never-expiring links; delete is admin-only);
 // - tracking drops bots, panel activity without a client link, and
 //   price-list activity without a valid link.
-// src/lib/cloudflare-backend.ts is its only client.
+// apps/web/src/lib/cloudflare-backend.ts is its only client.
 import { and, asc, count, desc, eq, getTableColumns, gte, lt, notExists, sql } from 'drizzle-orm'
 import { PANEL_USERNAME, USERNAME_RULE_MESSAGE, normalizePanelUsername } from '@sanyi/core/auth'
 import {

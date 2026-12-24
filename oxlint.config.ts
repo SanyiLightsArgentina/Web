@@ -7,7 +7,11 @@ export default defineConfig({
     ...cloudflare.env,
     browser: true,
   },
-  ignorePatterns: [...(cloudflare.ignorePatterns ?? []), 'dist/**', 'src/routeTree.gen.ts'],
+  ignorePatterns: [
+    ...(cloudflare.ignorePatterns ?? []),
+    '**/dist/**',
+    'apps/web/src/routeTree.gen.ts',
+  ],
   rules: {
     'no-unused-vars': [
       'error',
@@ -35,7 +39,7 @@ export default defineConfig({
               '**/lib/backend.ts',
             ],
             importNames: ['getProductionBackend'],
-            message: 'Use useBackend() instead of getProductionBackend() outside src/App.tsx.',
+            message: 'Use useBackend() instead of getProductionBackend() outside App.tsx.',
           },
         ],
       },
@@ -53,7 +57,7 @@ export default defineConfig({
       },
     },
     {
-      files: ['src/App.tsx', 'src/hooks/use-backend.tsx'],
+      files: ['apps/web/src/App.tsx', 'apps/web/src/hooks/use-backend.tsx'],
       rules: {
         'no-restricted-imports': 'off',
       },
@@ -61,7 +65,7 @@ export default defineConfig({
     {
       // bun-types declares expect(...).resolves / .rejects matchers as returning void even though
       // Bun returns a Promise that must be awaited at runtime.
-      files: ['src/**/*.test.{ts,tsx}'],
+      files: ['{apps,packages}/**/*.test.{ts,tsx}'],
       rules: {
         '@typescript-eslint/await-thenable': 'off',
       },

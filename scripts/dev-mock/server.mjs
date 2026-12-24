@@ -366,7 +366,7 @@ server.listen(PORT, 'localhost', () => {
     const vite = spawn(
       'npx',
       ['vite', '--mode', 'mock', '--port', String(VITE_PORT), '--strictPort'],
-      { stdio: 'inherit', env, detached: true },
+      { cwd: path.join(ROOT, 'apps/web'), stdio: 'inherit', env, detached: true },
     )
     // On exit, not on a signal: Miniflare handles SIGINT and SIGTERM itself and exits first.
     process.on('exit', () => {

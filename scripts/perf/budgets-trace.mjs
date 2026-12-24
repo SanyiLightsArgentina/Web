@@ -113,6 +113,7 @@ async function startPreview() {
   const proc = background([
     join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'),
     'preview',
+    join(ROOT, 'apps', 'web'),
     '--port',
     String(port),
     '--strictPort',
@@ -322,7 +323,7 @@ async function traceRoute(browser, baseUrl, { path, content }, expected) {
 }
 
 async function main() {
-  const distDir = join(ROOT, 'dist')
+  const distDir = join(ROOT, 'apps', 'web', 'dist')
   const report = buildByteReport({ compression: false })
   const expected = report.routes.map((route) => ({
     route: route.route,
