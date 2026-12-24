@@ -1,5 +1,4 @@
-// The site_metrics and price_list_link_metrics RPCs (supabase/migrations) in
-// SQLite. D1 does the counting because its query time is not Worker CPU:
+// The Site metrics and price-list link reports. D1 does the counting because its query time is not Worker CPU:
 // aggregating a year of events in JavaScript takes several times the 10 ms that
 // Workers Free allows. Rankings break ties by label so reloads never reorder.
 

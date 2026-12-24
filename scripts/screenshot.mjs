@@ -4,8 +4,8 @@
 //                               [--width 1280] [--height 800] [--dark] [--full]
 //
 // <path> is relative to the mock's Vite URL (read from .dev-mock.json), e.g.
-// `/admin?tab=clients`. --as signs in through /admin or /vendedores first; the mock
-// accepts any password, and a username that starts with "vendedor" is a seller.
+// `/admin?tab=clients`. --as signs in through /admin or /vendedores first with
+// the mock's accounts.
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'

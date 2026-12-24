@@ -4,7 +4,7 @@
 // would be third-party and Safari drops those. Username/role rules mirror src/lib/auth.ts
 // (PANEL_USERNAME, roles admin/seller); disabled accounts cannot sign in
 // and their sessions stop validating, while their price-list links keep
-// working until expiry — same as the Supabase ban behaviour.
+// working until expiry.
 import { eq } from 'drizzle-orm'
 import { users } from './schema.js'
 

@@ -4,8 +4,8 @@ import type { Backend } from '@/lib/backend'
 import {
   queryKeys,
   SITE_SETTINGS_STALE_TIME_MS,
-  SUPABASE_GC_TIME_MS,
-  SUPABASE_STALE_TIME_MS,
+  CATALOG_GC_TIME_MS,
+  CATALOG_STALE_TIME_MS,
 } from '@/lib/queries'
 
 // One definition per read, so route loaders, hooks and intent preloading share
@@ -16,8 +16,8 @@ export function productsQueryOptions(backend: Backend) {
   return queryOptions({
     queryKey: queryKeys.products,
     queryFn: () => backend.catalog.loadProducts(),
-    staleTime: SUPABASE_STALE_TIME_MS,
-    gcTime: SUPABASE_GC_TIME_MS,
+    staleTime: CATALOG_STALE_TIME_MS,
+    gcTime: CATALOG_GC_TIME_MS,
   })
 }
 
@@ -26,8 +26,8 @@ export function productDetailQueryOptions(backend: Backend, model: string) {
     queryKey: queryKeys.productDetail(model),
     queryFn: async () =>
       backend.catalog.loadProductDetail ? backend.catalog.loadProductDetail(model) : null,
-    staleTime: SUPABASE_STALE_TIME_MS,
-    gcTime: SUPABASE_GC_TIME_MS,
+    staleTime: CATALOG_STALE_TIME_MS,
+    gcTime: CATALOG_GC_TIME_MS,
   })
 }
 
@@ -35,8 +35,8 @@ export function categoriesQueryOptions(backend: Backend) {
   return queryOptions({
     queryKey: queryKeys.categories,
     queryFn: () => backend.catalog.loadCategories(),
-    staleTime: SUPABASE_STALE_TIME_MS,
-    gcTime: SUPABASE_GC_TIME_MS,
+    staleTime: CATALOG_STALE_TIME_MS,
+    gcTime: CATALOG_GC_TIME_MS,
   })
 }
 

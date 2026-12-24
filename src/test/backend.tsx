@@ -69,7 +69,7 @@ export function inMemoryMediaPublication({
   }
 }
 
-/** A Backend whose unprovided parts fail loudly instead of reaching Supabase. */
+/** A Backend whose unprovided parts fail loudly instead of reaching the Worker. */
 export function testBackend(parts: TestBackendParts): Backend {
   return {
     auth: {

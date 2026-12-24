@@ -10,8 +10,8 @@ import {
   variantPath,
 } from './product-images'
 
-const origin = import.meta.env.VITE_PUBLIC_SUPABASE_URL
-const root = `${origin}/storage/v1/object/public/product-images/`
+const origin = import.meta.env.VITE_MEDIA_ORIGIN ?? ''
+const root = `${origin}/media/product-images/`
 
 describe('Serving optimized Product image URLs', () => {
   it('serves distinct optimized URLs per size while preserving encoding, query strings, and hashes', () => {
@@ -36,7 +36,7 @@ describe('Serving optimized Product image URLs', () => {
       'not a URL',
       `${root}unknown.png`,
       `${root}%ZZ`,
-      `https://other.example.com/storage/v1/object/public/product-images/${paths[0]}`,
+      `https://other.example.com/media/product-images/${paths[0]}`,
       `${origin}/other/${paths[0]}`,
     ]) {
       expect(productImageUrl(source, 'card')).toBe(source || '')
@@ -63,10 +63,10 @@ describe('Serving optimized Product image URLs', () => {
   })
 
   it('refreshes cached Product image URLs when the storage origin configuration changes', () => {
-    const key = 'VITE_PUBLIC_SUPABASE_URL'
+    const key = 'VITE_MEDIA_ORIGIN'
     const previous = process.env[key]
     const first = `${root}products/env-override/optimized-v1/detail.webp`
-    const nextOrigin = 'https://other-supabase.example'
+    const nextOrigin = 'https://other-media.example'
     const next = first.replace(origin, nextOrigin)
     try {
       expect(productImageUrl(first, 'card')).toBe(first.replace('detail.webp', 'card.webp'))
@@ -126,7 +126,7 @@ describe('Product image size variants', () => {
       remove: vi.fn(),
       upload: vi.fn(async (bucket: string, path: string) => {
         stored.push(path)
-        return `${origin}/storage/v1/object/public/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`
+        return `${origin}/media/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`
       }),
     }
     const upload = createMediaUploadSession(
@@ -147,7 +147,7 @@ describe('Product image size variants', () => {
     expect(retired).toEqual(expect.arrayContaining(stored))
   })
 
-  it('resolves variants against the Cloudflare media origin when configured (#102)', () => {
+  it('resolves variants against the configured media origin only', () => {
     const key = 'VITE_MEDIA_ORIGIN'
     const previous = process.env[key]
     const media = 'https://sanyi-api.workers.dev'
@@ -163,11 +163,6 @@ describe('Product image size variants', () => {
       expect(productImageUrl(`${root}unknown.png`, 'card')).toBe(`${root}unknown.png`)
       expect(productImageUrl('https://other.example.com/media/product-images/x.png', 'card')).toBe(
         'https://other.example.com/media/product-images/x.png',
-      )
-      // Supabase URLs keep resolving while both origins are configured.
-      const supabaseDetail = `${origin}/storage/v1/object/public/product-images/products/A/id_shot.png/optimized-v1/detail.webp`
-      expect(productImageUrl(supabaseDetail, 'card')).toBe(
-        supabaseDetail.replace('detail.webp', 'card.webp'),
       )
     } finally {
       if (previous === undefined) {

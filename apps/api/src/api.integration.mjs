@@ -1,7 +1,7 @@
 // Miniflare integration tests for the D1 Worker API (#103). Run with
 // `bun run test:api` (node --test): a real Worker + D1/R2 bindings, the
 // drizzle migration applied, seeded panel users and catalog rows. Proves
-// every authorization boundary the Supabase RLS/RPC rules enforced.
+// every authorization boundary.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { hashPassword } from './auth.js'
@@ -44,7 +44,7 @@ before(async () => {
   await db
     .prepare(
       `INSERT INTO products (id, model, description, images, contents, videos, new, created_at, updated_at, technical_description, category_id)
-       VALUES (1, 'SPL-1', 'Beam', '["https://proj.supabase.co/storage/v1/object/public/product-images/products/SPL-1/x.png/optimized-v1/detail.webp"]', '[]', '[]', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'Tech specs', 1)`,
+       VALUES (1, 'SPL-1', 'Beam', '["https://media.test/media/product-images/products/SPL-1/x.png/optimized-v1/detail.webp"]', '[]', '[]', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'Tech specs', 1)`,
     )
     .run()
   await db

@@ -1,8 +1,8 @@
 - Catalog, Product media, admin, Site section, Price list, and Site metrics changes → [README task map](README.md#mapa-de-tareas) for entry points and verification.
 - Run `bun run verify` before opening a PR.
 - Seeing admin or price-list UI in a browser → `bun run dev:mock`, then `node scripts/screenshot.mjs` for a screenshot ([README](README.md#probar-sin-tocar-producción)).
-- Changing the schema → `supabase migration new <name>` in [supabase/migrations](supabase/migrations/), add a check to `scripts/sql-test/` and run `bun run test:sql`; merging to `main` applies it through the Supabase GitHub integration. Never edit a merged migration or run schema SQL by hand.
-- Production Supabase (SQL, Storage, keys) → [docs/supabase-ops.md](docs/supabase-ops.md); the `supabase` CLI is logged in.
+- Changing the schema → edit `apps/api/src/schema.js`, run `bunx drizzle-kit generate` from `apps/api`, and run `bun run test:api`. Never edit a merged migration. Merging does not apply it: see [apps/api/README.md](apps/api/README.md).
+- Production Worker, D1, R2, and panel accounts → [apps/api/README.md](apps/api/README.md).
 
 ## Agent skills
 

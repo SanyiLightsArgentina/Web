@@ -12,8 +12,8 @@ import { useSiteDraft } from './use-site-draft'
 const save = vi.fn(async (update: SiteSectionUpdate) => update)
 const event: any = { preventDefault: () => {} }
 
-const origin = 'https://project.supabase.co'
-const url = (bucket: string, path: string) => `${origin}/storage/v1/object/public/${bucket}/${path}`
+const origin = 'https://media.example.com'
+const url = (bucket: string, path: string) => `${origin}/media/${bucket}/${path}`
 
 function storage() {
   const store = {

@@ -46,51 +46,31 @@ const encodedLegacyPaths = new Set(
 const detailSuffix = variantPath('', 'detail')
 const thumbSuffix = variantPath('', 'thumb')
 const cardSuffix = variantPath('', 'card')
-const publicPath = `/storage/v1/object/public/${PRODUCT_IMAGE_BUCKET}/`
+const publicPath = `/media/${PRODUCT_IMAGE_BUCKET}/`
 // Only printable URL characters that serialize unchanged in paths, queries, and fragments.
 // oxlint-disable-next-line eslint/no-control-regex -- URL parsing strips ASCII controls.
 const needsUrlParsing = /[\u0000- "'<>^\u0060{}\\\u007f-\uffff]/
 
 let configuredUrl: string | undefined
-let supabaseOrigin: string | undefined
-let supabasePublicPrefix: string | undefined
 let mediaOrigin: string | undefined
 let mediaPublicPrefix: string | undefined
 
-function refreshImageStorage(rawUrl: string | undefined, rawMediaUrl: string | undefined): void {
-  const configured = `${rawUrl ?? ''}\n${rawMediaUrl ?? ''}`
-  if (configured === configuredUrl) {
+function refreshImageStorage(rawUrl = ''): void {
+  if (rawUrl === configuredUrl) {
     return
   }
-  configuredUrl = configured
+  configuredUrl = rawUrl
   imageUrlCache.clear()
-  supabaseOrigin = undefined
-  supabasePublicPrefix = undefined
   mediaOrigin = undefined
   mediaPublicPrefix = undefined
-  if (rawUrl) {
-    try {
-      const url = new URL(rawUrl)
-      supabaseOrigin = url.origin
-      if (url.protocol === 'https:' || url.protocol === 'http:') {
-        supabasePublicPrefix = url.origin + publicPath
-      }
-    } catch {
-      // An invalid configuration leaves image URLs untouched.
+  try {
+    const url = new URL(rawUrl)
+    if (url.protocol === 'https:' || url.protocol === 'http:') {
+      mediaOrigin = url.origin
+      mediaPublicPrefix = url.origin + publicPath
     }
-  }
-  // Cloudflare media origin (#102): product images live at
-  // <origin>/media/product-images/<path> there, under the same app paths.
-  if (rawMediaUrl) {
-    try {
-      const url = new URL(rawMediaUrl)
-      if (url.protocol === 'https:' || url.protocol === 'http:') {
-        mediaOrigin = url.origin
-        mediaPublicPrefix = `${url.origin}/media/${PRODUCT_IMAGE_BUCKET}/`
-      }
-    } catch {
-      // An invalid configuration leaves image URLs untouched.
-    }
+  } catch {
+    // A missing or invalid configuration leaves image URLs untouched.
   }
 }
 
@@ -106,7 +86,7 @@ export function productImageUrl(source: string | undefined, size: ImageSize): st
   if (!source) {
     return ''
   }
-  refreshImageStorage(import.meta.env.VITE_PUBLIC_SUPABASE_URL, import.meta.env.VITE_MEDIA_ORIGIN)
+  refreshImageStorage(import.meta.env.VITE_MEDIA_ORIGIN)
   const key = `${size}:${source}`
   const cached = imageUrlCache.get(key)
   if (cached !== undefined) {
@@ -157,31 +137,21 @@ function resolveWithPrefix(source: string, prefix: string, size: ImageSize): str
 
 function resolveProductImageUrl(source: string, size: ImageSize): string {
   try {
-    for (const prefix of [supabasePublicPrefix, mediaPublicPrefix]) {
-      if (!prefix) {
-        continue
-      }
-      const resolved = resolveWithPrefix(source, prefix, size)
+    if (mediaPublicPrefix) {
+      const resolved = resolveWithPrefix(source, mediaPublicPrefix, size)
       if (resolved !== null) {
         return resolved
       }
     }
     const url = new URL(source)
-    const mediaPathPrefix = `/media/${PRODUCT_IMAGE_BUCKET}/`
-    const basePath =
-      url.origin === supabaseOrigin && url.pathname.startsWith(publicPath)
-        ? publicPath
-        : mediaOrigin && url.origin === mediaOrigin && url.pathname.startsWith(mediaPathPrefix)
-          ? mediaPathPrefix
-          : null
-    if (!basePath) {
+    if (!mediaOrigin || url.origin !== mediaOrigin || !url.pathname.startsWith(publicPath)) {
       return source
     }
-    const encodedOriginal = matchEncodedOriginal(url.pathname.slice(basePath.length))
+    const encodedOriginal = matchEncodedOriginal(url.pathname.slice(publicPath.length))
     if (!encodedOriginal) {
       return source
     }
-    url.pathname = basePath + variantPath(encodedOriginal, size)
+    url.pathname = publicPath + variantPath(encodedOriginal, size)
     return url.href
   } catch {
     return source

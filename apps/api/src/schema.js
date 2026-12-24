@@ -1,8 +1,6 @@
-// D1 schema (#103): the nine Supabase tables ported to SQLite, mirroring
-// supabase/migrations. Postgres arrays/jsonb become JSON text; booleans
-// become 0/1 integers; timestamps stay ISO strings. Panel accounts live in
-// `users` with PBKDF2 password hashes (see auth.js) — Supabase Auth users
-// cannot migrate hashes, so #104/#105 re-issue panel passwords at cutover.
+// D1 schema (#103). Lists and objects are JSON text, booleans 0/1 integers and
+// timestamps ISO strings. Panel accounts live in `users` with PBKDF2 password
+// hashes (see auth.js).
 import { index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 const booleanInt = (name) => integer(name, { mode: 'boolean' })

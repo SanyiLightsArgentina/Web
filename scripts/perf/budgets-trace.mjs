@@ -1,8 +1,7 @@
 // Confirms the budget manifest count against a cold Chromium trace.
 //
 // Usage (local production build against the mock):
-//   VITE_PUBLIC_SUPABASE_URL=http://127.0.0.1:8091 \
-//     VITE_PUBLIC_SUPABASE_ANON_KEY=mock-anon-key bun run build
+//   VITE_MEDIA_ORIGIN=http://localhost:8091 bun run build
 //   node scripts/perf/budgets-trace.mjs
 //
 // The script starts `dev:mock` on PERF_MOCK_PORT (default 8091) and serves
@@ -19,7 +18,6 @@ import { spawn } from 'node:child_process'
 import net from 'node:net'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
-import { attachPlaywrightStorageGuard } from '../dev-mock/storage-proxy.mjs'
 import { JS, buildByteReport } from './manifest-report.mjs'
 
 const ROOT = process.cwd()
@@ -120,20 +118,19 @@ async function startPreview() {
     '--strictPort',
   ])
   try {
-    await waitForHttp(`http://127.0.0.1:${port}/`, 30_000)
+    await waitForHttp(`http://localhost:${port}/`, 30_000)
   } catch (error) {
     proc.stop()
     throw new Error(`${error.message}\n${proc.output()}`, { cause: error })
   }
-  return { baseUrl: `http://127.0.0.1:${port}`, stop: proc.stop }
+  return { baseUrl: `http://localhost:${port}`, stop: proc.stop }
 }
 
 async function startMock() {
   const proc = background([join(ROOT, 'scripts', 'dev-mock', 'server.mjs')], {
     DEV_MOCK_PORT: String(MOCK_PORT),
-    DEV_MOCK_STORAGE: process.env.DEV_MOCK_STORAGE ?? 'stub',
   })
-  const ready = new RegExp(`Supabase mock on http://127\\.0\\.0\\.1:${MOCK_PORT}`)
+  const ready = new RegExp(`Local Worker on http://localhost:${MOCK_PORT}`)
   const deadline = Date.now() + 120_000
   while (Date.now() < deadline) {
     if (proc.exited()) {
@@ -172,9 +169,6 @@ function routesFor(model, token) {
 
 async function discoverModel(browser, baseUrl) {
   const context = await browser.newContext({ viewport: VIEWPORT })
-  await attachPlaywrightStorageGuard(context, {
-    mode: process.env.DEV_MOCK_STORAGE ?? 'stub',
-  })
   try {
     const page = await context.newPage()
     await page.goto(new URL('/productos', baseUrl).href, {
@@ -214,9 +208,6 @@ async function waitForRequestsToSettle(tracked, { quietMs = 500, timeoutMs = 500
 
 async function traceRoute(browser, baseUrl, { path, content }, expected) {
   const context = await browser.newContext({ viewport: VIEWPORT })
-  await attachPlaywrightStorageGuard(context, {
-    mode: process.env.DEV_MOCK_STORAGE ?? 'stub',
-  })
   try {
     const page = await context.newPage()
     const tracked = new Map()
@@ -256,7 +247,7 @@ async function traceRoute(browser, baseUrl, { path, content }, expected) {
     } catch (error) {
       throw new Error(
         `Timed out waiting for ${content} on ${path}. Build dist/ against the mock at ` +
-          `http://127.0.0.1:${MOCK_PORT} (or pass PERF_BASE_URL with a working backend).\n` +
+          `http://localhost:${MOCK_PORT} (or pass PERF_BASE_URL with a working backend).\n` +
           error.message,
         { cause: error },
       )
@@ -361,7 +352,7 @@ async function main() {
     console.log(`Manifest: ${join(distDir, '.vite', 'manifest.json')}`)
     console.log(`Base URL: ${baseUrl} (cold context, HTTP cache disabled)`)
     if (mock) {
-      console.log(`Mock: http://127.0.0.1:${MOCK_PORT} · product ${model}`)
+      console.log(`Mock: http://localhost:${MOCK_PORT} · product ${model}`)
     }
     if (!token) {
       console.log('Skipped /lista/:token: set PERF_PRICE_LIST_TOKEN to trace it.')

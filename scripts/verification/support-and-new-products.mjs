@@ -1,3 +1,4 @@
+// Compares with the production catalog, which dev:mock copies at startup.
 // Run: ego-browser nodejs < scripts/verification/support-and-new-products.mjs
 const task = await taskSpace('Sanyi support verification')
 const page = task.page('p1')
@@ -24,21 +25,17 @@ await page.waitForSelector('article')
 console.log('PASS: búsqueda de manual real, estado vacío y restablecer filtros')
 await page.goto('http://127.0.0.1:8080/')
 await page.waitForSelector('a[href^="/producto/"]')
-const home = await page.evaluate(async () => {
-  const { supabase } = await import('/src/lib/supabase.ts')
-  const { data, error } = await supabase.from('products').select('model,new')
-  if (error) {
-    throw new Error(error.message)
-  }
+const catalog = await fetch('https://sanyi-api.husseymarcos.workers.dev/catalog/products')
+const newModels = (await catalog.json())
+  .filter((product) => product.new)
+  .map((product) => product.model)
+  .toSorted()
+const home = await page.evaluate(() => {
   const section = [...document.querySelectorAll('section')].find((s) =>
     s.textContent.includes('Descubrí las novedades'),
   )
   const cards = [...section.querySelectorAll('a[href^="/producto/"]')]
   return {
-    expected: data
-      .filter((p) => p.new)
-      .map((p) => p.model)
-      .sort(),
     actual: cards
       .map((c) => decodeURIComponent(c.getAttribute('href').slice('/producto/'.length)))
       .sort(),
@@ -48,12 +45,12 @@ const home = await page.evaluate(async () => {
   }
 })
 if (
-  JSON.stringify(home.expected) !== JSON.stringify(home.actual) ||
+  JSON.stringify(newModels) !== JSON.stringify(home.actual) ||
   !home.allTagged ||
   home.testimonials ||
   !home.supportLink
 ) {
-  throw new Error(JSON.stringify(home))
+  throw new Error(JSON.stringify({ newModels, ...home }))
 }
 console.log({
   newProducts: home.actual.length,

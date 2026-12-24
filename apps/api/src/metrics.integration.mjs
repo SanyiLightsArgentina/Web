@@ -29,7 +29,7 @@ after(async () => {
   await mf?.dispose()
 })
 
-void test('event reports match the Supabase RPCs', async (t) => {
+void test('event reports count visits, searches and rankings', async (t) => {
   await t.test('an empty database reports zeros, not nulls', async () => {
     const report = await site()
     assert.equal(report.totals.visitors, 0)

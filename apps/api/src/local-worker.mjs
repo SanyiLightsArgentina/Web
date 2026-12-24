@@ -21,11 +21,7 @@ export async function startWorker(options = {}) {
     compatibilityDate: '2025-01-01',
     d1Databases: ['DB'],
     r2Buckets: ['MEDIA'],
-    bindings: {
-      SESSION_SECRET: 'integration-secret',
-      SUPABASE_URL: 'https://proj.supabase.co',
-      SUPABASE_ANON_KEY: 'anon-key',
-    },
+    bindings: { SESSION_SECRET: 'integration-secret' },
     ...options,
   })
   const db = await mf.getD1Database('DB')
