@@ -214,6 +214,28 @@ function matchEncodedOriginal(encodedPath: string): string | null {
       : null
 }
 
+/**
+ * Safari shows WebP but cannot write it: its canvas answers with a PNG. Only
+ * then is the WebAssembly encoder downloaded.
+ */
+export async function encodeWebp(
+  canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
+  quality: number,
+): Promise<Blob> {
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob(resolve, 'image/webp', quality)
+  })
+  if (blob?.type === 'image/webp') {
+    return blob
+  }
+  const { default: encode } = await import('@jsquash/webp/encode')
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+  // The canvas takes 0 to 1; libwebp takes 0 to 100.
+  const encoded = await encode(pixels, { quality: Math.round(quality * 100) })
+  return new Blob([encoded], { type: 'image/webp' })
+}
+
 /** Decode, downscale and re-encode one variant. Runs in the browser (canvas). */
 export async function resizeProductImage(file: File, size: ImageSize): Promise<Blob> {
   if (!isStaticImage(file)) {
@@ -230,13 +252,7 @@ export async function resizeProductImage(file: File, size: ImageSize): Promise<B
       throw new Error('No se pudo procesar la imagen')
     }
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    const blob = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob(resolve, 'image/webp', WEBP_QUALITY[size])
-    })
-    if (!blob || blob.type !== 'image/webp') {
-      throw new Error('Este navegador no permite convertir imágenes a WebP')
-    }
-    return blob
+    return await encodeWebp(canvas, context, WEBP_QUALITY[size])
   } finally {
     bitmap.close()
   }
