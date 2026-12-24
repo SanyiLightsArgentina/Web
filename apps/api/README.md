@@ -16,7 +16,7 @@ npx --yes wrangler@4.171.1 deploy --env staging
 npx --yes wrangler@4.171.1 deploy --env production
 ```
 
-For each environment, use the URL emitted by Wrangler. Check `GET /health` for `200` and `{"ok":true}`. Upload a small object to the matching bucket under a unique key and check `GET /media/<key>` with and without `Range: bytes=0-1`. Expect `206` with `Content-Range` for the range and `200` for the full file. Both responses should advertise immutable caching and include `Access-Control-Allow-Origin` when the request passes `Origin: https://sanyilights.com.ar` or an allowed SanyiLights Vercel preview origin.
+Cloudflare Workers Builds deploys production on every merge to `main` (the "Workers Builds: sanyi-api" check on the commit); staging is only deployed by hand. For each environment, use the URL emitted by Wrangler. Check `GET /health` for `200` and `{"ok":true}`. Upload a small object to the matching bucket under a unique key and check `GET /media/<key>` with and without `Range: bytes=0-1`. Expect `206` with `Content-Range` for the range and `200` for the full file. Both responses should advertise immutable caching and include `Access-Control-Allow-Origin` when the request passes `Origin: https://sanyilights.com.ar` or an allowed SanyiLights Vercel preview origin.
 
 The frontend reads the Worker's origin from `VITE_MEDIA_ORIGIN` at build time. Vercel sets it to the production Worker for Production and to the staging Worker for previews.
 

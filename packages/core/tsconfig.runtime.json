@@ -1,0 +1,8 @@
+{
+  /* The package without its tests: no DOM, Node or Bun, since it runs in browsers and in the Worker. */
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "exclude": ["src/**/*.test.ts"]
+}

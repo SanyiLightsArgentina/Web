@@ -14,8 +14,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, constants } from 'node:zlib'
 
-const ROOT = process.cwd()
-const DIST = join(ROOT, 'dist')
+const DIST = join(process.cwd(), 'apps', 'web', 'dist')
 const MANIFEST_PATH = join(DIST, '.vite', 'manifest.json')
 
 const ROUTES = [

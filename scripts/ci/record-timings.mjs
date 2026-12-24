@@ -3,23 +3,26 @@ import { readdirSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const ROOT = process.cwd()
-const SRC_DIR = join(ROOT, 'src')
+const SOURCE_DIRS = ['apps', 'packages']
 const TIMINGS_PATH = join(ROOT, 'scripts', 'ci', 'test-timings.json')
 
 function collectTestFiles(dir) {
   const results = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
+    if (entry.name === 'node_modules') {
+      continue
+    }
     if (entry.isDirectory()) {
       results.push(...collectTestFiles(full))
-    } else if (/\.test\.tsx?$/.test(entry.name)) {
+    } else if (/\.test\.(?:tsx?|mjs)$/.test(entry.name)) {
       results.push(relative(ROOT, full).replaceAll('\\', '/'))
     }
   }
   return results.toSorted((a, b) => a.localeCompare(b))
 }
 
-const files = collectTestFiles(SRC_DIR)
+const files = SOURCE_DIRS.flatMap((dir) => collectTestFiles(join(ROOT, dir)))
 const timings = {}
 
 for (const file of files) {

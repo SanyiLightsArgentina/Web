@@ -5,7 +5,7 @@ import { dirname, join, normalize, relative } from 'node:path'
 const ROOT = process.cwd()
 const DEFAULT_TIMINGS_PATH = join(ROOT, 'scripts', 'ci', 'test-timings.json')
 
-const SOURCE_DIRS = ['src', 'apps', 'packages']
+const SOURCE_DIRS = ['apps', 'packages']
 const CORE = '@sanyi/core/'
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.json']
 const INDEX_FILES = ['index.ts', 'index.tsx', 'index.js', 'index.jsx']
@@ -14,13 +14,13 @@ const GLOBAL_TRIGGER_EXACT = new Set([
   'package.json',
   'bun.lock',
   'bunfig.toml',
-  'tsconfig.json',
   'tsconfig.base.json',
-  'tsconfig.app.json',
-  'vite.config.ts',
+  'apps/web/package.json',
+  'apps/web/tsconfig.json',
+  'apps/web/vite.config.ts',
 ])
 
-const GLOBAL_TRIGGER_PREFIXES = ['src/test/', 'scripts/ci/', '.github/workflows/']
+const GLOBAL_TRIGGER_PREFIXES = ['apps/web/src/test/', 'scripts/ci/', '.github/workflows/']
 
 const SPECIFIER_RE =
   /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g
@@ -48,7 +48,7 @@ function collectFiles(dir, rootDir) {
 function resolveImport(fromFile, specifier, rootDir) {
   let basePath
   if (specifier.startsWith('@/')) {
-    basePath = join(rootDir, 'src', specifier.slice(2))
+    basePath = join(rootDir, 'apps', 'web', 'src', specifier.slice(2))
   } else if (specifier.startsWith(CORE)) {
     basePath = join(rootDir, 'packages', 'core', 'src', specifier.slice(CORE.length))
   } else if (specifier.startsWith('./') || specifier.startsWith('../')) {

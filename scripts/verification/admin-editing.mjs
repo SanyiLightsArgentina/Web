@@ -12,7 +12,7 @@ if (!fs.existsSync(stateFile)) {
   throw new Error('No mock running for this checkout. Start it with `bun run dev:mock`.')
 }
 const { mock, vite } = JSON.parse(fs.readFileSync(stateFile, 'utf8'))
-const logo = path.resolve(import.meta.dirname, '../../src/assets/logo.png')
+const logo = path.resolve(import.meta.dirname, '../../apps/web/src/assets/logo.png')
 const mp4 = { name: 'prueba.mp4', mimeType: 'video/mp4', buffer: Buffer.from('ftypisom') }
 
 const read = async (route) => (await fetch(`${mock}${route}`)).json()

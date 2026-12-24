@@ -27,7 +27,7 @@ bun ci
 
 `bun test` corta con un error si lo corre otra versión: Bun 1.4.5 se cuelga en `PriceListTab.test.tsx`.
 
-Vercel usa la versión de `bunVersion` en `vercel.json` (`1.4.x`) para instalar y construir; no corre los tests.
+Vercel usa la versión de `bunVersion` en `apps/web/vercel.json` (`1.4.x`) para instalar y construir; no corre los tests.
 
 ### Probar sin tocar producción
 
@@ -43,7 +43,7 @@ node scripts/screenshot.mjs '/admin?tab=clients' --as admin --out /tmp/clientes.
 - Corre el Worker de `apps/api` con una base D1 y un R2 propios, que se borran al frenarlo: se puede editar, subir archivos y publicar listas sin riesgo.
 - El catálogo y la configuración se copian al arrancar de las lecturas públicas de producción; los precios y los links son de ejemplo. La consola muestra el link de un cliente de prueba.
 
-`bun run dev` y `bun run build` necesitan `VITE_MEDIA_ORIGIN`, el origen del Worker (la API y los archivos). Para usar staging, en `.env.local`:
+`bun run dev` y `bun run build` necesitan `VITE_MEDIA_ORIGIN`, el origen del Worker (la API y los archivos). Para usar staging, en `apps/web/.env.local`:
 
 ```bash
 VITE_MEDIA_ORIGIN=https://sanyi-api-staging.husseymarcos.workers.dev
@@ -56,7 +56,7 @@ El proyecto usa [`bun test`](https://bun.sh/docs/cli/test) con React Testing Lib
 ```bash
 bun test                  # corre toda la suite una vez
 bun test --watch          # modo interactivo
-bun check                 # tsc sobre src
+bun check                 # tsc sobre apps/web y packages/core
 bun lint                  # oxlint
 bun fmt                   # oxfmt (formatea en disco)
 bun fmt:check             # verifica formato sin modificar archivos
@@ -83,7 +83,8 @@ Los tests viven junto al código (`*.test.ts|tsx|mjs`). Los helpers puros del ca
 ```
 apps/api/                # Worker de Cloudflare: API sobre D1 y archivos en R2
 packages/core/           # Tipos, reglas y contratos que comparten el sitio y el Worker (@sanyi/core)
-src/
+scripts/                 # Mock local, CI, rendimiento y verificación en navegador
+apps/web/src/            # El sitio y el panel (Vite + React), que Vercel publica
 ├── assets/              # Logo, mapa e imágenes optimizadas
 ├── components/          # Componentes de React
 ├── hooks/               # Hooks de datos y UI
@@ -94,18 +95,18 @@ src/
 
 ### Mapa de tareas
 
-| Si cambiás…                                                                          | Empezá por…                                                                                                                                                                                                          | Verificá con…                                                                                                                  |
-| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Filtros, URL o navegación de regreso en el catálogo                                  | [use-catalog.ts](src/hooks/use-catalog.ts), [catalog.ts](src/lib/catalog.ts)                                                                                                                                         | [catalog.test.ts](src/lib/catalog.test.ts), [catalog-return.mjs](scripts/verification/catalog-return.mjs)                      |
-| Tarjetas, miniaturas o imágenes al compartir un producto                             | [product-presentation.ts](src/lib/product-presentation.ts), [product-images.ts](src/lib/product-images.ts)                                                                                                           | [product-presentation.test.ts](src/lib/product-presentation.test.ts), [product-images.test.ts](src/lib/product-images.test.ts) |
-| Carga, publicación, reintentos o limpieza de archivos de productos                   | [product-media.ts](src/lib/product-media.ts), [media.ts](src/lib/media.ts), [media-publication.ts](src/lib/media-publication.ts)                                                                                     | [media-upload.test.ts](src/lib/media-upload.test.ts), [product-media.test.ts](src/lib/product-media.test.ts)                   |
-| Edición y guardado de secciones del sitio                                            | [site-settings.ts](packages/core/src/site-settings.ts), [api.js](apps/api/src/api.js)                                                                                                                                | [site-section-rules.test.ts](packages/core/src/site-section-rules.test.ts), `bun run test:api`                                 |
-| Lista de precios privada (`/lista/:token`), enlaces por cliente o métricas del panel | [price-list.ts](packages/core/src/price-list.ts) (reglas), [price-list.ts](src/lib/price-list.ts), [site-metrics.ts](src/lib/site-metrics.ts), [web-vitals.ts](src/lib/web-vitals.ts), [api.js](apps/api/src/api.js) | [price-list.test.ts](src/lib/price-list.test.ts), [web-vitals.test.ts](src/lib/web-vitals.test.ts)                             |
-| Cuentas de vendedor y su pantalla de links                                           | [SellerWorkspace.tsx](src/components/admin/SellerWorkspace.tsx), [PriceListLinks.tsx](src/components/admin/PriceListLinks.tsx), [auth.ts](src/lib/auth.ts)                                                           | [Sellers.test.tsx](src/pages/Sellers.test.tsx), `bun run test:api`                                                             |
+| Si cambiás…                                                                          | Empezá por…                                                                                                                                                                                                                                     | Verificá con…                                                                                                                                    |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Filtros, URL o navegación de regreso en el catálogo                                  | [use-catalog.ts](apps/web/src/hooks/use-catalog.ts), [catalog.ts](apps/web/src/lib/catalog.ts)                                                                                                                                                  | [catalog.test.ts](apps/web/src/lib/catalog.test.ts), [catalog-return.mjs](scripts/verification/catalog-return.mjs)                               |
+| Tarjetas, miniaturas o imágenes al compartir un producto                             | [product-presentation.ts](apps/web/src/lib/product-presentation.ts), [product-images.ts](apps/web/src/lib/product-images.ts)                                                                                                                    | [product-presentation.test.ts](apps/web/src/lib/product-presentation.test.ts), [product-images.test.ts](apps/web/src/lib/product-images.test.ts) |
+| Carga, publicación, reintentos o limpieza de archivos de productos                   | [product-media.ts](apps/web/src/lib/product-media.ts), [media.ts](apps/web/src/lib/media.ts), [media-publication.ts](apps/web/src/lib/media-publication.ts)                                                                                     | [media-upload.test.ts](apps/web/src/lib/media-upload.test.ts), [product-media.test.ts](apps/web/src/lib/product-media.test.ts)                   |
+| Edición y guardado de secciones del sitio                                            | [site-settings.ts](packages/core/src/site-settings.ts), [api.js](apps/api/src/api.js)                                                                                                                                                           | [site-section-rules.test.ts](packages/core/src/site-section-rules.test.ts), `bun run test:api`                                                   |
+| Lista de precios privada (`/lista/:token`), enlaces por cliente o métricas del panel | [price-list.ts](packages/core/src/price-list.ts) (reglas), [price-list.ts](apps/web/src/lib/price-list.ts), [site-metrics.ts](apps/web/src/lib/site-metrics.ts), [web-vitals.ts](apps/web/src/lib/web-vitals.ts), [api.js](apps/api/src/api.js) | [price-list.test.ts](apps/web/src/lib/price-list.test.ts), [web-vitals.test.ts](apps/web/src/lib/web-vitals.test.ts)                             |
+| Cuentas de vendedor y su pantalla de links                                           | [SellerWorkspace.tsx](apps/web/src/components/admin/SellerWorkspace.tsx), [PriceListLinks.tsx](apps/web/src/components/admin/PriceListLinks.tsx), [auth.ts](apps/web/src/lib/auth.ts)                                                           | [Sellers.test.tsx](apps/web/src/pages/Sellers.test.tsx), `bun run test:api`                                                                      |
 
 Los precios viven solo en la base de datos: este repositorio es público, así que nunca se suben precios al código. La lista se carga desde el panel (Lista de precios → Subir lista CSV). Las fotos de la lista están en R2 (`product-images/price-list/`) y se suben desde el modal de cada equipo.
 
-La interfaz que usa la app está en [backend.ts](src/lib/backend.ts); [cloudflare-backend.ts](src/lib/cloudflare-backend.ts) la implementa contra el Worker.
+La interfaz que usa la app está en [backend.ts](apps/web/src/lib/backend.ts); [cloudflare-backend.ts](apps/web/src/lib/cloudflare-backend.ts) la implementa contra el Worker.
 
 ### 📚 Recursos Adicionales
 

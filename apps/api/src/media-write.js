@@ -1,7 +1,7 @@
 // Authenticated media writes (#102). Public reads stay in media.js under
 // GET /media/<bucket>/<path>; PUT and DELETE on the same shape write to R2
 // and require an authorized panel admin. Only objects in the namespaces the panel uploads to
-// (mediaDestination in src/lib/media.ts) may be written or retired.
+// (mediaDestination in apps/web/src/lib/media.ts) may be written or retired.
 
 import { isManagedMediaObject, isMediaBucket } from '@sanyi/core/media'
 

@@ -1,11 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    /* No DOM: this runs in browsers, in the Worker and in Node, which strips the types itself. */
     "lib": ["ES2022", "WebWorker"],
-    "types": [],
+    "types": ["bun"],
+    /* Node runs this TypeScript directly, by stripping its types. */
     "erasableSyntaxOnly": true
   },
-  "include": ["src"],
-  "exclude": ["src/**/*.test.ts"]
+  "include": ["src"]
 }
