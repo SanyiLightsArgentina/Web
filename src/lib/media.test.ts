@@ -137,26 +137,6 @@ describe('Resolving files to delete during cleanup', () => {
   })
 })
 
-describe('Restricting cleanup to site-managed uploads', () => {
-  it('only deletes files in folders managed by the admin uploader', async () => {
-    const { isManagedMediaObject } = await import('./media')
-    expect(
-      isManagedMediaObject({
-        bucket: 'product-content',
-        path: 'products/A/content/documents/x.pdf',
-      }),
-    ).toBe(true)
-    expect(isManagedMediaObject({ bucket: 'product-videos', path: 'site/hero/x.mp4' })).toBe(true)
-    expect(isManagedMediaObject({ bucket: 'product-images', path: 'clients/1/x.png' })).toBe(true)
-    expect(isManagedMediaObject({ bucket: 'product-images', path: 'price-list/abc.webp' })).toBe(
-      true,
-    )
-    expect(isManagedMediaObject({ bucket: 'product-images', path: 'site/hero/x.mp4' })).toBe(false)
-    expect(isManagedMediaObject({ bucket: 'product-videos', path: 'manual/intro.mp4' })).toBe(false)
-    expect(isManagedMediaObject({ bucket: 'other', path: 'products/A/x.png' })).toBe(false)
-  })
-})
-
 describe('Writing media through the Cloudflare Worker (#102)', () => {
   it('uploads with the admin token and returns the public R2 URL', async () => {
     const seen: Array<{ url: string; init: RequestInit | undefined }> = []

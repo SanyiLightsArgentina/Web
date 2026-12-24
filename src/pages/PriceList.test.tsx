@@ -7,9 +7,9 @@ import { BackendProvider } from '@/hooks/use-backend'
 import { QuoteListProvider } from '@/hooks/use-quote-list'
 import { testBackend } from '@/test/backend'
 import { createTestRouter, loadTestRouter } from '@/test/router'
-import { parseSiteSettings } from '@/lib/site-settings'
+import { parseSiteSettings } from '@sanyi/core/site-settings'
+import type { PriceList } from '@sanyi/core/price-list'
 import { priceListByTokenQueryOptions } from '@/lib/query-options'
-import type { PriceList } from '@/lib/price-list'
 import PriceListRoute from './PriceList'
 
 const list: PriceList = {

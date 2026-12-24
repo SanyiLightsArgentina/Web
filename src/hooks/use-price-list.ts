@@ -10,7 +10,7 @@ import {
   priceListSettingsQueryOptions,
   productsQueryOptions,
 } from '@/lib/query-options'
-import type { PriceListDraft, PriceListItem } from '@/lib/price-list'
+import type { PriceListDraft, PriceListItem } from '@sanyi/core/price-list'
 import { siteProductIndex } from '@/lib/price-list'
 
 /** The client-facing read behind a private link. `data` is null for an unknown or revoked link. */

@@ -20,19 +20,13 @@ import {
 import { usePriceListLinkActions, usePriceListLinks } from '@/hooks/use-price-list'
 import { useLinkMetrics } from '@/hooks/use-track'
 import { useToast } from '@/hooks/use-toast'
-import type { PanelRole } from '@/lib/auth'
+import type { PanelRole } from '@sanyi/core/auth'
+import { DEFAULT_LINK_DAYS, LINK_DURATIONS, PRICE_LIST_LIMITS } from '@sanyi/core/price-list'
+import type { PriceListLink } from '@sanyi/core/price-list'
+import type { LinkMetrics } from '@sanyi/core/metrics'
 import { whatsappUrl } from '@/lib/contact'
-import {
-  DEFAULT_LINK_DAYS,
-  LINK_DURATIONS,
-  PRICE_LIST_LIMITS,
-  describeExpiry,
-  linkStatus,
-  priceListUrl,
-  shareMessage,
-} from '@/lib/price-list'
-import type { LinkStatus, PriceListLink } from '@/lib/price-list'
-import type { LinkMetrics } from '@/lib/site-metrics'
+import { describeExpiry, linkStatus, priceListUrl, shareMessage } from '@/lib/price-list'
+import type { LinkStatus } from '@/lib/price-list'
 
 const urlOf = (token: string) => priceListUrl(window.location.origin, token)
 

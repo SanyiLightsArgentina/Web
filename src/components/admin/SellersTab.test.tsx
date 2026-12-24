@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'bun:test'
 import { BackendProvider } from '@/hooks/use-backend'
 import { AdminWriteProvider } from '@/hooks/use-admin-write'
 import { testBackend } from '@/test/backend'
-import type { PriceListLink } from '@/lib/price-list'
-import type { SellerAccount } from '@/lib/sellers'
+import type { PriceListLink } from '@sanyi/core/price-list'
+import type { SellerAccount } from '@sanyi/core/sellers'
 import { SellersTab } from './SellersTab'
 
 const juan: SellerAccount = {

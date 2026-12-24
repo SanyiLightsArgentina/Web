@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import {
-  PANEL_USERNAME,
   bearerToken,
   generatePassword,
   hashPassword,
-  normalizePanelUsername,
   signSession,
   verifyPassword,
   verifySession,
@@ -55,15 +53,5 @@ describe('signed panel sessions (#103)', () => {
     expect(token({ Authorization: 'Bearer v1.x.y.z' })).toBe('v1.x.y.z')
     expect(token({ Authorization: 'Basic abc' })).toBeNull()
     expect(token({})).toBeNull()
-  })
-})
-
-describe('panel username rules (#103)', () => {
-  it('mirrors the frontend rule and normalization', () => {
-    expect(normalizePanelUsername('  Juan.Perez ')).toBe('juan.perez')
-    expect(PANEL_USERNAME.test(normalizePanelUsername('Juan_1-2'))).toBe(true)
-    expect(PANEL_USERNAME.test('a')).toBe(false)
-    expect(PANEL_USERNAME.test('with space')).toBe(false)
-    expect(PANEL_USERNAME.test('x'.repeat(41))).toBe(false)
   })
 })

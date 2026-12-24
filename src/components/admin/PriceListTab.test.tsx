@@ -6,7 +6,7 @@ import { AdminWriteProvider } from '@/hooks/use-admin-write'
 import { inMemoryMediaPublication, testBackend } from '@/test/backend'
 import { createMediaPublication } from '@/lib/media-publication'
 import type { Backend } from '@/lib/backend'
-import type { PriceListLink, PriceListItem } from '@/lib/price-list'
+import type { PriceListLink, PriceListItem } from '@sanyi/core/price-list'
 import { PriceListTab } from './PriceListTab'
 
 const link = (id: string, revoked_at: string | null): PriceListLink => ({

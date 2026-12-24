@@ -8,6 +8,7 @@ import { Navigation } from '@/components/ui/navigation'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { usePriceListByToken, usePriceListSiteIndex } from '@/hooks/use-price-list'
 import { useSiteSettings } from '@/hooks/use-site-settings'
+import type { PriceListItem } from '@sanyi/core/price-list'
 import { productRoute } from '@/lib/catalog'
 import { useTrack, useTrackSearch } from '@/hooks/use-track'
 import { useSEO } from '@/hooks/useSEO'
@@ -22,7 +23,7 @@ import {
   siteModelFor,
   slug,
 } from '@/lib/price-list'
-import type { PriceListItem, PriceListSector } from '@/lib/price-list'
+import type { PriceListSector } from '@/lib/price-list'
 import { PRICE_LIST_INQUIRY_MESSAGE, priceListItemMessage, whatsappUrl } from '@/lib/contact'
 import logo from '@/assets/logo.png'
 

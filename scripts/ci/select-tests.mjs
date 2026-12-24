@@ -5,6 +5,8 @@ import { dirname, join, normalize, relative } from 'node:path'
 const ROOT = process.cwd()
 const DEFAULT_TIMINGS_PATH = join(ROOT, 'scripts', 'ci', 'test-timings.json')
 
+const SOURCE_DIRS = ['src', 'apps', 'packages']
+const CORE = '@sanyi/core/'
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.json']
 const INDEX_FILES = ['index.ts', 'index.tsx', 'index.js', 'index.jsx']
 
@@ -13,6 +15,7 @@ const GLOBAL_TRIGGER_EXACT = new Set([
   'bun.lock',
   'bunfig.toml',
   'tsconfig.json',
+  'tsconfig.base.json',
   'tsconfig.app.json',
   'vite.config.ts',
 ])
@@ -30,6 +33,9 @@ function collectFiles(dir, rootDir) {
   const results = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
+    if (entry.name === 'node_modules') {
+      continue
+    }
     if (entry.isDirectory()) {
       results.push(...collectFiles(full, rootDir))
     } else if (/\.(?:tsx?|jsx?|mjs|json)$/.test(entry.name)) {
@@ -43,6 +49,8 @@ function resolveImport(fromFile, specifier, rootDir) {
   let basePath
   if (specifier.startsWith('@/')) {
     basePath = join(rootDir, 'src', specifier.slice(2))
+  } else if (specifier.startsWith(CORE)) {
+    basePath = join(rootDir, 'packages', 'core', 'src', specifier.slice(CORE.length))
   } else if (specifier.startsWith('./') || specifier.startsWith('../')) {
     basePath = join(rootDir, dirname(fromFile), specifier)
   } else {
@@ -68,8 +76,8 @@ function resolveImport(fromFile, specifier, rootDir) {
 
 /** Build a reverse dependency graph: target file -> Set of files that import it. */
 export function buildReverseGraph(rootDir = ROOT) {
-  const files = collectFiles(join(rootDir, 'src'), rootDir)
-  const tests = files.filter((file) => /\.test\.tsx?$/.test(file))
+  const files = SOURCE_DIRS.flatMap((dir) => collectFiles(join(rootDir, dir), rootDir))
+  const tests = files.filter((file) => /\.test\.(?:tsx?|mjs)$/.test(file))
   const reverse = new Map()
 
   const addEdge = (target, importer) => {

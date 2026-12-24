@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ChevronDown, Plus, Search } from 'lucide-react'
-import type { Category } from '@/lib/catalog'
+import type { Category } from '@sanyi/core/catalog'
 
 interface ProductControlsProps {
   categories: Array<Category>

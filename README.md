@@ -76,14 +76,14 @@ bun run test:api                           # la aplica sobre un D1 local y corre
 
 Nunca se edita una migración que ya está en `main`: el arreglo va en una migración nueva. Mergear no la aplica: se aplica y se despliega a mano, primero en staging ([apps/api/README.md](apps/api/README.md)).
 
-Los tests viven junto al código (`src/**/*.test.ts|tsx`). Los helpers puros del catálogo, medios, configuración y presentación se prueban directamente; los componentes se montan con React Testing Library.
+Los tests viven junto al código (`*.test.ts|tsx|mjs`). Los helpers puros del catálogo, medios, configuración y presentación se prueban directamente; los componentes se montan con React Testing Library.
 
 ## 📁 Estructura del Proyecto
 
 ```
 apps/api/                # Worker de Cloudflare: API sobre D1 y archivos en R2
+packages/core/           # Tipos, reglas y contratos que comparten el sitio y el Worker (@sanyi/core)
 src/
-├── data/products.ts     # Tipos de productos
 ├── assets/              # Logo, mapa e imágenes optimizadas
 ├── components/          # Componentes de React
 ├── hooks/               # Hooks de datos y UI
@@ -94,14 +94,14 @@ src/
 
 ### Mapa de tareas
 
-| Si cambiás…                                                                          | Empezá por…                                                                                                                                                | Verificá con…                                                                                                                  |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Filtros, URL o navegación de regreso en el catálogo                                  | [use-catalog.ts](src/hooks/use-catalog.ts), [catalog.ts](src/lib/catalog.ts)                                                                               | [catalog.test.ts](src/lib/catalog.test.ts), [catalog-return.mjs](scripts/verification/catalog-return.mjs)                      |
-| Tarjetas, miniaturas o imágenes al compartir un producto                             | [product-presentation.ts](src/lib/product-presentation.ts), [product-images.ts](src/lib/product-images.ts)                                                 | [product-presentation.test.ts](src/lib/product-presentation.test.ts), [product-images.test.ts](src/lib/product-images.test.ts) |
-| Carga, publicación, reintentos o limpieza de archivos de productos                   | [product-media.ts](src/lib/product-media.ts), [media.ts](src/lib/media.ts), [media-publication.ts](src/lib/media-publication.ts)                           | [media-upload.test.ts](src/lib/media-upload.test.ts), [product-media.test.ts](src/lib/product-media.test.ts)                   |
-| Edición y guardado de secciones del sitio                                            | [site-settings.ts](src/lib/site-settings.ts), [site-section-store.ts](src/lib/site-section-store.ts), [api.js](apps/api/src/api.js)                        | [site-section-rules.test.ts](src/lib/site-section-rules.test.ts), `bun run test:api`                                           |
-| Lista de precios privada (`/lista/:token`), enlaces por cliente o métricas del panel | [price-list.ts](src/lib/price-list.ts), [site-metrics.ts](src/lib/site-metrics.ts), [web-vitals.ts](src/lib/web-vitals.ts), [api.js](apps/api/src/api.js)  | [price-list.test.ts](src/lib/price-list.test.ts), [web-vitals.test.ts](src/lib/web-vitals.test.ts)                             |
-| Cuentas de vendedor y su pantalla de links                                           | [SellerWorkspace.tsx](src/components/admin/SellerWorkspace.tsx), [PriceListLinks.tsx](src/components/admin/PriceListLinks.tsx), [auth.ts](src/lib/auth.ts) | [Sellers.test.tsx](src/pages/Sellers.test.tsx), `bun run test:api`                                                             |
+| Si cambiás…                                                                          | Empezá por…                                                                                                                                                                                                          | Verificá con…                                                                                                                  |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Filtros, URL o navegación de regreso en el catálogo                                  | [use-catalog.ts](src/hooks/use-catalog.ts), [catalog.ts](src/lib/catalog.ts)                                                                                                                                         | [catalog.test.ts](src/lib/catalog.test.ts), [catalog-return.mjs](scripts/verification/catalog-return.mjs)                      |
+| Tarjetas, miniaturas o imágenes al compartir un producto                             | [product-presentation.ts](src/lib/product-presentation.ts), [product-images.ts](src/lib/product-images.ts)                                                                                                           | [product-presentation.test.ts](src/lib/product-presentation.test.ts), [product-images.test.ts](src/lib/product-images.test.ts) |
+| Carga, publicación, reintentos o limpieza de archivos de productos                   | [product-media.ts](src/lib/product-media.ts), [media.ts](src/lib/media.ts), [media-publication.ts](src/lib/media-publication.ts)                                                                                     | [media-upload.test.ts](src/lib/media-upload.test.ts), [product-media.test.ts](src/lib/product-media.test.ts)                   |
+| Edición y guardado de secciones del sitio                                            | [site-settings.ts](packages/core/src/site-settings.ts), [api.js](apps/api/src/api.js)                                                                                                                                | [site-section-rules.test.ts](packages/core/src/site-section-rules.test.ts), `bun run test:api`                                 |
+| Lista de precios privada (`/lista/:token`), enlaces por cliente o métricas del panel | [price-list.ts](packages/core/src/price-list.ts) (reglas), [price-list.ts](src/lib/price-list.ts), [site-metrics.ts](src/lib/site-metrics.ts), [web-vitals.ts](src/lib/web-vitals.ts), [api.js](apps/api/src/api.js) | [price-list.test.ts](src/lib/price-list.test.ts), [web-vitals.test.ts](src/lib/web-vitals.test.ts)                             |
+| Cuentas de vendedor y su pantalla de links                                           | [SellerWorkspace.tsx](src/components/admin/SellerWorkspace.tsx), [PriceListLinks.tsx](src/components/admin/PriceListLinks.tsx), [auth.ts](src/lib/auth.ts)                                                           | [Sellers.test.tsx](src/pages/Sellers.test.tsx), `bun run test:api`                                                             |
 
 Los precios viven solo en la base de datos: este repositorio es público, así que nunca se suben precios al código. La lista se carga desde el panel (Lista de precios → Subir lista CSV). Las fotos de la lista están en R2 (`product-images/price-list/`) y se suben desde el modal de cada equipo.
 
@@ -131,7 +131,7 @@ Una cuenta con rol `seller` entra por su propio login en `/vendedores` y ve solo
 
 Las cuentas de vendedor se crean, se resetean y se desactivan desde **Vendedores** en el panel.
 
-El catálogo se puede leer públicamente. Los cambios del catálogo, las categorías, los archivos y la configuración requieren una sesión de admin, que el Worker verifica en cada pedido. El Worker valida las secciones del sitio con las mismas reglas que `src/lib/site-settings.ts`.
+El catálogo se puede leer públicamente. Los cambios del catálogo, las categorías, los archivos y la configuración requieren una sesión de admin, que el Worker verifica en cada pedido. Las reglas de `packages/core` se escriben una sola vez: el panel las usa antes de enviar y el Worker antes de guardar.
 
 La sección de clientes del inicio queda oculta hasta que un admin la activa con **Mostrar en el inicio** (pestaña Clientes), que guarda la clave `clients_visible`.
 

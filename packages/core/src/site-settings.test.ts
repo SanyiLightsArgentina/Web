@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { defaultSettings, parseSiteSettings } from './site-settings'
+import { defaultSettings, parseSiteSettings } from './site-settings.ts'
 
 describe('Loading Site section settings safely', () => {
   it('fills missing fields within a Site section using default values', () => {

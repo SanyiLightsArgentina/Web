@@ -1,13 +1,5 @@
-// Metrics helpers (#103): the web_vitals_metrics RPC recomputed from D1's daily
-// rows; the event reports live in metrics-sql.js. Tracking filters mirror track_site_event and
-// record_web_vital (bot user agents, hourly/day caps live in api.js).
-
-export const AUTOMATED_USER_AGENT =
-  /^$|compatible;[^)]*(bot|crawl|spider)|[a-z]bot\/|crawl|spider|slurp|\+https?:\/\/|headless|lighthouse|pagespeed|playwright|puppeteer|selenium|webdriver|phantomjs|cypress|^(curl|wget|python|node|undici|axios|go-http-client|java|okhttp|bun|deno|postman|insomnia)([/ ]|$)/i
-
-export function isAutomatedUserAgent(userAgent) {
-  return AUTOMATED_USER_AGENT.test(userAgent ?? '')
-}
+// Web vitals: the daily histogram and the p75 report over it. The event reports
+// live in metrics-sql.js.
 
 const DURATION_BUCKETS = [
   100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 8000, 10_000, 30_000,
@@ -41,7 +33,7 @@ export function clampDays(days) {
   return Math.min(365, Math.max(1, Number.isFinite(value) ? Math.floor(value) : 30))
 }
 
-/** The `web_vitals_metrics` RPC over daily bucket rows already scoped to the period. */
+/** The p75 report over daily bucket rows already scoped to the period. */
 export function aggregateWebVitals(rows) {
   const cells = new Map()
   const attribution = new Map()

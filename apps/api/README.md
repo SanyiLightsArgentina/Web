@@ -7,6 +7,8 @@
 
 Enable R2 and register the account's `workers.dev` subdomain in Cloudflare. R2 buckets stay private and the Worker serves public reads under `/media/<key>`. Keep object keys immutable. D1 holds the nine application tables (`apps/api/migrations/`, generated from `src/schema.js` with Drizzle).
 
+Validation rules and payload types come from `packages/core` (`@sanyi/core/*`), the same code the panel runs. It is TypeScript that Node loads directly, so it only uses erasable syntax.
+
 Install dependencies with `bun install` from the repo root. Sign in to Wrangler and run these commands from `apps/api`. The D1 IDs pin each deployment to its existing database.
 
 ```sh

@@ -4,7 +4,7 @@ import { expect, it, mock, spyOn } from 'bun:test'
 import { AdminWriteProvider } from '@/hooks/use-admin-write'
 import { BackendProvider } from '@/hooks/use-backend'
 import type { Backend } from '@/lib/backend'
-import type { PriceListLink } from '@/lib/price-list'
+import type { PriceListLink } from '@sanyi/core/price-list'
 import { testBackend } from '@/test/backend'
 import { PriceListLinks } from './PriceListLinks'
 

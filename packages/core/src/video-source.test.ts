@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { parseVideoSource } from './video-source'
+import { parseVideoSource } from './video-source.ts'
 
 const id = 'abcdefghijk'
 describe('Embedding Product and hero videos', () => {

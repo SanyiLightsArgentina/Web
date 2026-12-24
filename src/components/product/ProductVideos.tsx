@@ -1,4 +1,4 @@
-import { parseVideoSource } from '@/lib/video-source'
+import { parseVideoSource } from '@sanyi/core/video-source'
 
 interface ProductVideosProps {
   videos: Array<string>

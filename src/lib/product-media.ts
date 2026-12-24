@@ -1,4 +1,4 @@
-import type { Product } from '@/data/products'
+import type { Product } from '@sanyi/core/catalog'
 import type { ProductDraft } from './catalog-writes'
 import type { MediaTarget } from './media'
 import type { MediaPublication } from './media-publication'

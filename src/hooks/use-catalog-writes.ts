@@ -1,5 +1,5 @@
 import { useBackend } from '@/hooks/use-backend'
-import type { Product } from '@/data/products'
+import type { Product } from '@sanyi/core/catalog'
 import { useAdminWrite } from '@/hooks/use-admin-write'
 import type { ProductDraft } from '@/lib/catalog-writes'
 

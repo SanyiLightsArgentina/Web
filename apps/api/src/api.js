@@ -10,26 +10,32 @@
 //   price-list activity without a valid link.
 // src/lib/cloudflare-backend.ts is its only client.
 import { and, asc, count, desc, eq, getTableColumns, gte, lt, notExists, sql } from 'drizzle-orm'
+import { PANEL_USERNAME, USERNAME_RULE_MESSAGE, normalizePanelUsername } from '@sanyi/core/auth'
+import {
+  CHANNELS,
+  ROUTE_TEMPLATE,
+  SITE_EVENT_SOURCES,
+  SITE_PAGES,
+  TRACKED_EVENT_KINDS,
+  WEB_VITAL_METRICS,
+  WEB_VITAL_RENDERERS,
+  isAutomatedUserAgent,
+  normalizeSearch,
+} from '@sanyi/core/metrics'
+import { PRICE_LIST_LIMITS, readPriceListDraft } from '@sanyi/core/price-list'
+import { siteSectionProblem } from '@sanyi/core/site-settings'
 import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import {
-  PANEL_USERNAME,
   generatePassword,
   hashPassword,
-  normalizePanelUsername,
   panelUserFromRequest,
   signSession,
   toPanelUser,
   verifyPassword,
 } from './auth.js'
-import {
-  aggregateWebVitals,
-  bucketIndex,
-  buenosAiresDay,
-  clampDays,
-  isAutomatedUserAgent,
-} from './metrics.js'
+import { aggregateWebVitals, bucketIndex, buenosAiresDay, clampDays } from './metrics.js'
 import { linkMetricsJson, siteMetricsJson } from './metrics-sql.js'
 import {
   categories,
@@ -418,110 +424,6 @@ api.delete('/catalog/categories/:id', async (c) => {
 
 // Site sections ------------------------------------------------------------
 
-const SITE_SECTION_KEYS = new Set([
-  'hero',
-  'videos',
-  'contact',
-  'category_order',
-  'clients',
-  'clients_visible',
-])
-const WEB_URL = /^https?:\/\//
-
-/** Rejects a Site section the storefront could not render. */
-function siteSectionProblem(key, value) {
-  if (!SITE_SECTION_KEYS.has(key)) {
-    return 'Invalid setting'
-  }
-  if (new TextEncoder().encode(JSON.stringify(value ?? null)).length > 262_144) {
-    return 'Content too large'
-  }
-  if (key === 'hero') {
-    if (!Array.isArray(value)) {
-      return 'Expected array'
-    }
-    if (
-      value.length < 1 ||
-      value.some(
-        (s) =>
-          !isRecord(s) ||
-          !['image', 'video'].includes(s.type ?? '') ||
-          !WEB_URL.test(asString(s.src)) ||
-          !asString(s.title) ||
-          !/^\/[^/]/.test(asString(s.productRoute)),
-      )
-    ) {
-      return 'Invalid hero slides'
-    }
-  }
-  if (key === 'videos') {
-    if (!isRecord(value)) {
-      return 'Expected object'
-    }
-    if (
-      !Array.isArray(value.items) ||
-      !WEB_URL.test(asString(value.channelUrl)) ||
-      value.items.some((v) => !isRecord(v) || !asString(v.title) || !WEB_URL.test(asString(v.url)))
-    ) {
-      return 'Invalid videos'
-    }
-  }
-  if (key === 'contact') {
-    if (!isRecord(value)) {
-      return 'Expected object'
-    }
-    if (
-      !/^[0-9]{8,15}$/.test(asString(value.phone)) ||
-      !asString(value.phoneLabel) ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(asString(value.email)) ||
-      !WEB_URL.test(asString(value.instagram)) ||
-      !WEB_URL.test(asString(value.facebook))
-    ) {
-      return 'Invalid contact settings'
-    }
-  }
-  if (key === 'category_order') {
-    if (!Array.isArray(value)) {
-      return 'Expected array'
-    }
-    if (value.some((id) => !/^[1-9][0-9]*$/.test(String(id)))) {
-      return 'Invalid category IDs'
-    }
-  }
-  if (key === 'clients') {
-    if (!Array.isArray(value)) {
-      return 'Expected array'
-    }
-    if (value.length > 100) {
-      return 'Too many clients'
-    }
-    if (
-      value.some(
-        (client) =>
-          !isRecord(client) ||
-          typeof client.id !== 'string' ||
-          !client.id ||
-          typeof client.company !== 'string' ||
-          codePoints(client.company.trim()) < 1 ||
-          codePoints(client.company.trim()) > 160 ||
-          typeof client.logo !== 'string' ||
-          typeof client.link !== 'string' ||
-          (client.logo !== '' && !WEB_URL.test(client.logo)) ||
-          (client.link !== '' && !WEB_URL.test(client.link)),
-      )
-    ) {
-      return 'Invalid clients'
-    }
-    if (new Set(value.map((client) => client.id)).size !== value.length) {
-      return 'Duplicate client IDs'
-    }
-  }
-  if (key === 'clients_visible' && typeof value !== 'boolean') {
-    return 'Invalid clients visibility'
-  }
-  return null
-}
-
 api.put('/site-sections/:key', async (c) => {
   if (!(await adminUser(c))) {
     return fail(c, 403, 'Admin session required')
@@ -544,82 +446,17 @@ api.put('/site-sections/:key', async (c) => {
 
 // Price list ----------------------------------------------------------------
 
-const PRICE_PER = new Set(['', 'unit', 'pack', 'kit'])
-const ITEM_LIMITS = { sector: 60, family: 60, name: 160, model: 80, packType: 40, packQty: 100_000 }
-
-/** Normalized draft or the first problem, mirroring preparePriceListItem. */
-function prepareItem(input) {
-  if (!isRecord(input)) {
-    return { error: 'Invalid item' }
-  }
-  const draft = {
-    sector: asString(input.sector).trim(),
-    family: asString(input.family).trim(),
-    name: asString(input.name).trim(),
-    model: asString(input.model).trim(),
-    price: input.price === null || input.price === undefined ? null : Number(input.price),
-    pricePer: asString(input.price_per ?? input.pricePer).trim(),
-    packType: asString(input.pack_type ?? input.packType).trim(),
-    packQty:
-      input.pack_qty === null || input.pack_qty === undefined
-        ? null
-        : Number(input.pack_qty ?? input.packQty),
-    packArea:
-      input.pack_area === null || input.pack_area === undefined
-        ? null
-        : Number(input.pack_area ?? input.packArea),
-    isNew: (input.is_new ?? input.isNew) === true,
-    image: asString(input.image).trim(),
-  }
-  if (!draft.sector || !draft.family || !draft.name) {
-    return { error: 'sector, familia y nombre son obligatorios.' }
-  }
-  for (const [field, max] of [
-    ['sector', ITEM_LIMITS.sector],
-    ['family', ITEM_LIMITS.family],
-    ['name', ITEM_LIMITS.name],
-    ['model', ITEM_LIMITS.model],
-    ['packType', ITEM_LIMITS.packType],
-  ]) {
-    if (codePoints(draft[field]) > max) {
-      return { error: `El campo ${field} supera los ${max} caracteres.` }
-    }
-  }
-  if (
-    draft.packQty !== null &&
-    (!Number.isInteger(draft.packQty) || draft.packQty < 1 || draft.packQty > ITEM_LIMITS.packQty)
-  ) {
-    return { error: `la cantidad debe ser un número entero entre 1 y ${ITEM_LIMITS.packQty}.` }
-  }
-  if (draft.packArea !== null && (!Number.isFinite(draft.packArea) || draft.packArea <= 0)) {
-    return { error: 'los m2 deben ser un número mayor a 0.' }
-  }
-  if (draft.price !== null && (!Number.isFinite(draft.price) || draft.price < 0)) {
-    return { error: 'el precio debe ser un número mayor o igual a 0.' }
-  }
-  if (!PRICE_PER.has(draft.pricePer)) {
-    return { error: 'precio_por debe ser unidad, embalaje, kit o vacío.' }
-  }
-  if (draft.pricePer === 'pack' && !draft.packQty) {
-    return { error: 'el precio es por embalaje pero falta la cantidad.' }
-  }
-  if (draft.image && !/^(https:\/\/|\/)/.test(draft.image)) {
-    return { error: 'la imagen debe ser una URL https o una ruta del sitio.' }
-  }
-  return { draft }
-}
-
 const itemValues = (draft, extra = {}) => ({
   sector: draft.sector,
   family: draft.family,
   name: draft.name,
   model: draft.model,
   price: draft.price,
-  pricePer: draft.pricePer,
-  packType: draft.packType,
-  packQty: draft.packQty,
-  packArea: draft.packArea,
-  isNew: draft.isNew,
+  pricePer: draft.price_per,
+  packType: draft.pack_type,
+  packQty: draft.pack_qty,
+  packArea: draft.pack_area,
+  isNew: draft.is_new,
   image: draft.image,
   ...extra,
 })
@@ -652,7 +489,7 @@ api.post('/price-list/items', async (c) => {
     return fail(c, 403, 'Admin session required')
   }
   const body = await bodyJson(c)
-  const { draft, error } = prepareItem(body)
+  const { draft, error } = readPriceListDraft(body)
   if (error) {
     return fail(c, 400, error)
   }
@@ -670,7 +507,7 @@ api.patch('/price-list/items/:id', async (c) => {
     return fail(c, 403, 'Admin session required')
   }
   const id = Number(c.req.param('id'))
-  const { draft, error } = prepareItem(await bodyJson(c))
+  const { draft, error } = readPriceListDraft(await bodyJson(c))
   if (error) {
     return fail(c, 400, error)
   }
@@ -707,12 +544,12 @@ api.put('/price-list', async (c) => {
     return fail(c, 403, 'Admin session required')
   }
   const body = await bodyJson(c)
-  if (!Array.isArray(body.items) || body.items.length > 2000) {
+  if (!Array.isArray(body.items) || body.items.length > PRICE_LIST_LIMITS.maxItems) {
     return fail(c, 400, 'Invalid price list')
   }
   const drafts = []
   for (const [index, item] of body.items.entries()) {
-    const { draft, error } = prepareItem(item)
+    const { draft, error } = readPriceListDraft(item)
     if (error) {
       return fail(c, 400, error)
     }
@@ -734,8 +571,8 @@ api.put('/price-list', async (c) => {
     // Columns follow the order of priceListItems in schema.js; a null id autoincrements.
     db.insert(priceListItems).select(sql`
       select null, value->>'sort', value->>'sector', value->>'family', value->>'name',
-        value->>'model', value->>'price', value->>'isNew', value->>'image', ${ts},
-        value->>'pricePer', value->>'packType', value->>'packQty', value->>'packArea'
+        value->>'model', value->>'price', value->>'is_new', value->>'image', ${ts},
+        value->>'price_per', value->>'pack_type', value->>'pack_qty', value->>'pack_area'
       from json_each(${JSON.stringify(drafts)})`),
     db
       .insert(priceListSettings)
@@ -782,7 +619,7 @@ api.post('/price-list/links', async (c) => {
   }
   const body = await bodyJson(c)
   const label = asString(body.label).trim()
-  if (codePoints(label) < 1 || codePoints(label) > 120) {
+  if (codePoints(label) < 1 || codePoints(label) > PRICE_LIST_LIMITS.linkLabel) {
     return fail(c, 400, 'Invalid label')
   }
   const days = body.days === undefined ? null : body.days
@@ -790,7 +627,7 @@ api.post('/price-list/links', async (c) => {
     if (user.role !== 'admin') {
       return fail(c, 400, 'Invalid duration')
     }
-  } else if (!Number.isInteger(days) || days < 1 || days > 90) {
+  } else if (!Number.isInteger(days) || days < 1 || days > PRICE_LIST_LIMITS.linkDays) {
     return fail(c, 400, 'Invalid duration')
   }
   const db = dbOf(c)
@@ -801,7 +638,7 @@ api.post('/price-list/links', async (c) => {
       .select({ id: priceListLinks.id })
       .from(priceListLinks)
       .where(and(eq(priceListLinks.createdBy, user.id), gte(priceListLinks.createdAt, since)))
-    if (today.length >= 30) {
+    if (today.length >= PRICE_LIST_LIMITS.linksPerSellerPerDay) {
       return fail(
         c,
         429,
@@ -927,36 +764,10 @@ api.get('/price-list/:token', async (c) => {
 
 // Tracking -------------------------------------------------------------------
 
-const EVENT_KINDS = new Set([
-  'page_view',
-  'product_view',
-  'price_item_view',
-  'search',
-  'whatsapp_click',
-  'quote_add',
-])
-const EVENT_SOURCES = new Set(['site', 'price_list'])
-const EVENT_PAGES = new Set([
-  'home',
-  'catalog',
-  'product',
-  'about',
-  'videos',
-  'support',
-  'price_list',
-  'other',
-])
-const EVENT_CHANNELS = new Set([
-  'direct',
-  'google',
-  'search',
-  'instagram',
-  'facebook',
-  'whatsapp',
-  'youtube',
-  'price_list',
-  'other',
-])
+const EVENT_KINDS = new Set(TRACKED_EVENT_KINDS)
+const EVENT_SOURCES = new Set(SITE_EVENT_SOURCES)
+const EVENT_PAGES = new Set(SITE_PAGES)
+const EVENT_CHANNELS = new Set(CHANNELS)
 
 api.post('/tracking/events', async (c) => {
   const db = dbOf(c)
@@ -1017,8 +828,8 @@ api.post('/tracking/events', async (c) => {
   let query = null
   let results = null
   if (kind === 'search') {
-    query = asString(body.query).trim().toLowerCase().slice(0, 80) || null
-    if (!query || query.length < 2) {
+    query = normalizeSearch(asString(body.query))
+    if (!query) {
       return dropped()
     }
     results = Number.isFinite(body.results)
@@ -1049,9 +860,8 @@ api.post('/tracking/events', async (c) => {
   return dropped()
 })
 
-const WEB_VITAL_METRICS = new Set(['lcp', 'inp', 'cls', 'ttfb', 'nav'])
-const WEB_VITAL_RENDERERS = new Set(['react-dom', 'redact'])
-const ROUTE_TEMPLATE = /^\/([a-z0-9-]+|\$[a-z]*)(\/([a-z0-9-]+|\$[a-z]*))*$/
+const VITAL_METRICS = new Set(WEB_VITAL_METRICS)
+const VITAL_RENDERERS = new Set(WEB_VITAL_RENDERERS)
 
 api.post('/tracking/web-vitals', async (c) => {
   const db = dbOf(c)
@@ -1065,11 +875,11 @@ api.post('/tracking/web-vitals', async (c) => {
   }
   const metric = asString(body.metric)
   const value = Number(body.value)
-  if (!WEB_VITAL_METRICS.has(metric) || !Number.isFinite(value) || value < 0 || value > 3_600_000) {
+  if (!VITAL_METRICS.has(metric) || !Number.isFinite(value) || value < 0 || value > 3_600_000) {
     return dropped()
   }
   const route = asString(body.route)
-  if (!route || route.length > 64 || !(route === '/' || ROUTE_TEMPLATE.test(route))) {
+  if (!route || route.length > 64 || !ROUTE_TEMPLATE.test(route)) {
     return dropped()
   }
   let release = asString(body.release).slice(0, 40)
@@ -1077,7 +887,7 @@ api.post('/tracking/web-vitals', async (c) => {
     release = 'dev'
   }
   const renderer = asString(body.renderer)
-  if (!WEB_VITAL_RENDERERS.has(renderer)) {
+  if (!VITAL_RENDERERS.has(renderer)) {
     return dropped()
   }
   let attribution = asString(body.attribution).toLowerCase().slice(0, 80)
@@ -1166,9 +976,6 @@ api.get('/metrics/web-vitals', async (c) => {
 })
 
 // Sellers --------------------------------------------------------------------
-
-const USERNAME_RULE_MESSAGE =
-  'El usuario debe tener de 2 a 40 letras minúsculas, números, "-" o "_".'
 
 api.get('/sellers', async (c) => {
   if (!(await adminUser(c))) {

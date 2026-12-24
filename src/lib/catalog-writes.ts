@@ -1,5 +1,4 @@
-import type { Product } from '@/data/products'
-import type { Category } from '@/lib/catalog'
+import type { Product, Category } from '@sanyi/core/catalog'
 
 export interface ProductDraft extends Omit<Product, 'created_at' | 'updated_at'> {
   id?: number

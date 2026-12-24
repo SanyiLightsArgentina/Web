@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'bun:test'
+import type { WebVitalSample } from '@sanyi/core/metrics'
 import { createMemoryTrackingSession } from './site-metrics'
 import { createWebVitalsReporter, elementLabel, installWebVitals, releaseFrom } from './web-vitals'
 import type {
@@ -9,7 +10,6 @@ import type {
   WebVitalsObservers,
   WebVitalsRouter,
 } from './web-vitals'
-import type { WebVitalSample } from './site-metrics'
 
 function sink() {
   const recordWebVital = vi.fn(async (_sample: WebVitalSample) => {})

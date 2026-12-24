@@ -1,4 +1,4 @@
-import { parseVideoSource } from './video-source'
+import { parseVideoSource } from './video-source.ts'
 
 export interface HeroSlide {
   type: 'image' | 'video'
@@ -38,10 +38,7 @@ export interface SiteSettings {
   contact: ContactSettings
   category_order: Array<number>
 }
-/**
- * Limits every Site section save must respect. The Worker (apps/api) enforces
- * the same values.
- */
+/** Limits every Site section save must respect. */
 export const SITE_SECTION_LIMITS = {
   maxClients: 100,
   maxCompanyLength: 160,
@@ -79,87 +76,140 @@ export function siteMediaUrls(settings: SiteSettings): Array<string> {
   ]
 }
 
+const isRecord = (value: unknown): value is JsonRecord =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isText = (value: unknown): value is string => typeof value === 'string'
+const hasText = (value: unknown): value is string => isText(value) && value.trim() !== ''
+const isLink = (value: unknown): value is string => isText(value) && isWebUrl(value)
+const isOptionalLink = (value: unknown) => value === '' || isLink(value)
+
+const hasRepeats = (values: ReadonlyArray<unknown>) => new Set(values).size !== values.length
+
+function heroProblem(value: unknown): string | null {
+  const valid =
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(
+      (slide: unknown) =>
+        isRecord(slide) &&
+        (slide.type === 'image' || slide.type === 'video') &&
+        hasText(slide.title) &&
+        isLink(slide.src) &&
+        isText(slide.productRoute) &&
+        /^\/[^/]/.test(slide.productRoute),
+    )
+  return valid
+    ? null
+    : 'Completá cada slide con título, URL de imagen o video y una ruta del sitio (por ejemplo /productos).'
+}
+
+function videosProblem(value: unknown): string | null {
+  const valid =
+    isRecord(value) &&
+    isLink(value.channelUrl) &&
+    Array.isArray(value.items) &&
+    value.items.every(
+      (video: unknown) =>
+        isRecord(video) &&
+        hasText(video.title) &&
+        isText(video.url) &&
+        parseVideoSource(video.url).kind !== 'unsupported',
+    )
+  return valid
+    ? null
+    : 'Completá los títulos y usá enlaces de YouTube o URLs de archivos MP4/WebM para los videos.'
+}
+
+function contactProblem(value: unknown): string | null {
+  const valid =
+    isRecord(value) &&
+    isText(value.phone) &&
+    /^\d{8,15}$/.test(value.phone) &&
+    hasText(value.phoneLabel) &&
+    isText(value.email) &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email) &&
+    isLink(value.instagram) &&
+    isLink(value.facebook)
+  return valid
+    ? null
+    : 'Revisá el WhatsApp (código de país y número, solo dígitos), el teléfono visible, el email y las redes sociales.'
+}
+
+function clientsProblem(value: unknown): string | null {
+  const { maxClients, maxCompanyLength } = SITE_SECTION_LIMITS
+  if (Array.isArray(value) && value.length > maxClients) {
+    return `Podés cargar hasta ${maxClients} empresas.`
+  }
+  const valid =
+    Array.isArray(value) &&
+    value.every(
+      (client: unknown) =>
+        isRecord(client) &&
+        isText(client.id) &&
+        client.id !== '' &&
+        hasText(client.company) &&
+        Array.from(client.company.trim()).length <= maxCompanyLength &&
+        isOptionalLink(client.logo) &&
+        isOptionalLink(client.link),
+    )
+  if (!valid) {
+    return `Completá el nombre de cada empresa (hasta ${maxCompanyLength} caracteres). Los logos y links deben ser URLs válidas (https://...).`
+  }
+  return hasRepeats(value.map((client: SiteClient) => client.id))
+    ? 'Hay empresas repetidas. Recargá la página y volvé a intentar.'
+    : null
+}
+
+/** Why a Site section cannot be saved, for the person editing it; null when it can. */
+export function siteSectionProblem(key: string, value: unknown): string | null {
+  if (
+    new TextEncoder().encode(JSON.stringify(value ?? null)).length >
+    SITE_SECTION_LIMITS.maxSectionBytes
+  ) {
+    return 'La sección tiene demasiado contenido. Quitá elementos y volvé a intentar.'
+  }
+  switch (key) {
+    case 'hero':
+      return heroProblem(value)
+    case 'videos':
+      return videosProblem(value)
+    case 'contact':
+      return contactProblem(value)
+    case 'clients':
+      return clientsProblem(value)
+    case 'category_order':
+      return Array.isArray(value) && value.every(isCategoryId) && !hasRepeats(value)
+        ? null
+        : 'Revisá el orden de las categorías.'
+    case 'clients_visible':
+      return typeof value === 'boolean' ? null : 'Elegí si la sección de clientes se muestra o no.'
+    default:
+      return 'Esa sección no existe.'
+  }
+}
+
 /** Normalize and validate edits, without applying read-time defaults to invalid drafts. */
 export function prepareSiteSection(update: SiteSectionUpdate): SiteSectionUpdate {
-  switch (update.key) {
-    case 'hero':
-      if (
-        !update.value.length ||
-        update.value.some(
-          (s) => !s.title.trim() || !isWebUrl(s.src) || !/^\/[^/]/.test(s.productRoute),
-        )
-      ) {
-        throw new Error(
-          'Completá cada slide con título, URL de imagen o video y una ruta del sitio (por ejemplo /productos).',
-        )
-      }
-      break
-    case 'videos':
-      if (
-        !isWebUrl(update.value.channelUrl) ||
-        update.value.items.some(
-          (v) => !v.title.trim() || parseVideoSource(v.url).kind === 'unsupported',
-        )
-      ) {
-        throw new Error(
-          'Completá los títulos y usá enlaces de YouTube o URLs de archivos MP4/WebM para los videos.',
-        )
-      }
-      break
-    case 'contact':
-      if (
-        !/^\d{8,15}$/.test(update.value.phone) ||
-        !update.value.phoneLabel.trim() ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(update.value.email) ||
-        !isWebUrl(update.value.instagram) ||
-        !isWebUrl(update.value.facebook)
-      ) {
-        throw new Error(
-          'Revisá el WhatsApp (código de país y número, solo dígitos), el teléfono visible, el email y las redes sociales.',
-        )
-      }
-      break
-    case 'clients': {
-      const value = update.value.map((c) => ({
-        ...c,
-        company: c.company.trim(),
-        logo: c.logo.trim(),
-        link: c.link.trim(),
-      }))
-      if (value.length > SITE_SECTION_LIMITS.maxClients) {
-        throw new Error(`Podés cargar hasta ${SITE_SECTION_LIMITS.maxClients} empresas.`)
-      }
-      if (
-        value.some(
-          (c) =>
-            !c.id ||
-            !c.company ||
-            c.company.length > SITE_SECTION_LIMITS.maxCompanyLength ||
-            (c.logo && !isWebUrl(c.logo)) ||
-            (c.link && !isWebUrl(c.link)),
-        )
-      ) {
-        throw new Error(
-          `Completá el nombre de cada empresa (hasta ${SITE_SECTION_LIMITS.maxCompanyLength} caracteres). Los logos y links deben ser URLs válidas (https://...).`,
-        )
-      }
-      if (new Set(value.map((c) => c.id)).size !== value.length) {
-        throw new Error('Hay empresas repetidas. Recargá la página y volvé a intentar.')
-      }
-      return { key: 'clients', value }
-    }
-    case 'category_order':
-      if (!update.value.every(isCategoryId) || new Set(update.value).size !== update.value.length) {
-        throw new Error('Revisá el orden de las categorías.')
-      }
-      break
-    case 'clients_visible':
-      if (typeof update.value !== 'boolean') {
-        throw new Error('Elegí si la sección de clientes se muestra o no.')
-      }
+  const prepared: SiteSectionUpdate =
+    update.key === 'clients'
+      ? {
+          key: 'clients',
+          value: update.value.map((client) => ({
+            ...client,
+            company: client.company.trim(),
+            logo: client.logo.trim(),
+            link: client.link.trim(),
+          })),
+        }
+      : update
+  const problem = siteSectionProblem(prepared.key, prepared.value)
+  if (problem) {
+    throw new Error(problem)
   }
-  return update
+  return prepared
 }
+
 export const defaultSettings: SiteSettings = {
   hero: [
     {
@@ -266,9 +316,6 @@ type JsonValue =
   | ReadonlyArray<JsonValue>
   | { readonly [key: string]: JsonValue }
 type JsonRecord = { readonly [key: string]: JsonValue }
-
-const isRecord = (value: unknown): value is JsonRecord =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const asString = (value: unknown, fallback: string): string =>
   typeof value === 'string' ? value : fallback

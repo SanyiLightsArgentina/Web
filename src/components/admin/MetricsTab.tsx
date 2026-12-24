@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ClientLinkCard } from '@/components/admin/ClientLinkCard'
 import { usePriceListLinks } from '@/hooks/use-price-list'
 import { useSiteMetrics, useWebVitalMetrics } from '@/hooks/use-track'
+import type { Channel, SiteMetrics, SitePage, WebVitalMetric } from '@sanyi/core/metrics'
 import {
   periodDays,
   summarizeMetrics,
@@ -27,7 +28,7 @@ import {
   VITAL_LABELS,
   VITAL_ORDER,
 } from '@/lib/site-metrics'
-import type { Channel, MetricsDay, SiteMetrics, SitePage, WebVitalMetric } from '@/lib/site-metrics'
+import type { MetricsDay } from '@/lib/site-metrics'
 
 const RANGES = [7, 30, 90] as const
 const LONGEST_RANGE = 90

@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { Product } from '@/data/products'
+import type { Product } from '@sanyi/core/catalog'
 import { useCatalog } from './use-catalog'
 import { useCatalogWrites } from './use-catalog-writes'
 import { useAdminWrite } from './use-admin-write'

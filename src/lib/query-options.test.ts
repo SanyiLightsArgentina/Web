@@ -1,10 +1,10 @@
 import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'bun:test'
-import type { Product } from '@/data/products'
+import type { Product } from '@sanyi/core/catalog'
+import { defaultSettings } from '@sanyi/core/site-settings'
 import { createCloudflareBackend } from '@/lib/cloudflare-backend'
 import { queryKeys } from '@/lib/queries'
 import { ensureProduct } from '@/lib/query-options'
-import { defaultSettings } from '@/lib/site-settings'
 import { testBackend } from '@/test/backend'
 
 const product = (model: string): Product => ({

@@ -1,7 +1,7 @@
 import { ArrowUpRight } from 'lucide-react'
 import { useSiteSettings } from '@/hooks/use-site-settings'
-import type { SiteClient } from '@/lib/site-settings'
-import { isWebUrl } from '@/lib/site-settings'
+import type { SiteClient } from '@sanyi/core/site-settings'
+import { isWebUrl } from '@sanyi/core/site-settings'
 import { ClientLogo } from '@/components/ui/client-logo'
 
 // Up to 4 logos fit across on desktop; with more, the row scrolls on its own.

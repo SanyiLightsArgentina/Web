@@ -2,14 +2,9 @@ import { useEffect } from 'react'
 import { useRouter } from '@tanstack/react-router'
 import { onCLS, onINP, onLCP, onTTFB } from 'web-vitals/attribution'
 import { useBackend } from '@/hooks/use-backend'
+import type { WebVitalMetric, WebVitalRenderer, WebVitalSample } from '@sanyi/core/metrics'
 import { browserTrackingSession, routeTemplateFor } from '@/lib/site-metrics'
-import type {
-  SiteMetricsStore,
-  TrackingSession,
-  WebVitalMetric,
-  WebVitalRenderer,
-  WebVitalSample,
-} from '@/lib/site-metrics'
+import type { SiteMetricsStore, TrackingSession } from '@/lib/site-metrics'
 
 /** One in ten page loads is measured; the rollup keeps the sample count. */
 export const WEB_VITALS_SAMPLE_RATE = 0.1

@@ -177,6 +177,17 @@ describe('Managing Seller accounts', () => {
   })
 })
 
+const save = ({ backend }: ReturnType<typeof browser>) =>
+  backend.siteSections.save({ key: 'clients_visible', value: true })
+
+describe('Saving a Site section', () => {
+  it('shows the rule the Worker says it breaks, and otherwise points at the session', async () => {
+    await expect(save(failing(400, 'Revisá el orden.'))).rejects.toThrow('Revisá el orden.')
+    await expect(save(failing(403, 'Admin session required'))).rejects.toThrow('Verificá tu sesión')
+    await expect(save(offline())).rejects.toThrow('Verificá tu sesión')
+  })
+})
+
 it('deletes no media when it cannot read everything that references it', async () => {
   const { backend, calls } = browser(({ method, path }) => {
     if (method !== 'GET') {

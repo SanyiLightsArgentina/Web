@@ -1,5 +1,5 @@
 import { useSiteSettings } from '@/hooks/use-site-settings'
-import { parseVideoSource } from '@/lib/video-source'
+import { parseVideoSource } from '@sanyi/core/video-source'
 import { Navigation } from '@/components/ui/navigation'
 import { Button } from '@/components/ui/button'
 import { ExternalLink, Play } from 'lucide-react'

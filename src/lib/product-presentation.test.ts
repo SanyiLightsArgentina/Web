@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'bun:test'
-import type { Product } from '@/data/products'
-import type { CatalogProduct, Category } from './catalog'
+import type { Product, Category } from '@sanyi/core/catalog'
+import type { CatalogProduct } from './catalog'
 import paths from './optimized-image-paths.json'
 import { presentProduct, summarizeCatalog } from './product-presentation'
 

@@ -1,0 +1,16 @@
+{
+  "name": "@sanyi/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./auth": "./src/auth.ts",
+    "./catalog": "./src/catalog.ts",
+    "./media": "./src/media.ts",
+    "./metrics": "./src/metrics.ts",
+    "./price-list": "./src/price-list.ts",
+    "./sellers": "./src/sellers.ts",
+    "./site-settings": "./src/site-settings.ts",
+    "./video-source": "./src/video-source.ts"
+  }
+}
