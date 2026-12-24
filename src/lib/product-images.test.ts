@@ -3,6 +3,7 @@ import { createMediaUploadSession, mediaObjectPaths } from './media'
 import paths from './optimized-image-paths.json'
 import {
   IMAGE_SIZES,
+  encodeWebp,
   originalOfVariant,
   productImageUrl,
   resizeProductImage,
@@ -184,5 +185,36 @@ describe('Product image size variants', () => {
     await expect(
       resizeProductImage(new File(['x'], 'a.pdf', { type: 'application/pdf' }), 'card'),
     ).rejects.toThrow(/estática/)
+  })
+})
+
+describe('Encoding a variant as WebP', () => {
+  const png = new Blob(['png'], { type: 'image/png' })
+  const webp = new Blob(['native'], { type: 'image/webp' })
+  const pixels = { data: new Uint8ClampedArray(4), width: 1, height: 1 }
+  const encoder = vi.fn(async () => new TextEncoder().encode('wasm').buffer)
+  void vi.mock('@jsquash/webp/encode', () => ({ default: encoder }))
+
+  function fakeCanvas(result: Blob | null) {
+    const canvas = document.createElement('canvas')
+    canvas.toBlob = (callback) => callback(result)
+    const context = Object.assign(Object.create(null), { getImageData: () => pixels })
+    return { canvas, context }
+  }
+
+  it('keeps the browser encoder when it writes WebP', async () => {
+    const { canvas, context } = fakeCanvas(webp)
+    expect(await encodeWebp(canvas, context, 0.82)).toBe(webp)
+    expect(encoder).not.toHaveBeenCalled()
+  })
+
+  it('falls back to WebAssembly when the browser answers with a PNG or nothing, like Safari', async () => {
+    for (const result of [png, null]) {
+      const { canvas, context } = fakeCanvas(result)
+      const blob = await encodeWebp(canvas, context, 0.82)
+      expect(blob.type).toBe('image/webp')
+      expect(await blob.text()).toBe('wasm')
+    }
+    expect(encoder).toHaveBeenLastCalledWith(pixels, { quality: 82 })
   })
 })

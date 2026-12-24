@@ -24,6 +24,7 @@
     "test:api": "node --test apps/api/src/*.integration.mjs"
   },
   "dependencies": {
+    "@jsquash/webp": "1.5.0",
     "@radix-ui/react-alert-dialog": "^1.1.14",
     "@radix-ui/react-dialog": "^1.1.14",
     "@radix-ui/react-label": "^2.1.7",
