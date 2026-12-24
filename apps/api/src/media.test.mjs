@@ -146,6 +146,31 @@ describe('Cloudflare Worker media serving', () => {
     expect(bucket.get).toHaveBeenCalledTimes(1)
   })
 
+  it('stores the whole object after a Range miss, once for concurrent ranges', async () => {
+    const bucket = createBucket(sample)
+    const cache = createMemoryCache()
+    const pending = []
+    const url = 'https://media.sanyilights.com.ar/media/products/demo.webp'
+    const range = (value) =>
+      serveMedia(new Request(url, { headers: { Range: value } }), bucket, {
+        cache,
+        waitUntil: (promise) => pending.push(promise),
+      })
+
+    const [first, second] = await Promise.all([range('bytes=0-'), range('bytes=4-5')])
+    expect(first.status).toBe(206)
+    expect(await first.text()).toBe('0123456789')
+    expect(await second.text()).toBe('45')
+    await Promise.all(pending)
+    expect(cache.put).toHaveBeenCalledTimes(1)
+
+    const stored = await cache.match(new Request(url))
+    expect(stored.status).toBe(200)
+    expect(stored.headers.get('Content-Range')).toBeNull()
+    expect(stored.headers.get('Content-Length')).toBe('10')
+    expect(await stored.text()).toBe('0123456789')
+  })
+
   it('honors If-Range mismatches by returning the full object and returns 416 for unsatisfiable ranges', async () => {
     const bucket = createBucket(sample)
     const cache = createMemoryCache()

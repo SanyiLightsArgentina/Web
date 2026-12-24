@@ -4,11 +4,15 @@
   "bunVersion": "1.4.x",
   "outputDirectory": "dist",
   "framework": "vite",
-  "rewrites": [
+  "routes": [
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+      "src": "/assets/(.*)",
+      "headers": { "Cache-Control": "public, max-age=31536000, immutable" },
+      "continue": true
+    },
+    { "handle": "filesystem" },
+    { "src": "/assets/(.*)", "status": 404, "headers": { "Cache-Control": "no-store" } },
+    { "src": "/(.*)", "dest": "/index.html" }
   ],
   "github": {
     "silent": true
