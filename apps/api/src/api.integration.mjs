@@ -142,6 +142,18 @@ async function eventCountReaches(expected, message) {
   assert.equal(await eventCount(), expected, message)
 }
 
+/** Tracking writes land after the 204; let background work finish before judging a drop. */
+async function settledEventCount() {
+  await setTimeout(200)
+  return eventCount()
+}
+
+async function firstVitalRow() {
+  return db
+    .prepare("SELECT samples, buckets FROM web_vitals_daily WHERE route = '/' AND metric = 'lcp'")
+    .first()
+}
+
 async function policy(path, options) {
   return (await call(path, options)).headers.get('cache-control')
 }
@@ -573,7 +585,7 @@ void test('D1 Worker API (#103)', async (t) => {
         .status,
       204,
     )
-    assert.equal(await eventCount(), start + 1)
+    await eventCountReaches(start + 1, 'a recorded page view lands after its 204')
     await trackEvent(
       { kind: 'page_view', page: 'home', channel: 'google', session: 's1' },
       { ua: BOT_UA },
@@ -583,7 +595,7 @@ void test('D1 Worker API (#103)', async (t) => {
     await trackEvent({ kind: 'price_item_view', itemId: 1, session: 's1' })
     await trackEvent({ kind: 'bogus', session: 's1' })
     assert.equal(
-      await eventCount(),
+      await settledEventCount(),
       start + 1,
       'bots, short searches, unknown products and tokenless price views are dropped',
     )
@@ -595,7 +607,7 @@ void test('D1 Worker API (#103)', async (t) => {
       token: sellerLink.token,
       source: 'price_list',
     })
-    assert.equal(await eventCount(), start + 2)
+    await eventCountReaches(start + 2, 'a linked price item view is recorded')
     const labelled = await db
       .prepare(
         "SELECT item_label, link_id FROM site_events WHERE kind = 'price_item_view' ORDER BY id DESC LIMIT 1",
@@ -606,12 +618,13 @@ void test('D1 Worker API (#103)', async (t) => {
 
     // Panel activity without a client link is not recorded.
     await trackEvent({ kind: 'page_view', page: 'home', session: 'panel' }, { token: adminToken })
-    assert.equal(await eventCount(), start + 2)
+    assert.equal(await settledEventCount(), start + 2)
   })
 
   await t.test('tracking reads batch into two trips and the hourly cap drops', async () => {
     const { DB, trips } = countingDb()
     const before = await eventCount()
+    const later = []
     const res = await api.request(
       '/tracking/events',
       {
@@ -620,9 +633,11 @@ void test('D1 Worker API (#103)', async (t) => {
         body: JSON.stringify({ kind: 'page_view', page: 'home', session: 'batch-1' }),
       },
       { DB },
-      { waitUntil: () => {}, passThroughOnException() {} },
+      { waitUntil: (work) => later.push(work), passThroughOnException() {} },
     )
     assert.equal(res.status, 204)
+    assert.equal(later.length, 1, 'the recording runs after the response')
+    await Promise.all(later)
     assert.equal(trips.n, 2, 'one batch of reads, one insert')
     assert.equal(await eventCount(), before + 1)
 
@@ -635,10 +650,10 @@ void test('D1 Worker API (#103)', async (t) => {
       .run()
     const capped = await eventCount()
     await trackEvent({ kind: 'page_view', page: 'home', session: 'over-cap' })
-    assert.equal(await eventCount(), capped, 'at 5000 events in the hour, new ones drop')
+    assert.equal(await settledEventCount(), capped, 'at 5000 events in the hour, new ones drop')
     await db.prepare('DELETE FROM site_events WHERE results = 424242').run()
     await trackEvent({ kind: 'page_view', page: 'home', session: 'under-cap' })
-    assert.equal(await eventCount(), capped - 5000 + 1)
+    await eventCountReaches(capped - 5000 + 1, 'under the cap events record again')
   })
 
   await t.test('metrics endpoints enforce admin and seller scope', async () => {
@@ -678,9 +693,11 @@ void test('D1 Worker API (#103)', async (t) => {
     await vital(sample, { ua: BOT_UA })
     await vital({ ...sample, route: '/producto/SPL-1' })
     await vital({ ...sample, metric: 'bogus' })
-    const row = await db
-      .prepare("SELECT samples, buckets FROM web_vitals_daily WHERE route = '/' AND metric = 'lcp'")
-      .first()
+    let row = await firstVitalRow()
+    for (let i = 0; i < 100 && !(row?.samples >= 1); i++) {
+      await setTimeout(20)
+      row = await firstVitalRow()
+    }
     assert.equal(row.samples, 1, 'bot and untemplated samples are dropped')
     assert.equal(JSON.parse(row.buckets)[0], 1)
 
@@ -709,10 +726,18 @@ void test('D1 Worker API (#103)', async (t) => {
         )
         .bind(today, route, 'lcp')
         .first()
+    const rowReaches = async (route, samples) => {
+      let current = await readRow(route)
+      for (let i = 0; i < 100 && !(current?.samples >= samples); i++) {
+        await setTimeout(20)
+        current = await readRow(route)
+      }
+      return current
+    }
 
     // The conflict path increments the stored row in the same statement.
     await trackVital(sample)
-    let row = await readRow('/')
+    let row = await rowReaches('/', 2)
     assert.equal(row.samples, 2)
     assert.equal(JSON.parse(row.buckets)[0], 2)
 
@@ -732,7 +757,7 @@ void test('D1 Worker API (#103)', async (t) => {
       renderer: 'react-dom',
       attribution: '',
     })
-    row = await readRow('/legacy')
+    row = await rowReaches('/legacy', 4)
     assert.equal(row.samples, 4)
     const legacy = JSON.parse(row.buckets)
     assert.equal(legacy[0], 3)
@@ -751,8 +776,12 @@ void test('D1 Worker API (#103)', async (t) => {
     const stale = () =>
       db.prepare("SELECT COUNT(*) AS n FROM web_vitals_daily WHERE route = '/old'").first()
     await trackVital(sample)
+    await rowReaches('/', 3)
     assert.equal((await stale()).n, 1, 'an update does not sweep')
     await trackVital({ ...sample, route: '/nueva' })
+    for (let i = 0; i < 100 && (await stale()).n > 0; i++) {
+      await setTimeout(20)
+    }
     assert.equal((await stale()).n, 0, 'the first sample of a new row sweeps')
 
     // The day cap is global: the beacon that reaches 20,000 lands, the next drops.
@@ -779,9 +808,10 @@ void test('D1 Worker API (#103)', async (t) => {
       attribution: '',
     }
     await trackVital(cap)
-    row = await readRow('/cap')
+    row = await rowReaches('/cap', seeded + 1)
     assert.equal(row.samples, seeded + 1)
     await trackVital(cap)
+    await setTimeout(200)
     row = await readRow('/cap')
     assert.equal(row.samples, seeded + 1, 'a capped day drops the beacon entirely')
     assert.equal(JSON.parse(row.buckets)[0], seeded + 1)
@@ -1118,6 +1148,97 @@ void test('D1 Worker API (#103)', async (t) => {
       (await call('/catalog/products/EDGE-1')).json,
       { technical_description: 'V1' },
       'bypassed reads do not overwrite the cache',
+    )
+  })
+
+  await t.test('catalog writes purge the cached anonymous reads', async () => {
+    const created = await call('/catalog/products', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        model: 'PURGE-1',
+        description: 'Purge me',
+        category_id: null,
+        images: [],
+        contents: [],
+        videos: [],
+        new: false,
+      },
+    })
+    assert.equal(created.status, 201)
+    const listed = async () =>
+      (await call('/catalog/products')).json.find((product) => product.model.startsWith('PURGE-'))
+    const detail = (model) => call(`/catalog/products/${model}`)
+
+    assert.equal((await listed())?.description, 'Purge me')
+    assert.deepEqual((await detail('PURGE-1')).json, { technical_description: null })
+
+    const patched = await call(`/catalog/products/${created.json.id}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { description: 'Purged v2', technical_description: 'New specs' },
+    })
+    assert.equal(patched.status, 200)
+    assert.equal((await listed())?.description, 'Purged v2', 'the list purge beats the cache')
+    assert.deepEqual(
+      (await detail('PURGE-1')).json,
+      { technical_description: 'New specs' },
+      'the detail purge beats the cache',
+    )
+
+    const renamed = await call(`/catalog/products/${created.json.id}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { model: 'PURGE-2' },
+    })
+    assert.equal(renamed.status, 200)
+    assert.equal((await detail('PURGE-1')).status, 404, 'the old model detail is purged')
+    assert.deepEqual((await detail('PURGE-2')).json, { technical_description: 'New specs' })
+
+    assert.equal(
+      (await call(`/catalog/products/${created.json.id}`, { method: 'DELETE', token: adminToken }))
+        .status,
+      204,
+    )
+    assert.equal((await detail('PURGE-2')).status, 404, 'the deleted detail is purged')
+    assert.equal(await listed(), undefined, 'the deleted product leaves the anonymous list')
+
+    await call('/catalog/categories')
+    const category = await call('/catalog/categories', {
+      method: 'POST',
+      token: adminToken,
+      body: { name: 'PurgeCat' },
+    })
+    assert.equal(category.status, 201)
+    const names = async () => (await call('/catalog/categories')).json.map((row) => row.name)
+    assert.ok((await names()).includes('PurgeCat'), 'the categories purge beats the cache')
+    assert.equal(
+      (
+        await call(`/catalog/categories/${category.json.id}`, {
+          method: 'DELETE',
+          token: adminToken,
+        })
+      ).status,
+      204,
+    )
+    assert.ok(!(await names()).includes('PurgeCat'))
+
+    await call('/catalog/site-settings')
+    assert.equal(
+      (
+        await call('/site-sections/clients_visible', {
+          method: 'PUT',
+          token: adminToken,
+          body: { value: false },
+        })
+      ).status,
+      200,
+    )
+    const settings = (await call('/catalog/site-settings')).json
+    assert.equal(
+      settings.find((row) => row.key === 'clients_visible')?.value,
+      false,
+      'the site-settings purge beats the cache',
     )
   })
 

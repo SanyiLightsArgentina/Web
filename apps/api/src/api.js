@@ -117,6 +117,31 @@ function waitFor(c, work) {
   }
 }
 
+/**
+ * Drop cached anonymous reads after a Catalog or site-section write, so the
+ * next visitor sees the change instead of waiting out the 60 s TTL. Awaited
+ * before the write answers, but best-effort: a failed purge never fails it.
+ */
+async function purgeCatalog(c, paths) {
+  const cache = edgeCache()
+  if (!cache) {
+    return
+  }
+  try {
+    const { origin } = new URL(c.req.url)
+    await Promise.all(
+      [...new Set(paths)].map((path) => cache.delete(`${origin}${path}`).catch(() => {})),
+    )
+  } catch {
+    // Cache unavailable: reads simply live out their TTL.
+  }
+}
+
+const productReads = (model) => [
+  '/catalog/products',
+  ...(model ? [`/catalog/products/${encodeURIComponent(model)}`] : []),
+]
+
 const dbOf = (c) => drizzle(c.env.DB)
 const fail = (c, status, error) => c.json({ error }, status)
 
@@ -344,6 +369,7 @@ api.post('/catalog/products', async (c) => {
       .insert(products)
       .values({ ...fields, createdAt: ts, updatedAt: ts })
       .returning()
+    await purgeCatalog(c, productReads(row.model))
     return c.json(productRow(row, true), 201)
   } catch {
     return fail(c, 409, 'Ya existe un producto con ese modelo.')
@@ -364,6 +390,14 @@ api.patch('/catalog/products/:id', async (c) => {
   }
   const db = dbOf(c)
   try {
+    const [existing] = await db
+      .select({ model: products.model })
+      .from(products)
+      .where(eq(products.id, id))
+      .limit(1)
+    if (!existing) {
+      return fail(c, 404, 'Product not found')
+    }
     const [row] = await db
       .update(products)
       .set({ ...fields, updatedAt: nowIso() })
@@ -372,6 +406,7 @@ api.patch('/catalog/products/:id', async (c) => {
     if (!row) {
       return fail(c, 404, 'Product not found')
     }
+    await purgeCatalog(c, [...productReads(existing.model), ...productReads(row.model)])
     return c.json(productRow(row, true))
   } catch {
     return fail(c, 409, 'Ya existe un producto con ese modelo.')
@@ -384,10 +419,14 @@ api.delete('/catalog/products/:id', async (c) => {
   }
   const id = Number(c.req.param('id'))
   const db = dbOf(c)
-  const [row] = await db.delete(products).where(eq(products.id, id)).returning({ id: products.id })
+  const [row] = await db
+    .delete(products)
+    .where(eq(products.id, id))
+    .returning({ id: products.id, model: products.model })
   if (!row) {
     return fail(c, 404, 'Product not found')
   }
+  await purgeCatalog(c, productReads(row.model))
   return c.body(null, 204)
 })
 
@@ -402,6 +441,7 @@ api.post('/catalog/categories', async (c) => {
   const db = dbOf(c)
   try {
     const [row] = await db.insert(categories).values({ name, createdAt: nowIso() }).returning()
+    await purgeCatalog(c, ['/catalog/categories'])
     return c.json(categoryRow(row), 201)
   } catch {
     return fail(c, 409, 'Ya existe una categoría con ese nombre.')
@@ -423,6 +463,7 @@ api.patch('/catalog/categories/:id', async (c) => {
     if (!row) {
       return fail(c, 404, 'Category not found')
     }
+    await purgeCatalog(c, ['/catalog/categories'])
     return c.json(categoryRow(row))
   } catch {
     return fail(c, 409, 'Ya existe una categoría con ese nombre.')
@@ -448,6 +489,7 @@ api.delete('/catalog/categories/:id', async (c) => {
   if (!row) {
     return fail(c, 409, 'La categoría no existe o tiene productos.')
   }
+  await purgeCatalog(c, ['/catalog/categories'])
   return c.body(null, 204)
 })
 
@@ -470,6 +512,7 @@ api.put('/site-sections/:key', async (c) => {
     .insert(siteSettings)
     .values({ key, value, updatedAt: ts })
     .onConflictDoUpdate({ target: siteSettings.key, set: { value, updatedAt: ts } })
+  await purgeCatalog(c, ['/catalog/site-settings'])
   return c.json({ key, value })
 })
 
@@ -799,54 +842,15 @@ const EVENT_PAGES = new Set(SITE_PAGES)
 const EVENT_CHANNELS = new Set(CHANNELS)
 
 api.post('/tracking/events', async (c) => {
-  const db = dbOf(c)
   const body = await bodyJson(c)
   const dropped = () => c.body(null, 204)
-  const userAgent = c.req.header('User-Agent')
+  // Checks the request can answer alone run before the response; every rule
+  // that needs D1 (panel, link, product/item, hourly cap) runs after it, in
+  // waitUntil, so beacons never wait on the database.
+  if (isAutomatedUserAgent(c.req.header('User-Agent'))) {
+    return dropped()
+  }
   const kind = asString(body.kind)
-  const token = asString(body.token)
-  const productId = Number.isInteger(body.productId) ? body.productId : null
-  const itemId = Number.isInteger(body.itemId) ? body.itemId : null
-  // Every read this event needs rides in one batch, one trip to D1: the panel
-  // user, the link, the product or item, and the hourly count. Which reads
-  // run depends only on the body's shape, exactly as the sequential version
-  // gated them; the drop rules below keep their original order.
-  const userId = await verifySession(bearerToken(c.req.raw), c.env.SESSION_SECRET)
-  const statements = []
-  const slot = new Map()
-  const queue = (name, statement) => {
-    slot.set(name, statements.length)
-    statements.push(statement)
-  }
-  if (userId) {
-    queue('panel', db.select().from(users).where(eq(users.id, userId)).limit(1))
-  }
-  if (isLinkToken(token)) {
-    queue('link', db.select().from(priceListLinks).where(eq(priceListLinks.token, token)).limit(1))
-  }
-  if ((kind === 'product_view' || kind === 'quote_add') && productId !== null) {
-    queue(
-      'product',
-      db.select({ id: products.id }).from(products).where(eq(products.id, productId)).limit(1),
-    )
-  }
-  if (kind === 'price_item_view' && itemId !== null) {
-    queue('item', db.select().from(priceListItems).where(eq(priceListItems.id, itemId)).limit(1))
-  }
-  queue('hourly', hourlyEvents(db))
-  const batched = await db.batch(statements)
-  const read = (name) => (slot.has(name) ? batched[slot.get(name)] : [])
-  const panelRow = read('panel')[0]
-  const panel = panelRow && !panelRow.disabled ? panelRow : null
-  const linkRow = read('link')[0]
-  const link = isActiveLink(linkRow) ? linkRow : null
-  // Panel accounts only record what they do through a client link.
-  if (panel && !link) {
-    return dropped()
-  }
-  if (isAutomatedUserAgent(userAgent)) {
-    return dropped()
-  }
   if (!EVENT_KINDS.has(kind)) {
     return dropped()
   }
@@ -857,21 +861,14 @@ api.post('/tracking/events', async (c) => {
   if (kind === 'page_view' && !EVENT_PAGES.has(asString(body.page))) {
     return dropped()
   }
-  if ((source === 'price_list' || kind === 'price_item_view') && !link) {
+  const token = asString(body.token)
+  const productId = Number.isInteger(body.productId) ? body.productId : null
+  const itemId = Number.isInteger(body.itemId) ? body.itemId : null
+  if ((kind === 'product_view' || kind === 'quote_add') && productId === null) {
     return dropped()
   }
-  let itemLabel = null
-  if (kind === 'product_view' || kind === 'quote_add') {
-    if (productId === null || !read('product')[0]) {
-      return dropped()
-    }
-  }
-  if (kind === 'price_item_view') {
-    const item = read('item')[0]
-    if (itemId === null || !item) {
-      return dropped()
-    }
-    itemLabel = item.model ? `${item.name} · ${item.model}` : item.name
+  if (kind === 'price_item_view' && itemId === null) {
+    return dropped()
   }
   let query = null
   let results = null
@@ -884,27 +881,87 @@ api.post('/tracking/events', async (c) => {
       ? Math.max(0, Math.min(10_000, Math.trunc(body.results)))
       : null
   }
-  if (read('hourly')[0].n >= HOURLY_EVENT_LIMIT) {
-    return dropped()
+  const record = async () => {
+    const db = dbOf(c)
+    // Every read this event needs rides in one batch, one trip to D1: the panel
+    // user, the link, the product or item, and the hourly count. Which reads
+    // run depends only on the body's shape, exactly as the sequential version
+    // gated them; the drop rules below keep their original order.
+    const userId = await verifySession(bearerToken(c.req.raw), c.env.SESSION_SECRET)
+    const statements = []
+    const slot = new Map()
+    const queue = (name, statement) => {
+      slot.set(name, statements.length)
+      statements.push(statement)
+    }
+    if (userId) {
+      queue('panel', db.select().from(users).where(eq(users.id, userId)).limit(1))
+    }
+    if (isLinkToken(token)) {
+      queue(
+        'link',
+        db.select().from(priceListLinks).where(eq(priceListLinks.token, token)).limit(1),
+      )
+    }
+    if ((kind === 'product_view' || kind === 'quote_add') && productId !== null) {
+      queue(
+        'product',
+        db.select({ id: products.id }).from(products).where(eq(products.id, productId)).limit(1),
+      )
+    }
+    if (kind === 'price_item_view' && itemId !== null) {
+      queue('item', db.select().from(priceListItems).where(eq(priceListItems.id, itemId)).limit(1))
+    }
+    queue('hourly', hourlyEvents(db))
+    const batched = await db.batch(statements)
+    const read = (name) => (slot.has(name) ? batched[slot.get(name)] : [])
+    const panelRow = read('panel')[0]
+    const panel = panelRow && !panelRow.disabled ? panelRow : null
+    const linkRow = read('link')[0]
+    const link = isActiveLink(linkRow) ? linkRow : null
+    // Panel accounts only record what they do through a client link.
+    if (panel && !link) {
+      return
+    }
+    if ((source === 'price_list' || kind === 'price_item_view') && !link) {
+      return
+    }
+    let itemLabel = null
+    if (kind === 'product_view' || kind === 'quote_add') {
+      if (!read('product')[0]) {
+        return
+      }
+    }
+    if (kind === 'price_item_view') {
+      const item = read('item')[0]
+      if (!item) {
+        return
+      }
+      itemLabel = item.model ? `${item.name} · ${item.model}` : item.name
+    }
+    if (read('hourly')[0].n >= HOURLY_EVENT_LIMIT) {
+      return
+    }
+    await db.insert(siteEvents).values({
+      createdAt: nowIso(),
+      kind,
+      source,
+      productId: kind === 'product_view' || kind === 'quote_add' ? productId : null,
+      itemId: kind === 'price_item_view' ? itemId : null,
+      itemLabel: kind === 'price_item_view' ? itemLabel : null,
+      query: kind === 'search' ? query : null,
+      results: kind === 'search' ? results : null,
+      linkId: link?.id ?? null,
+      sessionId: asString(body.session).slice(0, 64) || null,
+      page: kind === 'page_view' ? asString(body.page) : null,
+      channel:
+        kind === 'page_view' && EVENT_CHANNELS.has(asString(body.channel))
+          ? asString(body.channel)
+          : null,
+      fromPanel: panel !== null,
+    })
   }
-  await db.insert(siteEvents).values({
-    createdAt: nowIso(),
-    kind,
-    source,
-    productId: kind === 'product_view' || kind === 'quote_add' ? productId : null,
-    itemId: kind === 'price_item_view' ? itemId : null,
-    itemLabel: kind === 'price_item_view' ? itemLabel : null,
-    query: kind === 'search' ? query : null,
-    results: kind === 'search' ? results : null,
-    linkId: link?.id ?? null,
-    sessionId: asString(body.session).slice(0, 64) || null,
-    page: kind === 'page_view' ? asString(body.page) : null,
-    channel:
-      kind === 'page_view' && EVENT_CHANNELS.has(asString(body.channel))
-        ? asString(body.channel)
-        : null,
-    fromPanel: panel !== null,
-  })
+  waitFor(c, record())
   return dropped()
 })
 
@@ -933,9 +990,6 @@ const webVitalUpsert = (bucketCount) => {
 api.post('/tracking/web-vitals', async (c) => {
   const body = await bodyJson(c)
   const dropped = () => c.body(null, 204)
-  if (await panelUser(c)) {
-    return dropped()
-  }
   if (isAutomatedUserAgent(c.req.header('User-Agent'))) {
     return dropped()
   }
@@ -965,25 +1019,34 @@ api.post('/tracking/web-vitals', async (c) => {
   const index = bucketIndex(metric, value) - 1
   const buckets = new Array(bucketCount).fill(0)
   buckets[index] = 1
-  const { results } = await c.env.DB.prepare(webVitalUpsert(bucketCount))
-    .bind(
-      day,
-      route,
-      release,
-      renderer,
-      metric,
-      attribution,
-      JSON.stringify(buckets),
-      `$[${index}]`,
-    )
-    .all()
-  if (results[0]?.samples === 1) {
-    // First sample of a new row: the retention sweep rides along instead of
-    // the DELETE every beacon used to pay for. Days past 399 are outside
-    // every report window (at most 365), so a late sweep only delays storage.
-    const cutoff = buenosAiresDay(new Date(Date.now() - 399 * DAY_MS))
-    await c.env.DB.prepare('DELETE FROM web_vitals_daily WHERE day < ?').bind(cutoff).run()
+  // The panel check, the upsert and the sweep run after the response: the
+  // beacon is answered as soon as its shape is valid, and the write lands in
+  // waitUntil like the price-list visit counter.
+  const record = async () => {
+    if (await panelUser(c)) {
+      return
+    }
+    const { results } = await c.env.DB.prepare(webVitalUpsert(bucketCount))
+      .bind(
+        day,
+        route,
+        release,
+        renderer,
+        metric,
+        attribution,
+        JSON.stringify(buckets),
+        `$[${index}]`,
+      )
+      .all()
+    if (results[0]?.samples === 1) {
+      // First sample of a new row: the retention sweep rides along instead of
+      // the DELETE every beacon used to pay for. Days past 399 are outside
+      // every report window (at most 365), so a late sweep only delays storage.
+      const cutoff = buenosAiresDay(new Date(Date.now() - 399 * DAY_MS))
+      await c.env.DB.prepare('DELETE FROM web_vitals_daily WHERE day < ?').bind(cutoff).run()
+    }
   }
+  waitFor(c, record())
   return dropped()
 })
 
