@@ -33,6 +33,19 @@ export function clampDays(days) {
   return Math.min(365, Math.max(1, Number.isFinite(value) ? Math.floor(value) : 30))
 }
 
+function p75Of(metric, buckets, samples) {
+  let running = 0
+  let p75 = bucketUpper(metric, buckets.length)
+  for (let i = 0; i < buckets.length; i++) {
+    running += buckets[i]
+    if (running >= samples * 0.75) {
+      p75 = bucketUpper(metric, i + 1)
+      break
+    }
+  }
+  return p75
+}
+
 /** The p75 report over daily bucket rows already scoped to the period. */
 export function aggregateWebVitals(rows) {
   const cells = new Map()
@@ -64,15 +77,7 @@ export function aggregateWebVitals(rows) {
   }
   const reportRows = [...cells.values()]
     .map((cell) => {
-      let running = 0
-      let p75 = bucketUpper(cell.metric, cell.buckets.length)
-      for (let i = 0; i < cell.buckets.length; i++) {
-        running += cell.buckets[i]
-        if (running >= cell.samples * 0.75) {
-          p75 = bucketUpper(cell.metric, i + 1)
-          break
-        }
-      }
+      const p75 = p75Of(cell.metric, cell.buckets, cell.samples)
       return {
         route: cell.route,
         release: cell.release,
@@ -100,4 +105,33 @@ export function aggregateWebVitals(rows) {
       .sort((a, b) => b.samples - a.samples)
       .slice(0, 20),
   }
+}
+
+/**
+ * The same report over groups already summed in SQL: one row per
+ * route/release/renderer/metric with summed buckets, plus the attribution
+ * ranking and the first day in the period, also from SQL.
+ */
+export function summarizeWebVitals(groups, attribution, since) {
+  const rows = groups
+    .map((cell) => {
+      const parsed = Array.isArray(cell.buckets) ? cell.buckets : JSON.parse(cell.buckets)
+      const buckets = parsed.slice(0, bucketUpperBounds(cell.metric).length)
+      return {
+        route: cell.route,
+        release: cell.release,
+        renderer: cell.renderer,
+        metric: cell.metric,
+        samples: cell.samples,
+        p75: p75Of(cell.metric, buckets, cell.samples),
+      }
+    })
+    .sort(
+      (a, b) =>
+        a.route.localeCompare(b.route) ||
+        a.release.localeCompare(b.release) ||
+        a.renderer.localeCompare(b.renderer) ||
+        a.metric.localeCompare(b.metric),
+    )
+  return { since: since ?? null, rows, attribution }
 }

@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { startWorker } from './local-worker.mjs'
-import { linkMetricsJson, siteMetricsJson } from './metrics-sql.js'
+import { aggregateWebVitals, summarizeWebVitals } from './metrics.js'
+import { linkMetricsJson, siteMetricsJson, webVitalsJson } from './metrics-sql.js'
 
 const SINCE = '2026-01-01T00:00:00.000Z'
 const noon = '2026-01-01T12:00:00.000Z'
@@ -11,6 +12,17 @@ let db
 
 const site = async () => JSON.parse(await siteMetricsJson(db, SINCE))
 const links = async (owner) => JSON.parse(await linkMetricsJson(db, SINCE, owner))
+const webVitalsReport = async (sinceDay) => {
+  const parsed = JSON.parse(await webVitalsJson(db, sinceDay))
+  return summarizeWebVitals(parsed.groups, parsed.attribution, parsed.since)
+}
+const vitalsBuckets = (entries, length = 17) => {
+  const stored = new Array(length).fill(0)
+  for (const [index, n] of entries) {
+    stored[index] = n
+  }
+  return JSON.stringify(stored)
+}
 
 async function insert(table, rows) {
   for (const row of rows) {
@@ -134,5 +146,139 @@ void test('event reports count visits, searches and rankings', async (t) => {
       (await links('seller')).map((row) => row.link_id),
       ['l2'],
     )
+  })
+})
+
+void test('web vitals groups are summed in SQL', async (t) => {
+  await t.test('an empty table reports null since and no rows', async () => {
+    assert.deepEqual(await webVitalsReport('2026-01-01'), {
+      since: null,
+      rows: [],
+      attribution: [],
+    })
+  })
+
+  const raw = [
+    {
+      day: '2026-01-02',
+      route: '/',
+      release: 'r1',
+      renderer: 'react-dom',
+      metric: 'lcp',
+      attribution: 'div#hero',
+      samples: 4,
+      buckets: vitalsBuckets([
+        [0, 3],
+        [1, 1],
+      ]),
+    },
+    {
+      day: '2026-01-01',
+      route: '/',
+      release: 'r1',
+      renderer: 'react-dom',
+      metric: 'lcp',
+      attribution: '',
+      samples: 4,
+      buckets: vitalsBuckets([[3, 4]]),
+    },
+    {
+      day: '2026-01-03',
+      route: '/productos',
+      release: 'r1',
+      renderer: 'react-dom',
+      metric: 'lcp',
+      attribution: 'div#hero',
+      samples: 2,
+      buckets: vitalsBuckets([[0, 2]]),
+    },
+    {
+      day: '2026-01-03',
+      route: '/',
+      release: 'r1',
+      renderer: 'react-dom',
+      metric: 'cls',
+      attribution: '',
+      samples: 3,
+      buckets: vitalsBuckets([[0, 3]], 12),
+    },
+    {
+      day: '2025-12-01',
+      route: '/',
+      release: 'r1',
+      renderer: 'react-dom',
+      metric: 'lcp',
+      attribution: '',
+      samples: 99,
+      buckets: vitalsBuckets([[0, 99]]),
+    },
+  ]
+  await insert('web_vitals_daily', raw)
+
+  await t.test('matches aggregating the raw rows, window excluded', async () => {
+    const inWindow = raw.flatMap((row) =>
+      row.day >= '2026-01-01' ? [{ ...row, buckets: JSON.parse(row.buckets) }] : [],
+    )
+    const expected = aggregateWebVitals(inWindow)
+    const actual = await webVitalsReport('2026-01-01')
+    assert.deepEqual(actual, expected)
+    assert.deepEqual(actual.rows, [
+      { route: '/', release: 'r1', renderer: 'react-dom', metric: 'cls', samples: 3, p75: 0.01 },
+      { route: '/', release: 'r1', renderer: 'react-dom', metric: 'lcp', samples: 8, p75: 400 },
+      {
+        route: '/productos',
+        release: 'r1',
+        renderer: 'react-dom',
+        metric: 'lcp',
+        samples: 2,
+        p75: 100,
+      },
+    ])
+  })
+
+  await t.test('attribution ranking caps at 20, ties broken by label', async () => {
+    const extra = []
+    for (let i = 1; i <= 23; i++) {
+      extra.push({
+        day: '2026-01-05',
+        route: '/',
+        release: 'r1',
+        renderer: 'react-dom',
+        metric: 'inp',
+        attribution: `a${String(i).padStart(2, '0')}`,
+        samples: i,
+        buckets: vitalsBuckets([[0, i]]),
+      })
+    }
+    extra.push(
+      {
+        day: '2026-01-05',
+        route: '/',
+        release: 'r1',
+        renderer: 'react-dom',
+        metric: 'inp',
+        attribution: 'zz-b',
+        samples: 24,
+        buckets: vitalsBuckets([[0, 24]]),
+      },
+      {
+        day: '2026-01-05',
+        route: '/',
+        release: 'r1',
+        renderer: 'react-dom',
+        metric: 'inp',
+        attribution: 'zz-a',
+        samples: 24,
+        buckets: vitalsBuckets([[0, 24]]),
+      },
+    )
+    await insert('web_vitals_daily', extra)
+    const { attribution } = await webVitalsReport('2026-01-01')
+    assert.equal(attribution.length, 20)
+    assert.deepEqual(attribution.slice(0, 2), [
+      { metric: 'inp', attribution: 'zz-a', samples: 24 },
+      { metric: 'inp', attribution: 'zz-b', samples: 24 },
+    ])
+    assert.deepEqual(attribution.at(-1), { metric: 'inp', attribution: 'a06', samples: 6 })
   })
 })

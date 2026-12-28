@@ -170,15 +170,19 @@ void test('Cloudflare Backend over the real Worker (#104)', async (t) => {
     assert.deepEqual(opened.items, [first])
     await client.metrics.track({ kind: 'whatsapp_click' })
     await client.metrics.track({ kind: 'search', query: '  BEAM ', results: 3 })
-    // The visit is recorded after the list is served.
+    // The visit and the tracked events are recorded after their responses.
     let [stats] = await admin.metrics.loadLinks(30)
-    for (let i = 0; i < 100 && !stats?.opens; i++) {
+    for (let i = 0; i < 100 && !(stats?.opens && stats?.whatsapp_clicks); i++) {
       await setTimeout(20)
       ;[stats] = await admin.metrics.loadLinks(30)
     }
     assert.equal(stats.link_id, link.id)
     assert.deepEqual([stats.opens, stats.whatsapp_clicks], [1, 1])
-    const site = await admin.metrics.load(30)
+    let site = await admin.metrics.load(30)
+    for (let i = 0; i < 100 && site.top_searches[0]?.query !== 'beam'; i++) {
+      await setTimeout(20)
+      site = await admin.metrics.load(30)
+    }
     assert.deepEqual(site.top_searches, [{ query: 'beam', count: 1, results: 3 }])
 
     await admin.priceList.setLinkRevoked(link.id, true)
@@ -197,7 +201,12 @@ void test('Cloudflare Backend over the real Worker (#104)', async (t) => {
       renderer: 'react-dom',
       attribution: '',
     })
-    assert.equal((await admin.metrics.loadWebVitals(30)).rows[0].p75, 1000)
+    let report = await admin.metrics.loadWebVitals(30)
+    for (let i = 0; i < 100 && report.rows[0]?.p75 !== 1000; i++) {
+      await setTimeout(20)
+      report = await admin.metrics.loadWebVitals(30)
+    }
+    assert.equal(report.rows[0].p75, 1000)
   })
 
   await t.test('sellers: accounts, own links, and a disabled one leaves the panel', async () => {
