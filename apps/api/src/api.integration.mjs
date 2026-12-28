@@ -8,6 +8,7 @@ import { setTimeout } from 'node:timers/promises'
 import { api } from './api.js'
 import { hashPassword } from './auth.js'
 import { startWorker } from './local-worker.mjs'
+import { buenosAiresDay } from './metrics.js'
 
 const BROWSER_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'
 const BOT_UA = 'Googlebot/2.1 (+http://www.google.com/bot.html)'
@@ -122,6 +123,10 @@ async function login(username, password) {
 
 async function trackEvent(body, opts = {}) {
   return call('/tracking/events', { method: 'POST', body, ...opts })
+}
+
+async function trackVital(body, opts = {}) {
+  return call('/tracking/web-vitals', { method: 'POST', body, ...opts })
 }
 
 async function eventCount() {
@@ -604,6 +609,38 @@ void test('D1 Worker API (#103)', async (t) => {
     assert.equal(await eventCount(), start + 2)
   })
 
+  await t.test('tracking reads batch into two trips and the hourly cap drops', async () => {
+    const { DB, trips } = countingDb()
+    const before = await eventCount()
+    const res = await api.request(
+      '/tracking/events',
+      {
+        method: 'POST',
+        headers: { 'User-Agent': BROWSER_UA, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'page_view', page: 'home', session: 'batch-1' }),
+      },
+      { DB },
+      { waitUntil: () => {}, passThroughOnException() {} },
+    )
+    assert.equal(res.status, 204)
+    assert.equal(trips.n, 2, 'one batch of reads, one insert')
+    assert.equal(await eventCount(), before + 1)
+
+    await db
+      .prepare(
+        `WITH RECURSIVE fill(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM fill WHERE x < 5000)
+         INSERT INTO site_events (created_at, kind, results) SELECT ?, 'page_view', 424242 FROM fill`,
+      )
+      .bind(new Date().toISOString())
+      .run()
+    const capped = await eventCount()
+    await trackEvent({ kind: 'page_view', page: 'home', session: 'over-cap' })
+    assert.equal(await eventCount(), capped, 'at 5000 events in the hour, new ones drop')
+    await db.prepare('DELETE FROM site_events WHERE results = 424242').run()
+    await trackEvent({ kind: 'page_view', page: 'home', session: 'under-cap' })
+    assert.equal(await eventCount(), capped - 5000 + 1)
+  })
+
   await t.test('metrics endpoints enforce admin and seller scope', async () => {
     assert.equal((await call('/metrics/site', { token: sellerToken })).status, 403)
     assert.equal((await call('/metrics/site')).status, 403)
@@ -653,6 +690,101 @@ void test('D1 Worker API (#103)', async (t) => {
     assert.deepEqual(report.json.attribution, [
       { metric: 'lcp', attribution: 'div#hero', samples: 1 },
     ])
+  })
+
+  await t.test('web vital beacons upsert atomically, cap the day, sweep rarely', async () => {
+    const today = buenosAiresDay(new Date())
+    const sample = {
+      metric: 'lcp',
+      value: 50,
+      route: '/',
+      release: 'test-release',
+      renderer: 'react-dom',
+      attribution: 'div#hero',
+    }
+    const readRow = (route) =>
+      db
+        .prepare(
+          'SELECT samples, buckets FROM web_vitals_daily WHERE day = ? AND route = ? AND metric = ?',
+        )
+        .bind(today, route, 'lcp')
+        .first()
+
+    // The conflict path increments the stored row in the same statement.
+    await trackVital(sample)
+    let row = await readRow('/')
+    assert.equal(row.samples, 2)
+    assert.equal(JSON.parse(row.buckets)[0], 2)
+
+    // A legacy row with a short bucket array still takes the increment.
+    await db
+      .prepare(
+        `INSERT INTO web_vitals_daily (day, route, release, renderer, metric, attribution, samples, buckets)
+         VALUES (?, '/legacy', 'r1', 'react-dom', 'lcp', '', 3, '[3]')`,
+      )
+      .bind(today)
+      .run()
+    await trackVital({
+      metric: 'lcp',
+      value: 5000,
+      route: '/legacy',
+      release: 'r1',
+      renderer: 'react-dom',
+      attribution: '',
+    })
+    row = await readRow('/legacy')
+    assert.equal(row.samples, 4)
+    const legacy = JSON.parse(row.buckets)
+    assert.equal(legacy[0], 3)
+    assert.equal(legacy.length, 17, 'the histogram is padded to full length')
+    assert.equal(legacy[12] ?? 0, 1, '5000 lands in bucket 13')
+
+    // Retention sweeps when a new row starts, not on every beacon.
+    const staleDay = buenosAiresDay(new Date(Date.now() - 400 * 86_400_000))
+    await db
+      .prepare(
+        `INSERT INTO web_vitals_daily (day, route, release, renderer, metric, attribution, samples, buckets)
+         VALUES (?, '/old', 'r1', 'react-dom', 'lcp', '', 5, '[5]')`,
+      )
+      .bind(staleDay)
+      .run()
+    const stale = () =>
+      db.prepare("SELECT COUNT(*) AS n FROM web_vitals_daily WHERE route = '/old'").first()
+    await trackVital(sample)
+    assert.equal((await stale()).n, 1, 'an update does not sweep')
+    await trackVital({ ...sample, route: '/nueva' })
+    assert.equal((await stale()).n, 0, 'the first sample of a new row sweeps')
+
+    // The day cap is global: the beacon that reaches 20,000 lands, the next drops.
+    const others = await db
+      .prepare(
+        "SELECT coalesce(sum(samples), 0) AS n FROM web_vitals_daily WHERE day = ? AND route <> '/cap'",
+      )
+      .bind(today)
+      .first()
+    const seeded = 19_999 - others.n
+    await db
+      .prepare(
+        `INSERT INTO web_vitals_daily (day, route, release, renderer, metric, attribution, samples, buckets)
+         VALUES (?, '/cap', 'r1', 'react-dom', 'lcp', '', ?, ?)`,
+      )
+      .bind(today, seeded, JSON.stringify([seeded, ...new Array(16).fill(0)]))
+      .run()
+    const cap = {
+      metric: 'lcp',
+      value: 50,
+      route: '/cap',
+      release: 'r1',
+      renderer: 'react-dom',
+      attribution: '',
+    }
+    await trackVital(cap)
+    row = await readRow('/cap')
+    assert.equal(row.samples, seeded + 1)
+    await trackVital(cap)
+    row = await readRow('/cap')
+    assert.equal(row.samples, seeded + 1, 'a capped day drops the beacon entirely')
+    assert.equal(JSON.parse(row.buckets)[0], seeded + 1)
   })
 
   await t.test('seller accounts are admin-managed like panel-users', async () => {
@@ -922,5 +1054,88 @@ void test('D1 Worker API (#103)', async (t) => {
     }
     assert.equal(await policy('/catalog/products/nope'), null)
     assert.equal(await policy('/catalog/products', { method: 'POST', body: {} }), null)
+  })
+
+  await t.test('the product list is built in SQL, without technical_description', async () => {
+    const res = await call('/catalog/products', { token: adminToken })
+    assert.equal(res.status, 200)
+    assert.ok(Array.isArray(res.json) && res.json.length >= 1)
+    for (const product of res.json) {
+      assert.deepEqual(Object.keys(product), [
+        'id',
+        'model',
+        'description',
+        'category_id',
+        'images',
+        'contents',
+        'videos',
+        'new',
+        'created_at',
+        'updated_at',
+      ])
+      assert.equal(typeof product.new, 'boolean')
+      assert.ok(Array.isArray(product.images))
+      assert.ok(Array.isArray(product.contents))
+      assert.ok(Array.isArray(product.videos))
+    }
+    const spl2 = res.json.find((product) => product.model === 'SPL-2')
+    assert.deepEqual([spl2.new, spl2.description, spl2.category_id], [true, 'Wash v2', 1])
+  })
+
+  await t.test('the catalog edge cache serves visitors and bypasses the panel', async () => {
+    await db
+      .prepare(
+        `INSERT INTO products (model, description, images, contents, videos, new, created_at, updated_at, technical_description, category_id)
+         VALUES ('EDGE-1', 'Edge', '[]', '[]', '[]', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'V1', NULL)`,
+      )
+      .run()
+    const origin = { headers: { Origin: 'https://sanyilights.com.ar' } }
+    const first = await call('/catalog/products/EDGE-1', origin)
+    assert.deepEqual(first.json, { technical_description: 'V1' })
+    assert.equal(first.headers.get('access-control-allow-origin'), 'https://sanyilights.com.ar')
+    await setTimeout(300)
+    await db
+      .prepare("UPDATE products SET technical_description = 'V2' WHERE model = 'EDGE-1'")
+      .run()
+    const cached = await call('/catalog/products/EDGE-1', origin)
+    assert.deepEqual(
+      cached.json,
+      { technical_description: 'V1' },
+      'anonymous reads reuse the edge cache',
+    )
+    assert.equal(cached.headers.get('access-control-allow-origin'), 'https://sanyilights.com.ar')
+    assert.deepEqual(
+      (await call('/catalog/products/EDGE-1', { token: adminToken })).json,
+      { technical_description: 'V2' },
+      'Authorization bypasses it',
+    )
+    assert.deepEqual(
+      (await call('/catalog/products/EDGE-1', { headers: { 'Cache-Control': 'no-cache' } })).json,
+      { technical_description: 'V2' },
+      'a no-cache request bypasses it',
+    )
+    assert.deepEqual(
+      (await call('/catalog/products/EDGE-1')).json,
+      { technical_description: 'V1' },
+      'bypassed reads do not overwrite the cache',
+    )
+  })
+
+  await t.test('catalog errors are not cached and an empty catalog lists []', async () => {
+    assert.equal((await call('/catalog/products/GHOST-1')).status, 404)
+    await db
+      .prepare(
+        `INSERT INTO products (model, description, images, contents, videos, new, created_at, updated_at, technical_description, category_id)
+         VALUES ('GHOST-1', 'Ghost', '[]', '[]', '[]', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'Ghost specs', NULL)`,
+      )
+      .run()
+    const ghost = await call('/catalog/products/GHOST-1')
+    assert.equal(ghost.status, 200)
+    assert.deepEqual(ghost.json, { technical_description: 'Ghost specs' })
+
+    await db.prepare('DELETE FROM products').run()
+    const empty = await call('/catalog/products', { token: adminToken })
+    assert.equal(empty.status, 200)
+    assert.deepEqual(empty.json, [])
   })
 })

@@ -9,7 +9,7 @@
 // - tracking drops bots, panel activity without a client link, and
 //   price-list activity without a valid link.
 // apps/web/src/lib/cloudflare-backend.ts is its only client.
-import { and, asc, count, desc, eq, getTableColumns, gte, lt, notExists, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, getTableColumns, gte, notExists, sql } from 'drizzle-orm'
 import { PANEL_USERNAME, USERNAME_RULE_MESSAGE, normalizePanelUsername } from '@sanyi/core/auth'
 import {
   CHANNELS,
@@ -28,15 +28,17 @@ import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import {
+  bearerToken,
   generatePassword,
   hashPassword,
   panelUserFromRequest,
   signSession,
   toPanelUser,
   verifyPassword,
+  verifySession,
 } from './auth.js'
-import { aggregateWebVitals, bucketIndex, buenosAiresDay, clampDays } from './metrics.js'
-import { linkMetricsJson, siteMetricsJson } from './metrics-sql.js'
+import { bucketIndex, buenosAiresDay, clampDays, summarizeWebVitals } from './metrics.js'
+import { linkMetricsJson, siteMetricsJson, webVitalsJson } from './metrics-sql.js'
 import {
   categories,
   priceListItems,
@@ -46,7 +48,6 @@ import {
   siteEvents,
   siteSettings,
   users,
-  webVitalsDaily,
 } from './schema.js'
 
 const storefrontOrigin =
@@ -71,13 +72,50 @@ api.use(
 )
 
 // Visitors reuse the catalog between page loads: fresh for a minute, then shown
-// while the browser refetches it. The panel bypasses this (cloudflare-backend.ts).
+// while the browser refetches it. The same responses also live in the edge
+// cache, so most visits never reach D1. The panel bypasses both (it sends
+// Authorization, and cloudflare-backend.ts asks for a reload when it must see
+// its own edits); errors and writes are never stored.
 api.use('/catalog/*', async (c, next) => {
+  const request = c.req.raw
+  const cache = edgeCache()
+  const bypass =
+    request.method !== 'GET' ||
+    request.headers.has('Authorization') ||
+    /(?:no-cache|no-store|reload|max-age=0)/i.test(request.headers.get('Cache-Control') ?? '')
+  if (!bypass && cache) {
+    const hit = await cache.match(request).catch(() => undefined)
+    if (hit) {
+      return hit
+    }
+  }
   await next()
   if (c.req.method === 'GET' && c.res.status === 200) {
     c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=86400')
+    if (!bypass && cache) {
+      waitFor(
+        c,
+        cache.put(request, c.res.clone()).catch(() => {}),
+      )
+    }
   }
 })
+
+function edgeCache() {
+  try {
+    return typeof caches !== 'undefined' ? caches.default : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function waitFor(c, work) {
+  try {
+    c.executionCtx.waitUntil(work)
+  } catch {
+    // No execution context (tests calling api.fetch directly): let the work run.
+  }
+}
 
 const dbOf = (c) => drizzle(c.env.DB)
 const fail = (c, status, error) => c.json({ error }, status)
@@ -142,6 +180,16 @@ const PRICE_ITEMS_JSON = `(
   ) order by sort, id) from price_list_items
 )`
 
+// The public product list is built in D1 too, without technical_description:
+// selecting every column parsed and re-serialized rows the list never shows.
+const PRODUCTS_JSON = `(
+  select coalesce(json_group_array(json_object(
+    'id', id, 'model', model, 'description', description, 'category_id', category_id,
+    'images', json(images), 'contents', json(contents), 'videos', json(videos),
+    'new', json(iif(new, 'true', 'false')), 'created_at', created_at, 'updated_at', updated_at
+  ) order by created_at desc, id desc), '[]') from products
+)`
+
 const jsonText = (c, text) => c.body(text, 200, { 'Content-Type': 'application/json' })
 
 const linkRow = (row) => ({
@@ -171,18 +219,6 @@ const isActiveLink = (row) =>
   !row.invalidated &&
   !(row.expiresAt && Date.parse(row.expiresAt) <= Date.now())
 
-async function validLink(db, token) {
-  if (!isLinkToken(token)) {
-    return null
-  }
-  const [row] = await db
-    .select()
-    .from(priceListLinks)
-    .where(eq(priceListLinks.token, token))
-    .limit(1)
-  return isActiveLink(row) ? row : null
-}
-
 const HOURLY_EVENT_LIMIT = 5000
 
 const hourlyEvents = (db) =>
@@ -190,11 +226,6 @@ const hourlyEvents = (db) =>
     .select({ n: count() })
     .from(siteEvents)
     .where(gte(siteEvents.createdAt, new Date(Date.now() - 3_600_000).toISOString()))
-
-async function hourlyEventCount(db) {
-  const [row] = await hourlyEvents(db)
-  return row.n
-}
 
 // Auth ---------------------------------------------------------------------
 
@@ -225,9 +256,7 @@ api.get('/auth/session', async (c) => c.json({ user: await panelUser(c) }))
 // Catalog ------------------------------------------------------------------
 
 api.get('/catalog/products', async (c) => {
-  const db = dbOf(c)
-  const rows = await db.select().from(products).orderBy(desc(products.createdAt), desc(products.id))
-  return c.json(rows.map((row) => productRow(row)))
+  return jsonText(c, await c.env.DB.prepare(`select ${PRODUCTS_JSON} as list`).first('list'))
 })
 
 api.get('/catalog/products/:model', async (c) => {
@@ -774,8 +803,43 @@ api.post('/tracking/events', async (c) => {
   const body = await bodyJson(c)
   const dropped = () => c.body(null, 204)
   const userAgent = c.req.header('User-Agent')
-  const panel = await panelUser(c)
-  const link = body.token ? await validLink(db, asString(body.token)) : null
+  const kind = asString(body.kind)
+  const token = asString(body.token)
+  const productId = Number.isInteger(body.productId) ? body.productId : null
+  const itemId = Number.isInteger(body.itemId) ? body.itemId : null
+  // Every read this event needs rides in one batch, one trip to D1: the panel
+  // user, the link, the product or item, and the hourly count. Which reads
+  // run depends only on the body's shape, exactly as the sequential version
+  // gated them; the drop rules below keep their original order.
+  const userId = await verifySession(bearerToken(c.req.raw), c.env.SESSION_SECRET)
+  const statements = []
+  const slot = new Map()
+  const queue = (name, statement) => {
+    slot.set(name, statements.length)
+    statements.push(statement)
+  }
+  if (userId) {
+    queue('panel', db.select().from(users).where(eq(users.id, userId)).limit(1))
+  }
+  if (isLinkToken(token)) {
+    queue('link', db.select().from(priceListLinks).where(eq(priceListLinks.token, token)).limit(1))
+  }
+  if ((kind === 'product_view' || kind === 'quote_add') && productId !== null) {
+    queue(
+      'product',
+      db.select({ id: products.id }).from(products).where(eq(products.id, productId)).limit(1),
+    )
+  }
+  if (kind === 'price_item_view' && itemId !== null) {
+    queue('item', db.select().from(priceListItems).where(eq(priceListItems.id, itemId)).limit(1))
+  }
+  queue('hourly', hourlyEvents(db))
+  const batched = await db.batch(statements)
+  const read = (name) => (slot.has(name) ? batched[slot.get(name)] : [])
+  const panelRow = read('panel')[0]
+  const panel = panelRow && !panelRow.disabled ? panelRow : null
+  const linkRow = read('link')[0]
+  const link = isActiveLink(linkRow) ? linkRow : null
   // Panel accounts only record what they do through a client link.
   if (panel && !link) {
     return dropped()
@@ -783,7 +847,6 @@ api.post('/tracking/events', async (c) => {
   if (isAutomatedUserAgent(userAgent)) {
     return dropped()
   }
-  const kind = asString(body.kind)
   if (!EVENT_KINDS.has(kind)) {
     return dropped()
   }
@@ -797,30 +860,15 @@ api.post('/tracking/events', async (c) => {
   if ((source === 'price_list' || kind === 'price_item_view') && !link) {
     return dropped()
   }
-  let productId = null
   let itemLabel = null
-  let itemId = null
   if (kind === 'product_view' || kind === 'quote_add') {
-    productId = Number.isInteger(body.productId) ? body.productId : null
-    const [product] =
-      productId === null
-        ? []
-        : await db
-            .select({ id: products.id })
-            .from(products)
-            .where(eq(products.id, productId))
-            .limit(1)
-    if (!product) {
+    if (productId === null || !read('product')[0]) {
       return dropped()
     }
   }
   if (kind === 'price_item_view') {
-    itemId = Number.isInteger(body.itemId) ? body.itemId : null
-    const [item] =
-      itemId === null
-        ? []
-        : await db.select().from(priceListItems).where(eq(priceListItems.id, itemId)).limit(1)
-    if (!item) {
+    const item = read('item')[0]
+    if (itemId === null || !item) {
       return dropped()
     }
     itemLabel = item.model ? `${item.name} · ${item.model}` : item.name
@@ -836,7 +884,7 @@ api.post('/tracking/events', async (c) => {
       ? Math.max(0, Math.min(10_000, Math.trunc(body.results)))
       : null
   }
-  if ((await hourlyEventCount(db)) >= HOURLY_EVENT_LIMIT) {
+  if (read('hourly')[0].n >= HOURLY_EVENT_LIMIT) {
     return dropped()
   }
   await db.insert(siteEvents).values({
@@ -863,8 +911,26 @@ api.post('/tracking/events', async (c) => {
 const VITAL_METRICS = new Set(WEB_VITAL_METRICS)
 const VITAL_RENDERERS = new Set(WEB_VITAL_RENDERERS)
 
+// One atomic statement for the cap check, the read and the write: concurrent
+// beacons cannot lose counts, and a day at the 20,000 cap inserts nothing.
+// The bucket path binds as text (e.g. '$[7]'), never as a number. The update
+// rebuilds the histogram at full length first, because json_set alone does
+// not extend a short array — rows stored by older writers keep every count.
+const webVitalUpsert = (bucketCount) => {
+  const padded = Array.from(
+    { length: bucketCount },
+    (_, i) => `coalesce(json_extract(buckets, '$[${i}]'), 0)`,
+  ).join(', ')
+  return `INSERT INTO web_vitals_daily (day, route, release, renderer, metric, attribution, samples, buckets)
+    SELECT ?1, ?2, ?3, ?4, ?5, ?6, 1, ?7
+    WHERE coalesce((SELECT sum(samples) FROM web_vitals_daily WHERE day = ?1), 0) < 20000
+    ON CONFLICT(day, route, release, renderer, metric, attribution) DO UPDATE SET
+      samples = samples + 1,
+      buckets = json_set(json_array(${padded}), ?8, coalesce(json_extract(buckets, ?8), 0) + 1)
+    RETURNING samples`
+}
+
 api.post('/tracking/web-vitals', async (c) => {
-  const db = dbOf(c)
   const body = await bodyJson(c)
   const dropped = () => c.body(null, 204)
   if (await panelUser(c)) {
@@ -895,50 +961,29 @@ api.post('/tracking/web-vitals', async (c) => {
     attribution = ''
   }
   const day = buenosAiresDay(new Date())
-  const todayRows = await db
-    .select({ samples: webVitalsDaily.samples })
-    .from(webVitalsDaily)
-    .where(eq(webVitalsDaily.day, day))
-  if (todayRows.reduce((sum, row) => sum + row.samples, 0) >= 20_000) {
-    return dropped()
-  }
   const bucketCount = metric === 'cls' ? 12 : 17
   const index = bucketIndex(metric, value) - 1
-  const identity = and(
-    eq(webVitalsDaily.day, day),
-    eq(webVitalsDaily.route, route),
-    eq(webVitalsDaily.release, release),
-    eq(webVitalsDaily.renderer, renderer),
-    eq(webVitalsDaily.metric, metric),
-    eq(webVitalsDaily.attribution, attribution),
-  )
-  const [existing] = await db.select().from(webVitalsDaily).where(identity).limit(1)
-  if (existing) {
-    const buckets = [...existing.buckets]
-    while (buckets.length < bucketCount) {
-      buckets.push(0)
-    }
-    buckets[index]++
-    await db
-      .update(webVitalsDaily)
-      .set({ samples: existing.samples + 1, buckets })
-      .where(identity)
-  } else {
-    const buckets = new Array(bucketCount).fill(0)
-    buckets[index] = 1
-    await db.insert(webVitalsDaily).values({
+  const buckets = new Array(bucketCount).fill(0)
+  buckets[index] = 1
+  const { results } = await c.env.DB.prepare(webVitalUpsert(bucketCount))
+    .bind(
       day,
       route,
       release,
       renderer,
       metric,
       attribution,
-      samples: 1,
-      buckets,
-    })
+      JSON.stringify(buckets),
+      `$[${index}]`,
+    )
+    .all()
+  if (results[0]?.samples === 1) {
+    // First sample of a new row: the retention sweep rides along instead of
+    // the DELETE every beacon used to pay for. Days past 399 are outside
+    // every report window (at most 365), so a late sweep only delays storage.
+    const cutoff = buenosAiresDay(new Date(Date.now() - 399 * DAY_MS))
+    await c.env.DB.prepare('DELETE FROM web_vitals_daily WHERE day < ?').bind(cutoff).run()
   }
-  const cutoff = buenosAiresDay(new Date(Date.now() - 399 * DAY_MS))
-  await db.delete(webVitalsDaily).where(lt(webVitalsDaily.day, cutoff))
   return dropped()
 })
 
@@ -967,12 +1012,11 @@ api.get('/metrics/web-vitals', async (c) => {
   if (!(await adminUser(c))) {
     return fail(c, 403, 'Admin session required')
   }
-  const db = dbOf(c)
   const sinceDay = buenosAiresDay(
     new Date(Date.now() - (clampDays(c.req.query('days')) - 1) * DAY_MS),
   )
-  const rows = await db.select().from(webVitalsDaily).where(gte(webVitalsDaily.day, sinceDay))
-  return c.json(aggregateWebVitals(rows))
+  const report = JSON.parse(await webVitalsJson(c.env.DB, sinceDay))
+  return c.json(summarizeWebVitals(report.groups, report.attribution, report.since))
 })
 
 // Sellers --------------------------------------------------------------------

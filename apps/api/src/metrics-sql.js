@@ -151,6 +151,49 @@ select json_object(
 
 const LINK_REPORT = `with ${SCOPED}, ${LINK_CTES} select ${LINKS} as report`
 
+// Daily web-vitals rows summed in D1: fetching every row and grouping it in
+// the Worker took ~209 ms of CPU over 180 days, over the 10 ms Free limit.
+// The Worker only turns the ~20-50 summed groups into p75s (metrics.js).
+// Rankings break ties by label so reloads never reorder.
+const WEB_VITALS = `with
+  grouped as (
+    select route, release, renderer, metric, sum(samples) as samples,
+      json_array(
+        sum(coalesce(buckets->>0, 0)), sum(coalesce(buckets->>1, 0)),
+        sum(coalesce(buckets->>2, 0)), sum(coalesce(buckets->>3, 0)),
+        sum(coalesce(buckets->>4, 0)), sum(coalesce(buckets->>5, 0)),
+        sum(coalesce(buckets->>6, 0)), sum(coalesce(buckets->>7, 0)),
+        sum(coalesce(buckets->>8, 0)), sum(coalesce(buckets->>9, 0)),
+        sum(coalesce(buckets->>10, 0)), sum(coalesce(buckets->>11, 0)),
+        sum(coalesce(buckets->>12, 0)), sum(coalesce(buckets->>13, 0)),
+        sum(coalesce(buckets->>14, 0)), sum(coalesce(buckets->>15, 0)),
+        sum(coalesce(buckets->>16, 0))
+      ) as buckets
+    from web_vitals_daily where day >= ?1
+    group by route, release, renderer, metric
+  ),
+  attribution_totals as (
+    select metric, attribution, sum(samples) as samples
+    from web_vitals_daily where day >= ?1 and attribution <> ''
+    group by metric, attribution
+  )
+select json_object(
+  'since', (select min(day) from web_vitals_daily where day >= ?1),
+  'groups', (
+    select coalesce(json_group_array(json_object(
+      'route', route, 'release', release, 'renderer', renderer, 'metric', metric,
+      'samples', samples, 'buckets', json(buckets)
+    ) order by route, release, renderer, metric), '[]')
+    from grouped
+  ),
+  'attribution', (
+    select coalesce(json_group_array(json_object(
+      'metric', metric, 'attribution', attribution, 'samples', samples
+    ) order by samples desc, metric, attribution), '[]')
+    from (select * from attribution_totals order by samples desc, metric, attribution limit 20)
+  )
+) as report`
+
 /** The admin's site report since an ISO instant, as JSON text. */
 export function siteMetricsJson(d1, since) {
   return d1.prepare(SITE_REPORT).bind(since, null).first('report')
@@ -159,4 +202,9 @@ export function siteMetricsJson(d1, since) {
 /** Per-link numbers as JSON text: every link, or only those `ownerId` created. */
 export function linkMetricsJson(d1, since, ownerId = null) {
   return d1.prepare(LINK_REPORT).bind(since, ownerId).first('report')
+}
+
+/** Web-vitals groups summed in D1 since a Buenos Aires day (YYYY-MM-DD), as JSON text. */
+export function webVitalsJson(d1, sinceDay) {
+  return d1.prepare(WEB_VITALS).bind(sinceDay).first('report')
 }

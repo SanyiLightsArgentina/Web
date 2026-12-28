@@ -6,6 +6,7 @@ import {
   bucketUpper,
   buenosAiresDay,
   clampDays,
+  summarizeWebVitals,
 } from './metrics.js'
 
 describe('tracking filters (#103)', () => {
@@ -87,5 +88,63 @@ describe('web vitals p75 (#103)', () => {
       { route: '/', release: 'abc', renderer: 'react-dom', metric: 'lcp', samples: 8, p75: 400 },
     ])
     expect(report.attribution).toEqual([{ metric: 'lcp', attribution: 'div#hero', samples: 4 }])
+  })
+
+  it('summarizes SQL-summed groups exactly like aggregating the raw rows', () => {
+    const raw = [
+      {
+        day: '2026-01-02',
+        route: '/',
+        release: 'abc',
+        renderer: 'react-dom',
+        metric: 'lcp',
+        attribution: 'div#hero',
+        samples: 4,
+        buckets: [3, 1, 0, 0, ...new Array(13).fill(0)],
+      },
+      {
+        day: '2026-01-01',
+        route: '/',
+        release: 'abc',
+        renderer: 'react-dom',
+        metric: 'lcp',
+        attribution: '',
+        samples: 4,
+        buckets: [0, 0, 0, 4, ...new Array(13).fill(0)],
+      },
+    ]
+    const groups = [
+      {
+        route: '/',
+        release: 'abc',
+        renderer: 'react-dom',
+        metric: 'lcp',
+        samples: 8,
+        buckets: [3, 1, 0, 4, ...new Array(13).fill(0)],
+      },
+    ]
+    const attribution = [{ metric: 'lcp', attribution: 'div#hero', samples: 4 }]
+    const report = summarizeWebVitals(groups, attribution, '2026-01-01')
+    expect(report.rows).toEqual(aggregateWebVitals(raw).rows)
+    expect(report).toEqual({ since: '2026-01-01', rows: report.rows, attribution })
+  })
+
+  it('ignores bucket slots past the metric bounds, as SQL groups carry all 17', () => {
+    const buckets = new Array(17).fill(0)
+    buckets[0] = 3
+    buckets[1] = 1
+    buckets[16] = 100
+    const report = summarizeWebVitals(
+      [{ route: '/', release: 'r', renderer: 'react-dom', metric: 'cls', samples: 4, buckets }],
+      [],
+      '2026-01-01',
+    )
+    expect(report.rows).toEqual([
+      { route: '/', release: 'r', renderer: 'react-dom', metric: 'cls', samples: 4, p75: 0.01 },
+    ])
+  })
+
+  it('reports an empty period as null since with no rows', () => {
+    expect(summarizeWebVitals([], [], null)).toEqual({ since: null, rows: [], attribution: [] })
   })
 })
